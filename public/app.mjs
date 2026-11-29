@@ -13,6 +13,8 @@ const config = typeof __HELPEAT_REAL_CONFIG__ === 'undefined' ? null : __HELPEAT
 const onExpectedOrigin = !config?.origin || config.origin === location.origin
 const realConfig = onExpectedOrigin ? config : null
 const realMode = Boolean(realConfig && search.get('mode') !== 'demo')
+const onIOS = /\b(iPhone|iPad|iPod)\b/.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const locationPreference = staticDemo && !realMode ? 'helpeat-demo-language' : 'helpeat-language'
 const demoApi = staticDemo && !realMode ? createDemoApi(localStorage) : null
 let realClient
@@ -247,6 +249,14 @@ function directionsLink(maps, label, usePosition = true) {
     + (usePosition ? ' data-directions' : '') + '>' + icon('external') + esc(label) + '</a>'
 }
 
+function restaurantDirections(maps) {
+  if (!realMode || !onIOS) return directionsLink(maps, t('directions'), realMode)
+  const directions = new URL('comgooglemaps://')
+  directions.searchParams.set('saddr', '')
+  directions.searchParams.set('daddr', new URL(maps).searchParams.get('destination'))
+  return directionsLink(directions.href, t('directions'), false)
+}
+
 function restaurantCard(place, isGroup = false) {
   const issues = place.issues?.length ? '<details><summary>' + t('issues') + '</summary><ul>'
     + place.issues.map(issue => '<li>' + esc(name(issue)) + '</li>').join('') + '</ul></details>' : ''
@@ -274,7 +284,7 @@ function restaurantCard(place, isGroup = false) {
       + (place.capacity == null ? '<p>' + t('capacityUnknown') + '</p>' : '<p>' + t('capacity') + ' · ' + esc(place.capacity) + '</p>')
       + '<details><summary>' + t('menu') + '</summary><ul>'
       + place.menu.map(item => '<li>' + esc(name(item)) + '</li>').join('') + '</ul></details>' : '')
-    + issues + (place.maps ? directionsLink(place.maps, t('directions'), realMode) : '') + '</article>'
+    + issues + (place.maps ? restaurantDirections(place.maps) : '') + '</article>'
 }
 
 function dishPage(id, addresses) {
