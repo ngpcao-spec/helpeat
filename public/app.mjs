@@ -20,7 +20,7 @@ const slotIcons = { breakfast: 'sun', lunch: 'sun', dinner: 'moon' }
 const pages = { today: 'navToday', outing: 'navOuting', journal: 'navJournal', account: 'navAccount' }
 const state = {
   locale: localStorage.getItem(locationPreference) === 'fr' ? 'fr' : 'vi',
-  session: null, preferences: null, target: null, coordinates: null, locating: false,
+  session: null, preferences: null, target: null, coordinates: null, position: null, locating: false,
   daily: null, exclude: [], journal: null, outing: null, outingInput: null, form: null,
   loading: '', toastTimer: 0, dailyRequest: 0, notificationTarget: false, checkedAt: 0, habits: null,
 }
@@ -242,6 +242,11 @@ function weeklyHours(hours) {
       + '</li>').join('') + '</ul></details>'
 }
 
+function directionsLink(maps, label, usePosition = true) {
+  return '<a class="button secondary" href="' + esc(maps) + '" rel="noreferrer"'
+    + (usePosition ? ' data-directions' : '') + '>' + icon('external') + esc(label) + '</a>'
+}
+
 function restaurantCard(place, isGroup = false) {
   const issues = place.issues?.length ? '<details><summary>' + t('issues') + '</summary><ul>'
     + place.issues.map(issue => '<li>' + esc(name(issue)) + '</li>').join('') + '</ul></details>' : ''
@@ -269,8 +274,7 @@ function restaurantCard(place, isGroup = false) {
       + (place.capacity == null ? '<p>' + t('capacityUnknown') + '</p>' : '<p>' + t('capacity') + ' · ' + esc(place.capacity) + '</p>')
       + '<details><summary>' + t('menu') + '</summary><ul>'
       + place.menu.map(item => '<li>' + esc(name(item)) + '</li>').join('') + '</ul></details>' : '')
-    + issues + (place.maps ? '<a class="button secondary" href="' + esc(place.maps) + '" rel="noreferrer">'
-      + icon('external') + t('directions') + '</a>' : '') + '</article>'
+    + issues + (place.maps ? directionsLink(place.maps, t('directions'), realMode) : '') + '</article>'
 }
 
 function dishPage(id, addresses) {
@@ -469,6 +473,10 @@ async function savePreferences(update) {
   render()
 }
 
+function readPosition(options) {
+  return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, options))
+}
+
 async function geolocate(save = false) {
   if (state.locating) return
   if (!navigator.geolocation) {
@@ -477,9 +485,8 @@ async function geolocate(save = false) {
   }
   state.locating = true
   try {
-    const position = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
-      resolve, reject, { timeout: 7000, maximumAge: 300_000 },
-    ))
+    const position = await readPosition({ timeout: 7000, maximumAge: 300_000 })
+    if (!state.position || position.timestamp >= state.position.timestamp) state.position = position
     state.coordinates = { lat: Math.round(position.coords.latitude * 1000) / 1000,
       lng: Math.round(position.coords.longitude * 1000) / 1000 }
     if (save) {
@@ -503,6 +510,33 @@ function showDialog(title, copy, content) {
   dialog.setAttribute('aria-labelledby', 'dialog-title')
   if (!dialog.open) dialog.showModal()
   sizeDialog()
+}
+
+function precisePosition() {
+  const position = state.position
+  if (!position) return null
+  const age = Date.now() - position.timestamp
+  return age >= 0 && age <= 60_000 && position.coords.accuracy <= 50 ? position.coords : null
+}
+
+async function locateForDirections(maps) {
+  showDialog(t('directions'), '', '<p role="status" id="directions-status">' + t('directionsLocating')
+    + '</p><div class="action-row dialog-actions" id="directions-actions">'
+    + directionsLink(maps, t('directionsChooseOrigin'), false) + '</div>')
+  const status = dialog.querySelector('#directions-status')
+  const actions = dialog.querySelector('#directions-actions')
+  let position
+  try {
+    position = await readPosition({ enableHighAccuracy: true, maximumAge: 0, timeout: 8000 })
+  } catch {
+    // The link remains usable when location is unavailable.
+  }
+  if (!dialog.open || !status.isConnected) return
+  if (position) state.position = position
+  if (precisePosition()) {
+    status.textContent = t('directionsLocated')
+    actions.innerHTML = directionsLink(maps, t('directions'))
+  } else status.textContent = t('directionsNoOrigin')
 }
 
 function areaDialog() {
@@ -744,6 +778,21 @@ async function action(element) {
 }
 
 document.addEventListener('click', async event => {
+  const directions = event.target.closest('a[data-directions]')
+  if (directions && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    const maps = new URL(directions.href)
+    maps.searchParams.delete('origin')
+    const position = precisePosition()
+    if (position) {
+      maps.searchParams.set('origin', position.latitude + ',' + position.longitude)
+      directions.href = maps.href
+    } else {
+      directions.href = maps.href
+      event.preventDefault()
+      await locateForDirections(maps.href)
+    }
+    return
+  }
   const element = event.target.closest('button[data-action]')
   if (!element || element.disabled) return
   element.disabled = true
