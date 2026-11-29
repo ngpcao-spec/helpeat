@@ -233,11 +233,14 @@ test('the real frontend API filters by meal and zone, ranks confirmed habits and
   const restaurants = [
     { id: 'a', name: 'A', zone: 'Đà Nẵng', venueType: 'street_food', latitude: 16.023, longitude: 108.23, homeScore: 90,
       maxGroupSize: 4, budgetPerPersonVnd: 60000, recurringIssues: ['Chờ lâu', 'Đông đúc'],
+      mapsUrl: 'https://www.google.com/maps/search/?api=1&query=A&query_place_id=ChIJTestA',
       dishes: [pho, offer('rice','Cơm'), offer('roll','Cuốn'), offer('soup','Canh')] },
     { id: 'b', name: 'B', zone: 'Đà Nẵng', venueType: 'street_food', latitude: 16.024, longitude: 108.23, homeScore: 85,
+      mapsUrl: 'https://maps.app.goo.gl/example',
       maxGroupSize: 4, budgetPerPersonVnd: 60000, dishes: [pho] },
     { id: 'c', name: 'C', zone: 'Hà Nội', venueType: 'street_food', dishes: [offer('chao','Cháo','breakfast')] },
-    { id: 'd', name: 'D', zone: 'Đà Nẵng', venueType: 'street_food', dishes: [offer('can','Bánh căn',null)] },
+    { id: 'd', name: 'D', zone: 'Đà Nẵng', address: '12 Nguyễn Văn Linh, Đà Nẵng', venueType: 'street_food',
+      dishes: [offer('can','Bánh căn',null)] },
     { id: 'e', name: 'E', zone: 'Hồ Chí Minh', venueType: 'family_dining', dishes: [pho] },
   ]
   let current = restaurants
@@ -256,6 +259,11 @@ test('the real frontend API filters by meal and zone, ranks confirmed habits and
   const detail = await api('today', 'POST', { ...body, detailId: 'pho' })
   assert.deepEqual(detail.suggestions[0].restaurants.map(place => place.id), ['b','a'])
   assert.ok(detail.suggestions[0].restaurants.every(place => place.distanceKm > 0))
+  const [mapB, mapA] = detail.suggestions[0].restaurants.map(place => new URL(place.maps))
+  assert.deepEqual([mapB, mapA].map(url => [url.origin, url.pathname]), Array(2).fill(['https://www.google.com', '/maps/dir/']))
+  assert.deepEqual(Object.fromEntries(mapB.searchParams), { api: '1', destination: '16.024,108.23' })
+  assert.deepEqual(Object.fromEntries(mapA.searchParams),
+    { api: '1', destination: '16.023,108.23', destination_place_id: 'ChIJTestA' })
   assert.deepEqual((await api('today','POST',{ ...body, zone: 'Hà Nội' })).suggestions, [])
   assert.deepEqual((await api('today','POST',{ ...body, zone: 'Hồ Chí Minh' })).suggestions, [])
   assert.deepEqual((await api('today','POST',{ ...body, zone: 'Ha Noi', meal: 'breakfast' })).suggestions.map(dish => dish.id), ['chao'])
@@ -263,6 +271,7 @@ test('the real frontend API filters by meal and zone, ranks confirmed habits and
   assert.deepEqual(outing.suggestions.map(place => place.id), ['b','a','d'])
   const [unknown] = (await api('outing','POST',{ zone: 'Da Nang', party: 5, budget: 400000 })).suggestions
   assert.deepEqual([unknown.id, unknown.total, unknown.capacity, unknown.score], ['d', null, null, null])
+  assert.equal(new URL(unknown.maps).searchParams.get('destination'), 'D, 12 Nguyễn Văn Linh, Đà Nẵng')
   current = restaurants.filter(place => place.id !== 'a')
   assert.deepEqual((await api('today','POST',{ ...body, detailId: 'pho' })).suggestions[0].restaurants.map(place => place.id), ['b'])
   current = []

@@ -52,6 +52,22 @@ function mapMeal(row) {
   }
 }
 
+function googleDirections(place) {
+  const destination = place.lat != null && place.lng != null
+    ? `${place.lat},${place.lng}`
+    : [label(place.name), place.address || place.zone].filter(Boolean).join(', ')
+  const maps = new URL('https://www.google.com/maps/dir/')
+  maps.searchParams.set('api', '1')
+  maps.searchParams.set('destination', destination)
+
+  const saved = place.maps ? new URL(place.maps) : null
+  if (saved?.origin === maps.origin && saved.pathname.startsWith('/maps/')) {
+    const id = saved.searchParams.get('destination_place_id') || saved.searchParams.get('query_place_id')
+    if (id) maps.searchParams.set('destination_place_id', id)
+  }
+  return maps.href
+}
+
 export function createRealApi(config, base, client = createClient(config.url, config.key, {
   auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true, storageKey },
 })) {
@@ -75,13 +91,7 @@ export function createRealApi(config, base, client = createClient(config.url, co
       try {
         const { data, error } = await client.rpc('helpeat_catalog')
         if (error) return { status: error.code === 'PGRST202' ? 'unconnected' : 'unavailable', restaurants: [] }
-        const restaurants = homeCatalog(data).map(place => {
-          const destination = place.address || (place.lat != null && place.lng != null ? `${place.lat},${place.lng}` : '')
-          if (place.maps || !destination) return place
-          const maps = new URL('https://www.google.com/maps/dir/')
-          maps.search = new URLSearchParams({ api: '1', destination }).toString()
-          return { ...place, maps: maps.href }
-        })
+        const restaurants = homeCatalog(data).map(place => ({ ...place, maps: googleDirections(place) }))
         return { status: 'ready', restaurants }
       } catch {
         return { status: 'unavailable', restaurants: [] }

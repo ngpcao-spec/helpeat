@@ -269,7 +269,7 @@ function restaurantCard(place, isGroup = false) {
       + (place.capacity == null ? '<p>' + t('capacityUnknown') + '</p>' : '<p>' + t('capacity') + ' · ' + esc(place.capacity) + '</p>')
       + '<details><summary>' + t('menu') + '</summary><ul>'
       + place.menu.map(item => '<li>' + esc(name(item)) + '</li>').join('') + '</ul></details>' : '')
-    + issues + (place.maps ? '<a class="button secondary" href="' + esc(place.maps) + '" target="_blank" rel="noopener noreferrer">'
+    + issues + (place.maps ? '<a class="button secondary" href="' + esc(place.maps) + '" rel="noreferrer">'
       + icon('external') + t('directions') + '</a>' : '') + '</article>'
 }
 
