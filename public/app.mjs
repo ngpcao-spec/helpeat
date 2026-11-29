@@ -11,12 +11,8 @@ const toast = document.querySelector('#toast')
 const search = new URLSearchParams(location.search)
 const config = typeof __HELPEAT_REAL_CONFIG__ === 'undefined' ? null : __HELPEAT_REAL_CONFIG__
 const onExpectedOrigin = !config?.origin || config.origin === location.origin
-const pilotMode = Boolean(config?.pilotHashes && onExpectedOrigin && search.get('mode') === 'pilot')
-const realConfig = onExpectedOrigin && (!config?.pilotHashes || pilotMode) ? config : null
-const chosenMode = realConfig && (search.get('mode') ?? localStorage.getItem('helpeat-active-mode'))
-const realMode = pilotMode || chosenMode === 'real'
-const realModeName = pilotMode ? 'pilot' : 'real'
-if (realConfig && !pilotMode) localStorage.setItem('helpeat-active-mode', realMode ? 'real' : 'demo')
+const realConfig = onExpectedOrigin ? config : null
+const realMode = Boolean(realConfig && search.get('mode') !== 'demo')
 const locationPreference = staticDemo && !realMode ? 'helpeat-demo-language' : 'helpeat-language'
 const demoApi = staticDemo && !realMode ? createDemoApi(localStorage) : null
 let realClient
@@ -147,10 +143,8 @@ function signIn() {
   return hero(false) + '<section class="panel sign-in"><h2>' + t('google') + '</h2>'
     + (error ? '<p class="inline-error">' + esc(error) + '</p>' : '')
     + (state.session.google ? button('google', t('google'), '', 'primary')
-      : state.session.pilotHomeUrl
-        ? '<p>' + t('pilotHomeRequired') + '</p><a class="button secondary" href="'
-          + esc(state.session.pilotHomeUrl) + '">' + t('pilotOpenHome') + '</a>'
-        : '<p>' + t('googleUnavailable') + '</p>') + '</section>' + modeLink()
+      : '<p>' + t('googleUnavailable') + '</p>') + '</section>'
+    + '<div class="action-row">' + privacyLink() + modeLink() + '</div>'
 }
 
 function currentMeal() {
@@ -347,9 +341,13 @@ function outing() {
 function modeLink() {
   if (!realConfig) return ''
   const url = new URL(location.pathname, location.origin)
-  url.searchParams.set('mode', realMode ? 'demo' : 'real')
+  if (realMode) url.searchParams.set('mode', 'demo')
   return '<a class="button secondary" href="' + esc(url.pathname + url.search) + '">'
     + t(realMode ? 'openDemo' : 'openReal') + '</a>'
+}
+
+function privacyLink() {
+  return '<a class="button secondary" href="./privacy.html#' + state.locale + '">' + t('privacy') + '</a>'
 }
 
 function habitsPanel() {
@@ -388,7 +386,8 @@ function account() {
     + (supported ? button('push', t(preferences.notify ? 'disablePush' : 'enablePush'), 'bell', 'primary') : '')
     + '</div></form>' + (supported ? '' : '<p class="muted">' + t(state.session.demo ? 'demoPush' : 'notifyUnavailable') + '</p>') + '</section>'
     + habitsPanel() + '<div class="action-row">' + (!state.session.preview ? button('logout', t('logout')) : '')
-    + modeLink() + '</div>'
+    + privacyLink() + modeLink() + '</div>'
+    + (realMode ? '<div class="action-row">' + button('erase-data', t('eraseData'), '', 'danger') + '</div>' : '')
 }
 
 function render() {
@@ -729,10 +728,15 @@ async function action(element) {
     'demo-photo': () => finishPhoto(dialog.querySelector('#photo-form')),
     close: () => dialog.close(),
     push: togglePush,
+    'erase-data': async () => {
+      if (!window.confirm(t('eraseDataConfirm'))) return
+      await api('erase-data', 'DELETE')
+      await api('logout', 'POST')
+      location.replace(location.pathname)
+    },
     logout: async () => {
       await api('logout', 'POST')
       const url = new URL(location.pathname, location.origin)
-      if (realMode) url.searchParams.set('mode', realModeName)
       location.replace(url.href)
     },
   }
@@ -854,7 +858,7 @@ window.addEventListener('hashchange', () => {
 })
 
 async function initialize() {
-  if (pilotMode) document.querySelector('link[rel="manifest"]').href = './manifest-pilot.webmanifest'
+  if (realMode && search.get('mode') === 'pilot') document.querySelector('link[rel="manifest"]').href = './manifest-pilot.webmanifest'
   if ('serviceWorker' in navigator) navigator.serviceWorker.register(new URL('./sw.js', document.baseURI)).catch(() => {})
   let callback
   try {
@@ -867,7 +871,7 @@ async function initialize() {
     if (callback) {
       history.replaceState(history.state, '', callback.href)
       if (!state.session.account && !state.session.authenticationError) {
-        state.session.authenticationError = callback.hasCode ? 'authRestart' : pilotMode ? 'pilotGoogleFailed' : 'authFailed'
+        state.session.authenticationError = callback.hasCode ? 'authRestart' : 'authFailed'
       }
     }
     if (state.session.preview && !state.session.account) {
@@ -900,7 +904,7 @@ async function initialize() {
     }
   } catch (error) {
     if (callback) history.replaceState(history.state, '', callback.href)
-    const retry = esc(location.pathname + (realMode ? '?mode=' + realModeName : ''))
+    const retry = esc(location.pathname + (search.get('mode') === 'demo' ? '?mode=demo' : ''))
     main.innerHTML = empty('bowl', t(error.message), '')
       + '<a class="button secondary" href="' + retry + '">' + t('retry') + '</a>'
   }

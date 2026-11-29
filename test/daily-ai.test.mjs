@@ -117,6 +117,7 @@ function harness(initialFormat = 'compact_v1') {
   let format = initialFormat
   let model = 'gpt-5.5'
   let disabled = false
+  let verifiedGoogle = true
   let fail = false
   const calls = []
   const scopes = new Map()
@@ -130,6 +131,7 @@ function harness(initialFormat = 'compact_v1') {
       if (!['Bearer accountA', 'Bearer accountB'].includes(options.headers.Authorization)) return Response.json({}, { status: 401 })
       return Response.json({ id, app_metadata: { provider: 'google' } })
     }
+    if (path.endsWith('/helpeat_google_user')) return Response.json(verifiedGoogle ? id : null)
     if (path.endsWith('/helpeat_daily_ai_config')) return Response.json(disabled ? null : { model, effort: 'high' })
     if (path.endsWith('/helpeat_catalog')) return Response.json(menus)
     if (path.endsWith('/helpeat_habits')) return Response.json(habits)
@@ -179,7 +181,7 @@ function harness(initialFormat = 'compact_v1') {
   })).then(response => response.json())
   return { call, calls, finishes, menu: value => { menus = value }, history: value => { meals = value },
     format: value => { format = value }, model: value => { model = value },
-    disabled: () => { disabled = true }, fail: () => { fail = true } }
+    disabled: () => { disabled = true }, rejectGoogle: () => { verifiedGoogle = false }, fail: () => { fail = true } }
 }
 
 test('switching models keeps the GPT-5.5 cache key and only sends new requests to the chosen model', async () => {
@@ -253,6 +255,10 @@ test('switching formats reuses existing results and can return to the original p
 test('four sizes including an empty zone, no calls when disabled or unauthenticated', async () => {
   const h = harness()
   assert.deepEqual(await h.call({}, 'bad-token'), { error: 'unauthorized' })
+  const otherProvider = harness()
+  otherProvider.rejectGoogle()
+  assert.deepEqual(await otherProvider.call(), { error: 'unauthorized' })
+  assert.equal(otherProvider.calls.length, 0)
   assert.equal((await h.call({ zone: 'Hà Nội' })).state, 'exhausted')
   assert.equal(h.calls.length, 0)
   for (const count of [1, 2, 3, 27, 120]) {

@@ -85,8 +85,9 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
       const identity = await supabase('/auth/v1/user', anon, auth)
       if (!identity.ok) return reply({ error: 'unauthorized' }, 401)
       const account = await identity.json()
-      if (!uuid.test(account.id) || (account.app_metadata?.provider !== 'google'
-        && !account.app_metadata?.providers?.includes('google'))) return reply({ error: 'unauthorized' }, 401)
+      if (!uuid.test(account.id) || account.is_anonymous || await rpc('helpeat_google_user', {}) !== account.id) {
+        return reply({ error: 'unauthorized' }, 401)
+      }
       if ((!zone && !coordinates) || body.date !== target.date || body.meal !== target.meal) {
         return reply({ state: 'fallback' })
       }

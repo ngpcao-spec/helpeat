@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#11110f">
+    <link rel="icon" href="./icon-192.png" type="image/png">
+    <title>Helpeat · Quyền riêng tư · Confidentialité</title>
+    <style>
+      body { margin: 0; background: #11110f; color: #f3e9da; font: 1rem/1.6 system-ui, sans-serif; }
+      main { max-width: 45rem; margin: auto; padding: max(1.5rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left)); }
+      a { color: #e8c499; } section + section { margin-top: 3rem; } h2 { font-size: 1.17rem; margin-bottom: .3rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav aria-label="Helpeat"><a href="./">Helpeat</a> · <a href="#vi" lang="vi">Tiếng Việt</a> · <a href="#fr" lang="fr">Français</a></nav>
+      <section id="vi" lang="vi">
+        <h1>Quyền riêng tư</h1>
+        <h2>Tài khoản và nhật ký</h2>
+        <p>Google xác thực bạn. Helpeat dùng mã tài khoản và tên hiển thị để mở phiên của bạn. Supabase lưu nhật ký bữa ăn, tên món, ngày, loại bữa và các tùy chọn như ngôn ngữ, khu vực và giờ ăn. Chỉ phiên của bạn có quyền đọc nhật ký của bạn.</p>
+        <h2>Gợi ý và vị trí</h2>
+        <p>Helpeat dùng các bữa đã xác nhận, tối đa 180 ngày gần nhất, để tính thói quen và gợi ý món. Khi cần tạo gợi ý, Helpeat gửi ngữ cảnh đó, ngôn ngữ, khu vực và các món có sẵn cho OpenAI. Helpeat không gửi tên tài khoản, email hay tọa độ chính xác trong yêu cầu này. Nếu bạn cho phép định vị, Helpeat dùng vị trí để tìm quán gần và tính khoảng cách. Bạn cũng có thể tự chọn khu vực. Khoảng cách gửi cho AI được làm tròn theo km.</p>
+        <h2>Lưu trữ và xóa dữ liệu</h2>
+        <p>Helpeat giữ các gợi ý để dùng lại trong tối đa bảy ngày. Nhật ký và tùy chọn được lưu cho đến khi bạn xóa. Vào <strong>Tài khoản → Xóa dữ liệu Helpeat</strong> để xóa nhật ký, tùy chọn và bản ghi gợi ý trên Supabase. Tài khoản Google và dữ liệu HOME Reviews được giữ. Dấu hiệu kỹ thuật đã băm có thể hạn chế gợi ý AI trong tối đa một giờ kể từ yêu cầu cuối cùng để duy trì bảo vệ chống lạm dụng. Dữ liệu bản thử được lưu riêng trên thiết bị.</p>
+      </section>
+      <section id="fr" lang="fr">
+        <h1>Confidentialité</h1>
+        <h2>Compte et journal</h2>
+        <p>Google vous authentifie. Helpeat utilise votre identifiant de compte et votre nom d’affichage pour ouvrir votre session. Supabase conserve votre journal, les plats, la date et le type de repas, ainsi que des préférences comme la langue, la zone et les heures de repas. Votre journal est réservé à votre session.</p>
+        <h2>Recommandations et localisation</h2>
+        <p>Helpeat utilise jusqu’à 180 jours de repas confirmés pour calculer vos habitudes et suggérer des plats. Lorsqu’une nouvelle recommandation est nécessaire, Helpeat transmet à OpenAI ce contexte, la langue, la zone et les plats disponibles. La requête ne contient ni le nom du compte, ni son adresse e-mail, ni les coordonnées exactes. Si vous autorisez la géolocalisation, Helpeat utilise votre position pour trouver les restaurants proches et estimer les distances. Vous pouvez aussi choisir une zone manuellement. Les distances transmises à l’IA sont arrondies au kilomètre.</p>
+        <h2>Conservation et effacement</h2>
+        <p>Helpeat réutilise les recommandations enregistrées pendant sept jours au plus. Le journal et les préférences restent disponibles jusqu’à leur suppression. Dans <strong>Compte → Effacer mes données Helpeat</strong>, vous pouvez effacer le journal, les préférences et les enregistrements de recommandation dans Supabase. Votre compte Google et vos données HOME Reviews sont conservés. Un marqueur technique haché peut limiter les appels IA pendant une heure au plus après le dernier appel afin de maintenir la protection contre les abus. La démonstration conserve ses données à part sur l’appareil.</p>
+      </section>
+    </main>
+  </body>
+</html>

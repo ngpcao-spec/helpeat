@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { after, before, test } from 'node:test'
 import { PGlite } from '@electric-sql/pglite'
-import { createRealApi, googleClaims, googleOptions, googleReturn, homePilotGate } from '../public/supabase.mjs'
+import { createRealApi, googleClaims, googleOptions, googleReturn } from '../public/supabase.mjs'
 
 const sql = path => readFile(new URL('../supabase/' + path, import.meta.url), 'utf8')
 const userA = 'aaaaaaaa-0000-4000-8000-000000000001'
@@ -30,9 +29,12 @@ before(async () => {
   await db.exec(String.raw`
     create role anon nologin;
     create role authenticated nologin;
+    create role service_role nologin;
     create schema auth;
+    create schema private;
     grant usage on schema auth to authenticated, anon;
     create table auth.users (id uuid primary key);
+    create table auth.identities (user_id uuid references auth.users(id), provider text);
     create function auth.jwt() returns jsonb language sql stable
       as $$ select current_setting('request.jwt.claims', true)::jsonb $$;
     create function auth.uid() returns uuid language sql stable
@@ -40,6 +42,9 @@ before(async () => {
   `)
   await query('insert into auth.users values ($1), ($2)', [userA, userB])
   await db.exec(await sql('migrations/20261124082946_helpeat_journal_and_habits.sql'))
+  await db.exec(await sql('migrations/20261127020246_helpeat_daily_ai.sql'))
+  await db.exec(await sql('migrations/20261127071259_helpeat_daily_ai_format.sql'))
+  await db.exec(await sql('migrations/20261129005603_helpeat_public_release.sql'))
   const [dates] = await rows(`
     select today::text as today, (today - 1)::text as yesterday
     from (select (now() at time zone 'Asia/Ho_Chi_Minh')::date as today) as clock
@@ -67,52 +72,88 @@ test('OAuth return cleanup preserves the real mode and removes aborted PKCE or p
   assert.equal(googleReturn(root + '#journal'), null)
 })
 
-test('production pilot reuses only an approved signed Google session and prompts no new login', async () => {
-  const base = 'https://ngpcao-spec.github.io/helpeat/'
-  const email = 'tester@example.test'
-  const config = {
-    url: 'https://test.supabase.co',
-    pilotHashes: [userA].map(id => createHash('sha256').update(id).digest('hex')),
+test('opening AI admits Google identities and erasing Helpeat keeps shared accounts and other journals', async () => {
+  const config = async id => (await rows('select public.helpeat_daily_ai_config($1) as settings', [id]))[0].settings
+  await resetRole()
+  try {
+    await query("insert into auth.identities values ($1,'google'),($2,'github')", [userA, userB])
+    await db.exec("create table public.home_organization_fixture(owner_id uuid references auth.users(id))")
+    await query('insert into public.home_organization_fixture values ($1)', [userA])
+    await db.exec("update private.helpeat_daily_ai_config set enabled=true,model='gpt-6.1-terra',format_version='compact_v1'")
+    assert.equal(await config(userA), null)
+    await db.exec('update private.helpeat_daily_ai_config set public_access=true')
+    assert.deepEqual(await config(userA), { model: 'gpt-6.1-terra', effort: 'high' })
+    assert.equal(await config(userB), null)
+    await query("insert into auth.identities values ($1,'google')", [userB])
+    assert.ok(await config(userB))
+
+    await session(claims(userB))
+    await save(day, 'dinner', 'confirmed', ['B test effacement'])
+    await session(claims(userA))
+    await save(day, 'dinner', 'confirmed', ['A test effacement'])
+    await assert.rejects(config(userB), { code: '42501' })
+    await session(claims(userA, 'github'))
+    await assert.rejects(query('select public.helpeat_erase_data()'), { code: '42501' })
+    await resetRole()
+    await query(`insert into private.helpeat_daily_ai_runs (user_id,context_hash,meal,model,effort,candidate_count,state,result)
+      values ($1,'one','dinner','gpt-6.1-terra','high',1,'success','[]'),($2,'two','dinner','gpt-6.1-terra','high',1,'success','[]')`,
+    [userA, userB])
+    await session(claims(userA))
+    await query('select public.helpeat_erase_data()')
+    await resetRole()
+    assert.deepEqual(await rows('select user_id from public.helpeat_meals where meal_date=$1 and meal_slot=$2', [day, 'dinner']),
+      [{ user_id: userB }])
+    assert.deepEqual(await rows('select user_id from private.helpeat_daily_ai_runs'), [{ user_id: userB }])
+    assert.deepEqual(await rows('select owner_id from public.home_organization_fixture'), [{ owner_id: userA }])
+    assert.deepEqual(await rows('select id from auth.users order by id'), [{ id: userA }, { id: userB }])
+    assert.equal(await config(userA), null)
+    assert.ok(await config(userB))
+    await db.exec('update private.helpeat_daily_ai_config set public_access=false')
+    assert.equal(await config(userB), null)
+  } finally {
+    await resetRole()
+    await db.exec('delete from public.helpeat_meals; delete from private.helpeat_daily_ai_runs; delete from private.helpeat_erasure_guard')
   }
-  let verified = { claims: { ...claims(userA), email } }
-  const gate = homePilotGate(config, {
-    getItem(key) {
-      assert.equal(key, 'sb-test-auth-token')
-      return JSON.stringify({ access_token: 'fixture' })
-    },
-  }, { auth: { getClaims: async token => {
-    assert.equal(token, 'fixture')
-    return { data: verified }
-  } } })
-  let session = null
+})
+
+test('public sign-in accepts new and existing Google accounts and signs out only Helpeat locally', async () => {
+  const base = 'https://ngpcao-spec.github.io/helpeat/'
+  let verified = claims(userA)
+  let activeSession = null
+  const builder = { select: () => builder, eq: () => builder, maybeSingle: async () => ({ data: null }) }
   const client = {
+    from: () => builder,
+    rpc: async () => ({ data: { source: 'HOME Reviews', version: 1, restaurants: [] } }),
     auth: {
-      getSession: async () => ({ data: { session } }),
-      getClaims: async () => ({ data: verified }),
+      getSession: async () => ({ data: { session: activeSession } }),
+      getClaims: async () => ({ data: { claims: verified } }),
       signOut: async options => {
         assert.deepEqual(options, { scope: 'local' })
+        activeSession = null
         return { data: null }
       },
       signInWithOAuth: async options => {
         assert.deepEqual(options, { provider: 'google', options: {
-          redirectTo: base + '?mode=pilot', queryParams: { prompt: 'none', login_hint: email },
+          redirectTo: base + '?mode=real', queryParams: { prompt: 'select_account' },
         } })
         return { data: null }
       },
     },
   }
-  const real = createRealApi(config, base, client, gate)
+  const real = createRealApi({}, base, client)
   assert.equal((await real.api('session')).google, true)
   await real.signIn()
-  verified = { claims: { ...claims(userA, 'google', 'password'), email } }
-  assert.equal((await real.api('session')).google, false)
-  await assert.rejects(real.signIn(), { message: 'pilotHomeRequired' })
-  verified = { claims: { ...claims(userB), email } }
-  session = { user: { id: userB } }
-  const excluded = await real.api('session')
-  assert.equal(excluded.account, null)
-  assert.equal(excluded.authenticationError, 'pilotAccountRequired')
-  assert.equal(excluded.google, false)
+  for (const id of [userB, userA]) {
+    verified = claims(id)
+    activeSession = { user: { id } }
+    assert.equal((await real.api('session')).account.id, id)
+    assert.equal((await real.api('session')).account.id, id)
+    await real.api('logout', 'POST')
+    assert.equal((await real.api('session')).account, null)
+  }
+  verified = claims(userB, 'github')
+  activeSession = { user: { id: userB } }
+  assert.equal((await real.api('session')).authenticationError, 'signInRequired')
 })
 
 test('Postgres denies anonymous and cross-account access to meals, items and preferences', async () => {

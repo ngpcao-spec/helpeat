@@ -1,4 +1,4 @@
-name: Deploy Helpeat demo to GitHub Pages
+name: Deploy Helpeat to GitHub Pages
 
 on:
   push:
@@ -25,8 +25,8 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          VITE_HELPEAT_ENABLE_REAL: "false"
-          HELPEAT_PILOT_CONFIG: ${{ vars.HELPEAT_PILOT_CONFIG }}
+          VITE_HELPEAT_ENABLE_REAL: "true"
+          VITE_HELPEAT_SUPABASE_PUBLISHABLE_KEY: sb_publishable_JmaR5pwfuLSyrMNdvWE3Qw_bZAFUYLf
       - uses: actions/upload-pages-artifact@v4
         with:
           name: github-pages

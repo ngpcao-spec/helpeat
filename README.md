@@ -1,12 +1,12 @@
 # Helpeat
 
-Helpeat est une PWA pour le Vietnam. La démonstration publique propose des données fictives. Le mode pilote utilise Supabase Auth et des tables propres à Helpeat dans le projet de HOME Reviews.
+Helpeat est une PWA pour le Vietnam. La version de production utilise Supabase Auth et des tables propres à Helpeat dans le projet de HOME Reviews.
 
 ## Démonstration publique
 
-[Ouvrir Helpeat sur GitHub Pages](https://ngpcao-spec.github.io/helpeat/).
+[Ouvrir Helpeat](https://ngpcao-spec.github.io/helpeat/) · [Ouvrir la démonstration](https://ngpcao-spec.github.io/helpeat/?mode=demo) · [Confidentialité](https://ngpcao-spec.github.io/helpeat/privacy.html)
 
-La version publiée présente un catalogue fictif et des résultats photo prédéfinis. Les fiches et les prix portent une mention de démonstration. Le journal et les réglages sont propres à ce navigateur. Les photos sélectionnées ne sont ni envoyées ni stockées par la démo. Elle fonctionne sans compte et sans connexion à Supabase, OpenAI ou Apify. Les notifications Web Push sont désactivées.
+La démonstration présente un catalogue fictif et des résultats photo prédéfinis. Ses fiches et prix portent une mention de démonstration. Son journal et ses réglages restent dans le navigateur. Elle fonctionne sans compte et sans connexion à Supabase, OpenAI ou Apify.
 
 Pour l’ajouter à l’écran d’accueil sur iPhone ou iPad, ouvrir la page dans Safari et choisir **Sur l’écran d’accueil** dans le menu de partage. [Guide Apple](https://support.apple.com/guide/iphone/bookmark-a-website-iph42ab2f3a7/ios).
 
@@ -26,19 +26,23 @@ Pour relancer les vérifications du serveur, exécuter `npm.cmd test`.
 
 ## Publication
 
-Le workflow officiel GitHub Pages installe les dépendances, lance les tests, compile avec Vite, puis publie l’artefact `github-pages`. La branche `main` déclenche le workflow. Les liens internes utilisent des fragments sous `/helpeat/`. Le Service Worker précache les ressources du build et remplace le cache de la démo lorsqu’une nouvelle version est déployée. La publication fixe `VITE_HELPEAT_ENABLE_REAL=false`.
+Le workflow officiel GitHub Pages installe les dépendances, lance les tests, compile avec Vite, puis publie l’artefact `github-pages`. La branche `main` déclenche le workflow. La publication fixe `VITE_HELPEAT_ENABLE_REAL=true` avec la clé publique du projet. Le Service Worker met en cache la version statique de l’application et ses ressources. Les réponses Supabase restent hors de ce cache.
 
 ## Passage au mode réel
 
 Le navigateur utilise le projet existant `ihuztjkblywzjdruusdj`. Supabase Auth gère Google avec PKCE, l’actualisation des jetons et la fermeture de la session utilisée par Helpeat. Le journal et les préférences identifient le propriétaire par `auth.users.id` et appliquent des politiques RLS. Les modifications sont enregistrées dans Supabase et relues sur les autres appareils à l’ouverture ou au retour au premier plan. SQLite est réservé à l’ancien aperçu et aux tests locaux.
 
-Le schéma du journal a été appliqué en production sous la version `20261124082946`. Le mode réel est accessible aux comptes Google déjà admis au pilote. Le [dossier de déploiement Auth](supabase/auth-rollout/README.md) détaille les étapes et les vérifications restantes.
+Le parcours Google redirige vers `/helpeat/?mode=real`. Il faut conserver cette redirection, celles de HOME Reviews et la même clé de stockage de session Helpeat. Les anciens raccourcis `?mode=pilot` ouvrent le parcours réel. Le [dossier de déploiement Auth](supabase/auth-rollout/README.md) documente la séparation des inscriptions.
+
+L’accès IA public se règle sur le singleton `private.helpeat_daily_ai_config`. `public_access=false` revient à l’autorisation pilote côté moteur IA. `enabled=false` suspend toutes les générations sans fermer le journal. Pour rétablir le précédent frontend, redéployer la dernière version Pages pilote. La base et les nouveaux comptes restent en place dans les deux cas.
+
+Le menu Compte permet d’effacer les données Helpeat du compte en session, avec une confirmation. Le compte Auth partagé, le profil commun et les éventuelles données HOME Reviews restent disponibles.
 
 Les horaires initiaux sont 06:00, 10:00 et 16:30, heure du Vietnam. Le calcul SQL des habitudes relit les repas confirmés des 180 derniers jours. Les modifications et suppressions se reflètent à la lecture suivante. La reconnaissance photo réelle et Web Push restent désactivés.
 
 ## Catalogue HOME Reviews
 
-Le mode pilote lit le catalogue de HOME Reviews dans le même projet Supabase. Les restaurants classés street food et leurs plats actifs sont disponibles dès le chargement suivant. Les scores, prix, horaires et capacités s’affichent lorsqu’ils sont disponibles. [Sources et déploiement du catalogue](supabase/CATALOG.md).
+Le mode réel lit le catalogue de HOME Reviews dans le même projet Supabase. Les restaurants classés street food et leurs plats actifs sont disponibles dès le chargement suivant. Les scores, prix, horaires et images existantes s’affichent lorsqu’ils sont disponibles. [Sources et déploiement du catalogue](supabase/CATALOG.md).
 
 ## Connecteur IA HOME Reviews
 
