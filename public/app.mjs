@@ -17,7 +17,7 @@ const locationPreference = staticDemo && !realMode ? 'helpeat-demo-language' : '
 const demoApi = staticDemo && !realMode ? createDemoApi(localStorage) : null
 let realClient
 const slotIcons = { breakfast: 'sun', lunch: 'sun', dinner: 'moon' }
-const pages = { today: 'today', outing: 'group', journal: 'book', account: 'person' }
+const pages = { today: 'navToday', outing: 'navOuting', journal: 'navJournal', account: 'navAccount' }
 const state = {
   locale: localStorage.getItem(locationPreference) === 'fr' ? 'fr' : 'vi',
   session: null, preferences: null, target: null, coordinates: null, locating: false,
