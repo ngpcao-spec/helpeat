@@ -135,6 +135,10 @@ function harness(initialFormat = 'compact_v1') {
     if (path.endsWith('/helpeat_daily_ai_config')) return Response.json(disabled ? null : { model, effort: 'high' })
     if (path.endsWith('/helpeat_catalog')) return Response.json(menus)
     if (path.endsWith('/helpeat_habits')) return Response.json(habits)
+    if (path.endsWith('/helpeat_notification_settings')) {
+      assert.equal(new URL(url).searchParams.get('user_id'), 'eq.' + id)
+      return Response.json([{ dinner: '10:45:00' }])
+    }
     if (path.endsWith('/helpeat_meals')) {
       const values = new URL(url).searchParams
       assert.equal(values.get('user_id'), 'eq.' + id)
@@ -210,6 +214,19 @@ test('switching models keeps the GPT-5.5 cache key and only sends new requests t
   h.model('gpt-5.5')
   assert.deepEqual(await h.call({ locale: 'vi' }), inVietnamese)
   assert.equal(h.calls.length, 3)
+})
+
+test('a personalized notification opens its meal, reuses AI cache and falls back for old or unrelated links', async () => {
+  const h = harness()
+  assert.equal((await h.call({ meal: 'dinner' })).state, 'fallback')
+  assert.equal((await h.call({ date: '2026-11-26', meal: 'dinner', notification: true })).state, 'fallback')
+  assert.equal((await h.call({ meal: 'breakfast', notification: true })).state, 'fallback')
+  assert.equal(h.calls.length, 0)
+  const dinner = await h.call({ meal: 'dinner', notification: true })
+  assert.equal(dinner.state, 'ai')
+  assert.equal(h.calls[0].instructions, prompt)
+  assert.deepEqual(await h.call({ meal: 'dinner', notification: true }), dinner)
+  assert.equal(h.calls.length, 1)
 })
 
 test('standard Terra and Luna pricing counts cache reads and writes once and includes reasoning in output', () => {

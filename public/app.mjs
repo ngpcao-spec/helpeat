@@ -1,7 +1,7 @@
 import { icon } from './icons.mjs'
 import { slots, translations } from './copy.mjs'
 import { createDemoApi, samplePhoto, staticDemo } from './demo.mjs'
-import { nextMeal } from './time.mjs'
+import { nextMeal, notificationMeal } from './time.mjs'
 
 const main = document.querySelector('#content')
 const header = document.querySelector('#header')
@@ -16,6 +16,8 @@ const realMode = Boolean(realConfig && search.get('mode') !== 'demo')
 const onIOS = /\b(iPhone|iPad|iPod)\b/.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const locationPreference = staticDemo && !realMode ? 'helpeat-demo-language' : 'helpeat-language'
+const pushInstallationKey = 'helpeat-push-installation'
+const pushOwnerKey = 'helpeat-push-owner'
 const demoApi = staticDemo && !realMode ? createDemoApi(localStorage) : null
 let realClient
 const slotIcons = { breakfast: 'sun', lunch: 'sun', dinner: 'moon' }
@@ -24,7 +26,8 @@ const state = {
   locale: localStorage.getItem(locationPreference) === 'fr' ? 'fr' : 'vi',
   session: null, preferences: null, target: null, coordinates: null, position: null, locating: false,
   daily: null, exclude: [], journal: null, outing: null, outingInput: null, form: null,
-  loading: '', toastTimer: 0, dailyRequest: 0, notificationTarget: false, checkedAt: 0, habits: null,
+  loading: '', toastTimer: 0, dailyRequest: 0, notificationLink: null, notificationTarget: false, checkedAt: 0, habits: null,
+  push: null, pushSync: null, pushInviteShown: false,
   recommendationOrigin: null,
 }
 const recordedViews = new Map()
@@ -391,21 +394,35 @@ function habitsPanel() {
   return '<section id="habits" class="panel form-panel"><h2>' + t('habits') + '</h2>' + content + '</section>'
 }
 
+function notificationsPanel() {
+  const push = state.push
+  const support = pushSupport()
+  const enabled = Boolean(push?.enabled)
+  const active = pushActive()
+  const note = state.session.demo ? 'demoPush' : support === 'install' ? '' : !push?.publicKey ? 'notifyUnavailable'
+    : support === 'blocked' ? 'notifyDenied' : support !== 'available' ? 'notifyUnavailable'
+      : active ? (push.sending ? 'notifyDeviceActive' : 'notifySchedulePaused') : enabled ? 'notifyDeviceInactive' : ''
+  return '<section id="meal-notifications" class="panel form-panel"><h2>' + t('notify') + '</h2><p>' + t('notifyCopy') + '</p>'
+    + (support === 'install' ? pushInstallSteps() : '')
+    + (note ? '<p class="muted">' + t(note) + '</p>' : '')
+    + (push?.publicKey && (enabled || support === 'available')
+      ? '<div class="action-row">' + button('push', t(enabled ? 'disablePush' : 'enablePush'), 'bell', 'primary',
+        'role="switch" aria-checked="' + enabled + '"')
+        + (enabled && !active && support === 'available' ? button('push-enable', t('notifyEnableDevice'), 'bell') : '')
+        + (active && push.testAllowed ? button('push-test', t('notifyTest')) : '') + '</div>' : '')
+    + (enabled ? '<form id="times-form"><div class="form-grid times">' + slots.map(meal => '<label>' + t(meal)
+      + '<input type="time" name="' + meal + '" value="' + esc(state.preferences.times[meal]) + '" required></label>').join('')
+      + '</div><div class="action-row"><button class="button secondary">' + t('save') + '</button></div></form>' : '')
+    + '</section>'
+}
+
 function account() {
-  const preferences = state.preferences
-  const supported = Boolean(state.session.pushKey && 'PushManager' in window
-    && 'Notification' in window && 'serviceWorker' in navigator)
   return heading(state.session.account.name || t('account'), 'Helpeat', 'person')
     + '<section class="panel form-panel"><h2>' + t('language') + '</h2>'
     + '<div class="language-switch">' + ['vi', 'fr'].map(locale =>
       button('select-language', locale === 'vi' ? 'Tiếng Việt' : 'Français', '', 'secondary',
         'data-locale="' + locale + '" aria-pressed="' + (state.locale === locale) + '"')).join('') + '</div></section>'
-    + '<section class="panel form-panel"><h2>' + t('notify') + '</h2><p>' + t('notifyCopy') + '</p>'
-    + '<form id="times-form"><div class="form-grid times">' + slots.map(meal => '<label>' + t(meal)
-      + '<input type="time" name="' + meal + '" value="' + esc(preferences.times[meal]) + '" required></label>').join('')
-    + '</div><div class="action-row"><button class="button secondary">' + t('save') + '</button>'
-    + (supported ? button('push', t(preferences.notify ? 'disablePush' : 'enablePush'), 'bell', 'primary') : '')
-    + '</div></form>' + (supported ? '' : '<p class="muted">' + t(state.session.demo ? 'demoPush' : 'notifyUnavailable') + '</p>') + '</section>'
+    + notificationsPanel()
     + habitsPanel() + '<div class="action-row">' + (!state.session.preview ? button('logout', t('logout')) : '')
     + privacyLink() + modeLink() + '</div>'
     + (realMode ? '<div class="action-row">' + button('erase-data', t('eraseData'), '', 'danger') + '</div>' : '')
@@ -473,7 +490,7 @@ async function daily(exclude = false) {
     const detailId = ['dish', 'addresses'].includes(screen) ? id : ''
     const target = state.target
     const data = await api('today', 'POST', {
-      ...target, coordinates: state.coordinates, zone: state.preferences.zone, detailId,
+      ...target, coordinates: state.coordinates, zone: state.preferences.zone, detailId, notification: state.notificationTarget,
       exclude: detailId ? [] : state.exclude, locale: state.locale, refresh: exclude,
       refreshFrom: exclude ? last?.aiId : null, previousIds: exclude ? previous.map(dish => dish.id) : [],
     })
@@ -715,30 +732,156 @@ async function submitMeal() {
   await refreshAfterMeal()
 }
 
-async function togglePush() {
+function pushSupport() {
+  if (onIOS && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches) return 'install'
+  if (!('Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator)) return 'unavailable'
+  return Notification.permission === 'denied' ? 'blocked' : 'available'
+}
+
+function pushInstallSteps() {
+  return '<p>' + t('notifyInstall') + '</p><ol><li>' + t('notifyShare') + '</li><li>'
+    + t('notifyHomeScreen') + '</li><li>' + t('notifyOpenIcon') + '</li></ol>'
+}
+
+function pushActive() {
+  return Boolean(state.push?.enabled && state.push.registered && pushSupport() === 'available'
+    && Notification.permission === 'granted')
+}
+
+function pushInstallation() {
+  let installation = localStorage.getItem(pushInstallationKey)
+  if (!installation) {
+    installation = crypto.randomUUID()
+    localStorage.setItem(pushInstallationKey, installation)
+  }
+  return installation
+}
+
+function requestPush(action, data) {
+  return api('push', 'POST', { action, installation: pushInstallation(), ...data })
+}
+
+async function currentSubscription() {
+  if (!('serviceWorker' in navigator && 'PushManager' in window)) return null
+  const registration = await navigator.serviceWorker.getRegistration()
+  return registration?.pushManager?.getSubscription()
+}
+
+function updatePushPanel() {
+  const panel = document.querySelector('#meal-notifications')
+  if (!panel) return
+  const form = panel.querySelector('#times-form')
+  if (form?.contains(document.activeElement)) return
+  panel.outerHTML = notificationsPanel()
+}
+
+async function dismissPushInvite(action = 'later') {
+  state.pushInviteShown = true
+  if (state.push?.onboarding === 'pending') state.push = await requestPush(action)
+  updatePushPanel()
+}
+
+function showPushInvite() {
+  if (state.pushInviteShown || dialog.open || state.push?.onboarding !== 'pending' || !state.push.publicKey) return
+  const support = pushSupport()
+  if (!['available', 'install'].includes(support)) return
+  state.pushInviteShown = true
+  showDialog(t('notifyInviteTitle'), t('notifyInviteCopy'), (support === 'install' ? pushInstallSteps() : '')
+    + '<div class="action-row dialog-actions">'
+    + (support === 'available' ? button('push-enable', t('enablePush'), 'bell', 'primary') : '')
+    + button('push-later', t('notifyLater')) + '</div>')
+  dialog.dataset.pushInvite = 'true'
+}
+
+async function syncPush() {
+  if (!realMode || !signedIn()) return
+  if (state.pushSync) return state.pushSync
+  state.pushSync = (async () => {
+    try {
+      let subscription = await currentSubscription()
+      const previousOwner = localStorage.getItem(pushOwnerKey)
+      if (previousOwner && previousOwner !== state.session.account.id) {
+        if (subscription) await subscription.unsubscribe()
+        localStorage.removeItem(pushOwnerKey)
+        subscription = null
+      }
+      state.push = await requestPush('status', { endpoint: subscription?.endpoint })
+      const support = pushSupport()
+      if (support === 'blocked' && state.push.onboarding === 'pending') await dismissPushInvite('denied')
+      if (support === 'blocked' && state.push.associated) {
+        await requestPush('detach')
+        localStorage.removeItem(pushOwnerKey)
+        state.push = { ...state.push, associated: false, registered: false }
+      }
+      if (subscription && state.push.expired) {
+        await subscription.unsubscribe()
+        subscription = null
+      }
+      if (subscription && support === 'available' && Notification.permission === 'granted'
+        && state.push.associated && !state.push.registered) {
+        state.push = await requestPush('renew', { subscription: subscription.toJSON() })
+      }
+      if (state.push.registered) localStorage.setItem(pushOwnerKey, state.session.account.id)
+      updatePushPanel()
+      showPushInvite()
+    } catch {
+      // The notification service can recover on the next foreground check.
+      updatePushPanel()
+    }
+  })().finally(() => { state.pushSync = null })
+  return state.pushSync
+}
+
+async function enablePush() {
+  if (!state.push?.publicKey || pushSupport() !== 'available') throw new Error('notifyUnavailable')
+  // iOS requires the permission request to run inside the original click.
+  const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
+  if (permission !== 'granted') {
+    await dismissPushInvite(permission === 'denied' ? 'denied' : 'later')
+    if (dialog.dataset.pushInvite) dialog.close()
+    if (permission === 'denied') announce(t('notifyDenied'), true)
+    return
+  }
   const registration = await navigator.serviceWorker.ready
   let subscription = await registration.pushManager.getSubscription()
-  if (state.preferences.notify) {
-    await savePreferences({ notify: false })
-    if (subscription) {
-      await api('push', 'DELETE', { endpoint: subscription.endpoint })
-      await subscription.unsubscribe()
-    }
-  } else {
-    if (await Notification.requestPermission() !== 'granted') throw new Error('notifyDenied')
-    if (!subscription) {
-      const key = state.session.pushKey.replace(/-/g, '+').replace(/_/g, '/')
-      const applicationServerKey = Uint8Array.from(atob(key), ch => ch.charCodeAt(0))
-      subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })
-    }
-    await api('push', 'POST', subscription.toJSON())
-    await savePreferences({ notify: true })
+  if (subscription && localStorage.getItem(pushOwnerKey) && localStorage.getItem(pushOwnerKey) !== state.session.account.id) {
+    await subscription.unsubscribe()
+    subscription = null
   }
+  if (!subscription) {
+    const key = state.push.publicKey.replace(/-/g, '+').replace(/_/g, '/')
+    const applicationServerKey = Uint8Array.from(atob(key), character => character.charCodeAt(0))
+    subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })
+  }
+  state.push = await requestPush('enable', { subscription: subscription.toJSON() })
+  localStorage.setItem(pushOwnerKey, state.session.account.id)
+  if (dialog.dataset.pushInvite) dialog.close()
+  updatePushPanel()
   announce(t('saved'))
 }
 
 function saveSuggestedMeal(body, origin) {
   return api('meal', 'PUT', origin ? { ...body, suggestion: origin } : body)
+}
+
+async function togglePush() {
+  if (!state.push?.enabled) return enablePush()
+  const subscription = await currentSubscription()
+  state.push = await requestPush('disable', { endpoint: subscription?.endpoint })
+  updatePushPanel()
+  announce(t('saved'))
+}
+
+async function detachPush() {
+  if (!realMode || !localStorage.getItem(pushInstallationKey)) return
+  const subscription = await currentSubscription().catch(() => null)
+  try {
+    await requestPush('detach')
+  } catch (error) {
+    if (localStorage.getItem(pushOwnerKey) && !await subscription?.unsubscribe()) throw error
+  }
+  await subscription?.unsubscribe().catch(() => {})
+  localStorage.removeItem(pushOwnerKey)
 }
 
 async function action(element) {
@@ -822,13 +965,26 @@ async function action(element) {
     'demo-photo': () => finishPhoto(dialog.querySelector('#photo-form')),
     close: () => dialog.close(),
     push: togglePush,
+    'push-enable': enablePush,
+    'push-later': async () => {
+      await dismissPushInvite()
+      dialog.close()
+    },
+    'push-test': async () => {
+      const subscription = await currentSubscription()
+      if (!pushActive() || !subscription) throw new Error('notifyUnavailable')
+      await requestPush('test', { endpoint: subscription.endpoint })
+      announce(t('notifyTestSent'))
+    },
     'erase-data': async () => {
       if (!window.confirm(t('eraseDataConfirm'))) return
       await api('erase-data', 'DELETE')
+      await detachPush()
       await api('logout', 'POST')
       location.replace(location.pathname)
     },
     logout: async () => {
+      await detachPush()
       await api('logout', 'POST')
       const url = new URL(location.pathname, location.origin)
       location.replace(url.href)
@@ -951,7 +1107,13 @@ function sizeDialog() {
 
 window.visualViewport?.addEventListener('resize', sizeDialog)
 window.visualViewport?.addEventListener('scroll', sizeDialog)
-dialog.addEventListener('close', () => { state.form = null })
+dialog.addEventListener('close', () => {
+  state.form = null
+  if (dialog.dataset.pushInvite) {
+    delete dialog.dataset.pushInvite
+    if (state.push?.onboarding === 'pending') void dismissPushInvite().catch(errorMessage)
+  }
+})
 document.querySelector('#skip').addEventListener('click', event => {
   event.preventDefault()
   main.focus()
@@ -1003,8 +1165,10 @@ async function initialize() {
       const meal = search.get('meal')
       const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') && Number.isFinite(Date.parse(date))
         && new Date(date).toISOString().startsWith(date)
-      state.notificationTarget = validDate && slots.includes(meal)
-      state.target = state.notificationTarget ? { date, meal } : state.session.upcoming
+      if (realMode && validDate && slots.includes(meal)) state.notificationLink = { date, meal }
+      const notified = notificationMeal(state.notificationLink, state.preferences.times)
+      state.notificationTarget = Boolean(notified)
+      state.target = notified ?? state.session.upcoming
       state.checkedAt = Date.now()
     }
     render()
@@ -1012,6 +1176,7 @@ async function initialize() {
       if (id !== (state.session.account?.id ?? null)) location.reload()
     })
     if (signedIn()) {
+      void syncPush()
       if (['today', 'dish', 'addresses'].includes(route().screen)) void daily()
       if (route().screen === 'journal') void loadJournal()
       if (route().screen === 'account') void loadHabits()
@@ -1041,10 +1206,12 @@ async function syncVisibleApp() {
     }
     const changedDay = fresh.today !== state.session.today
     state.session = fresh
-    const changedMeal = !state.notificationTarget
-      && (fresh.upcoming.date !== state.target.date || fresh.upcoming.meal !== state.target.meal)
+    const notified = notificationMeal(state.notificationLink, fresh.account.preferences.times)
+    state.notificationTarget = Boolean(notified)
+    const upcoming = notified ?? fresh.upcoming
+    const changedMeal = upcoming.date !== state.target.date || upcoming.meal !== state.target.meal
     if (changedMeal) {
-      state.target = fresh.upcoming
+      state.target = upcoming
       state.exclude = []
       state.daily = null
     }
@@ -1056,6 +1223,7 @@ async function syncVisibleApp() {
       render()
       await loadHabits()
     }
+    void syncPush()
   } catch {
     // Preserve the current screen while the connection recovers.
   }
@@ -1066,9 +1234,14 @@ document.addEventListener('visibilitychange', () => {
   void syncVisibleApp()
 })
 window.addEventListener('focus', syncVisibleApp)
+if (realMode && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', event => {
+    if (event.data?.type === 'helpeat-push-changed') void syncPush()
+  })
+}
 if (realMode) setInterval(() => {
-  if (!signedIn() || state.notificationTarget || document.hidden || dialog.open || route().screen !== 'today') return
-  const upcoming = nextMeal()
+  if (!signedIn() || document.hidden || dialog.open || route().screen !== 'today') return
+  const upcoming = notificationMeal(state.notificationLink, state.preferences.times) ?? nextMeal()
   if (upcoming.date !== state.target.date || upcoming.meal !== state.target.meal) void syncVisibleApp()
 }, 60_000)
 

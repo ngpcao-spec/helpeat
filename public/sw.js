@@ -29,9 +29,10 @@ self.addEventListener('push', event => {
     const data = event.data?.json()
     if (!data?.body || !/^\d{4}-\d{2}-\d{2}$/.test(data.date)
       || !['breakfast', 'lunch', 'dinner'].includes(data.meal)) return
-    event.waitUntil(self.registration.showNotification('Helpeat', {
+    event.waitUntil(self.registration.showNotification('HELPEAT', {
       body: data.body, icon: new URL('icon-192.png', scope).href, badge: new URL('icon-192.png', scope).href,
-      tag: data.date + '-' + data.meal, data: '?date=' + data.date + '&meal=' + data.meal + '#today',
+      tag: data.test ? 'helpeat-test' : data.date + '-' + data.meal,
+      data: '?date=' + data.date + '&meal=' + data.meal + '#today',
     }))
   } catch {
     // Ignore malformed notification payloads.
@@ -41,12 +42,25 @@ self.addEventListener('notificationclick', event => {
   event.notification.close()
   event.waitUntil((async () => {
     const url = new URL(event.notification.data, scope)
-    if (url.origin !== self.location.origin) return
+    if (url.origin !== self.location.origin || url.pathname !== scope.pathname) return
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    if (windows.length) {
-      const client = await windows[0].navigate(url.href)
-      if (client) return client.focus()
+    const existing = windows.find(client => {
+      const current = new URL(client.url)
+      return current.pathname === scope.pathname && current.searchParams.get('mode') !== 'demo'
+    })
+    if (existing) {
+      try {
+        const client = await existing.navigate(url.href)
+        if (client) return client.focus()
+      } catch {
+        // Some mobile browsers cannot navigate a suspended window.
+      }
     }
     return self.clients.openWindow(url.href)
   })())
+})
+self.addEventListener('pushsubscriptionchange', event => {
+  event.waitUntil(self.clients.matchAll({ type: 'window' }).then(clients => {
+    for (const client of clients) client.postMessage({ type: 'helpeat-push-changed' })
+  }))
 })
