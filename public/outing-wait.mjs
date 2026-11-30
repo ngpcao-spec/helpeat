@@ -3,7 +3,7 @@ const posterUrl = new URL('./assets/helpeat-mascotte.webp', import.meta.url)
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const stages = [0, 5000, 12000, 20000, 30000]
 const revealDelay = 180
-const fadeDuration = 150
+const exitDuration = 380
 let preloadScheduled = false
 let videoPreloaded = false
 
@@ -24,14 +24,41 @@ export function preloadOutingVideo() {
   else setTimeout(preload, 320)
 }
 
-export function startOutingWait(messages) {
+function showSearchHalo(button) {
+  if (!button || document.hidden || motion.matches) return null
+  const { left, top, width, height } = button.getBoundingClientRect()
+  const halo = document.createElement('span')
+  halo.className = 'outing-wait-halo'
+  halo.setAttribute('aria-hidden', 'true')
+  halo.style.left = left + width / 2 + 'px'
+  halo.style.top = top + height / 2 + 'px'
+  halo.addEventListener('animationend', () => halo.remove(), { once: true })
+  document.body.append(halo)
+  return halo
+}
+
+export function revealOutingCards(results, navigation) {
+  const viewportBottom = Math.min(window.innerHeight, navigation.getBoundingClientRect().top || window.innerHeight)
+  let visible = 0
+  for (const card of results.querySelectorAll('.outing-restaurant')) {
+    const { top, bottom } = card.getBoundingClientRect()
+    if (top >= viewportBottom || bottom <= 0) continue
+    card.style.setProperty('--outing-card-delay', 80 * ++visible + 'ms')
+    card.classList.add('outing-card-reveal')
+  }
+}
+
+export function startOutingWait(messages, button) {
   const started = performance.now()
-  let screen, video, message, messageTimer
+  const halo = showSearchHalo(button)
+  let screen, video, message, messageTimer, messageFade, entryFrame
+  let covered = []
   let stage = -1
   let closed = false
   let posterOnly = false
 
   function showPoster() {
+    if (closed) return
     posterOnly = true
     video?.pause()
     video?.classList.remove('is-playing')
@@ -59,7 +86,7 @@ export function startOutingWait(messages) {
       const animate = stage !== -1 && !motion.matches
       stage = current
       message.textContent = messages[stage]
-      if (animate) message.animate?.([{ opacity: .25 }, { opacity: 1 }], { duration: 320 })
+      if (animate) messageFade = message.animate?.([{ opacity: .25 }, { opacity: 1 }], { duration: 320 })
     }
     if (!document.hidden && next !== -1) messageTimer = setTimeout(updateMessage, stages[next] - elapsed)
   }
@@ -81,11 +108,16 @@ export function startOutingWait(messages) {
     })
     video.addEventListener('error', showPoster)
     message = screen.querySelector('[role="status"]')
+    covered = [...document.querySelectorAll('#skip, #header, #nav, #content, #toast')].filter(element => !element.inert)
+    for (const element of covered) element.inert = true
     document.body.classList.add('outing-wait-active')
     document.body.append(screen)
     screen.focus({ preventScroll: true })
     updateMessage()
     syncVideo()
+    entryFrame = requestAnimationFrame(() => {
+      entryFrame = requestAnimationFrame(() => screen.classList.add('is-entered'))
+    })
   }
 
   function visibilityChanged() {
@@ -101,25 +133,37 @@ export function startOutingWait(messages) {
   const revealTimer = setTimeout(show, revealDelay)
   document.addEventListener('visibilitychange', visibilityChanged)
   motion.addEventListener?.('change', syncVideo)
-  return () => {
-    if (closed) return
+  return (foundMessage) => {
+    if (closed) return false
     closed = true
+    halo?.remove()
+    cancelAnimationFrame(entryFrame)
     clearTimeout(revealTimer)
     clearTimeout(messageTimer)
+    messageFade?.cancel()
     document.removeEventListener('visibilitychange', visibilityChanged)
     motion.removeEventListener?.('change', syncVideo)
-    if (!screen) return
+    if (!screen) return false
     video.pause()
-    video.classList.remove('is-playing')
-    video.removeAttribute('src')
-    video.load()
     document.body.classList.remove('outing-wait-active')
+    for (const element of covered) element.inert = false
+    function removeScreen() {
+      video.removeAttribute('src')
+      video.load()
+      screen.remove()
+    }
+    if (motion.matches || document.hidden || !screen.classList.contains('is-entered')) {
+      removeScreen()
+      return false
+    }
+    if (foundMessage) {
+      message.textContent = foundMessage
+      screen.classList.add('is-found')
+    }
     screen.inert = true
     screen.setAttribute('aria-hidden', 'true')
-    if (motion.matches || document.hidden) screen.remove()
-    else {
-      screen.classList.add('is-leaving')
-      setTimeout(() => screen.remove(), fadeDuration)
-    }
+    screen.classList.add('is-leaving')
+    setTimeout(removeScreen, exitDuration)
+    return Boolean(foundMessage)
   }
 }

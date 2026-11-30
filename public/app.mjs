@@ -1,7 +1,7 @@
 import { icon } from './icons.mjs'
 import { outingSpecialties, outingWaitMessages, slots, translations } from './copy.mjs'
 import { createDemoApi, samplePhoto, staticDemo } from './demo.mjs'
-import { preloadOutingVideo, startOutingWait } from './outing-wait.mjs'
+import { preloadOutingVideo, revealOutingCards, startOutingWait } from './outing-wait.mjs'
 import { nextMeal, notificationMeal } from './time.mjs'
 
 const main = document.querySelector('#content')
@@ -543,12 +543,12 @@ async function loadOutingZones() {
   }
 }
 
-async function searchOutingV12(values, more = false) {
+async function searchOutingV12(values, more = false, trigger) {
   if (state.outingPending) return
   state.outingInput = values
   const previous = more ? state.outing : null
   state.outingPending = true
-  state.stopOutingWait = more ? null : startOutingWait(outingWaitMessages[state.locale])
+  state.stopOutingWait = more ? null : startOutingWait(outingWaitMessages[state.locale], trigger)
   state.outing = previous
   try {
     render()
@@ -568,10 +568,14 @@ async function searchOutingV12(values, more = false) {
     if (previous) announce(t(error.message), true)
     else state.outing = { error: error.message }
   } finally {
-    state.stopOutingWait?.()
+    const onOuting = route().screen === 'outing'
+    const result = state.outing
+    const found = onOuting && !more && result && !result.error && !result.unresolved
+      && (result.main.length > 0 || result.alternatives.length > 0)
+    const reveal = state.stopOutingWait?.(found ? t('outingFound') : undefined)
     state.stopOutingWait = null
     state.outingPending = false
-    if (route().screen === 'outing') {
+    if (onOuting) {
       render()
       if (!more) {
         const target = main.querySelector('.outing-result-group h2') ?? main.querySelector('.outing-results')
@@ -580,6 +584,7 @@ async function searchOutingV12(values, more = false) {
           target.focus({ preventScroll: true })
           target.scrollIntoView({ block: 'start' })
         }
+        if (reveal) revealOutingCards(main.querySelector('.outing-results'), nav)
       }
     }
   }
@@ -1285,7 +1290,8 @@ document.addEventListener('submit', async event => {
         await finishPhoto(form, await Promise.all(files.map(resizedImage)))
       }
     } else if (form.id === 'outing-v12-form') {
-      await searchOutingV12({ ...Object.fromEntries(values), party: Number(values.get('party')) })
+      await searchOutingV12({ ...Object.fromEntries(values), party: Number(values.get('party')) },
+        false, submitter ?? form.querySelector('button.primary'))
     } else if (form.id === 'outing-form') {
       const party = Number(values.get('party'))
       const budget = Number(values.get('budget'))
