@@ -378,6 +378,10 @@ function outing() {
             : data.suggestions.map(place => restaurantCard(place, true)).join('')) + '</section>' : '')
 }
 
+function formatOutingScore(score) {
+  return new Intl.NumberFormat(lang(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(score) + '/6'
+}
+
 function outingV12Report(report) {
   if (!report) return '<p class="muted">' + t('outingNoReport') + '</p>'
   const date = new Date(report.date ?? '')
@@ -386,14 +390,14 @@ function outingV12Report(report) {
       dateStyle: 'medium', timeZone: 'Asia/Ho_Chi_Minh',
     }).format(date)) + '</time></p>' : ''
   const metrics = ['quality', 'service', 'ambiance'].map(key=>'<li>' + t('outingReport_' + key)
-    + ' · ' + esc(report.scores[key]) + '/6</li>').join('')
-  const points = (title, values) => values.length ? '<h4>' + t(title) + '</h4><ul>' + values.map(point=>'<li>'
+    + ' · ' + esc(formatOutingScore(report.scores[key])) + '</li>').join('')
+  const positives = report.positive.length ? '<h4>' + t('outingPositive') + '</h4><ul>' + report.positive.map(point=>'<li>'
     + esc(t('outingReport_' + point.category)) + ' · ' + esc(point.text)
     + (point.reviews == null ? '' : ' (' + esc(point.reviews) + ' ' + t('outingReportReviews') + ')') + '</li>').join('') + '</ul>' : ''
   const hasValue = [...report.positive,...report.negative].some(point=>point.category==='price')
   return '<details><summary>' + t('outingReport') + '</summary>' + analyzed + '<ul>' + metrics + '</ul>'
     + (hasValue ? '' : '<p class="muted">' + t('outingValueUnknown') + '</p>')
-    + points('outingPositive', report.positive) + points('outingNegative', report.negative) + '</details>'
+    + positives + '</details>'
 }
 
 function outingV12Card(place) {
@@ -406,18 +410,17 @@ function outingV12Card(place) {
   maps.searchParams.set('destination', place.coordinates
     ? place.coordinates.latitude + ',' + place.coordinates.longitude : [place.name, place.address].filter(Boolean).join(', '))
   if (place.placeId) maps.searchParams.set('destination_place_id', place.placeId)
-  const facts = (label, values) => values.length ? '<p><strong>' + t(label) + '</strong> · ' + esc(values.join(' · ')) + '</p>' : ''
   return '<article class="panel restaurant outing-restaurant">' + (place.photo
     ? '<img class="detail-photo" loading="lazy" referrerpolicy="no-referrer" src="' + esc(place.photo) + '" alt="' + esc(place.name) + '">' : '')
     + '<div class="section-heading"><div><h3>' + esc(place.name) + '</h3>' + (location ? '<p>' + esc(location) + '</p>' : '') + '</div>'
     + (place.score == null ? '' : '<span class="score" title="' + t('score') + '">' + icon('star')
-      + esc(new Intl.NumberFormat(lang(), { maximumFractionDigits: 2 }).format(place.score)) + '/6</span>')
+      + esc(formatOutingScore(place.score)) + '</span>')
     + '</div>' + (place.specialties.length ? '<p>' + t('specialty') + ' · ' + esc(place.specialties.join(', ')) + '</p>' : '')
     + (place.opening === 'unknown' ? '<p>' + t('outingHoursUnknown') + '</p>' : '')
     + (place.hours.length ? weeklyHours(place.hours) : '')
     + (place.match === 'name_hint' ? '<p class="muted">' + t('namedSpecialtyAvailability') + '</p>' : '')
     + (place.reason ? '<p class="outing-reason">' + esc(place.reason) + '</p>' : '')
-    + facts('outingUnknown', place.unknown) + facts('outingUnmet', place.unmet)
+    + (place.unmet.length ? '<p><strong>' + t('outingUnmet') + '</strong> · ' + esc(place.unmet.join(' · ')) + '</p>' : '')
     + (place.capacity == null ? '<p class="muted">' + t('capacityUnknown') + '</p>'
       : '<p>' + t('capacity') + ' · ' + esc(place.capacity) + '</p>')
     + outingV12Report(place.report) + '<div class="action-row">' + restaurantDirections(maps.href)
