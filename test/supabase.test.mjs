@@ -185,7 +185,7 @@ test('the restaurant pilot checks server access and uses its own OAuth callback'
   id = userA
   assert.equal((await pilot.api('session')).account.id, userA)
   assert.deepEqual(requests, Array.from({ length: 2 }, () =>
-    ['restaurant-light-v12', { action: 'access', client: 'helpeat' }]))
+    ['restaurant-light-v12-test', { action: 'access', client: 'helpeat' }]))
 })
 
 test('Postgres denies anonymous and cross-account access to meals, items and preferences', async () => {

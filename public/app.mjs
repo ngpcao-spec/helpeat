@@ -373,13 +373,18 @@ function outing() {
 
 function outingV12Report(report) {
   if (!report) return '<p class="muted">' + t('outingNoReport') + '</p>'
+  const date = new Date(report.date ?? '')
+  const analyzed = Number.isFinite(+date) ? '<p class="muted">' + t('outingReportDate')
+    + ' · <time datetime="' + date.toISOString() + '">' + esc(new Intl.DateTimeFormat(lang(), {
+      dateStyle: 'medium', timeZone: 'Asia/Ho_Chi_Minh',
+    }).format(date)) + '</time></p>' : ''
   const metrics = ['quality', 'service', 'ambiance'].map(key=>'<li>' + t('outingReport_' + key)
     + ' · ' + esc(report.scores[key]) + '/6</li>').join('')
   const points = (title, values) => values.length ? '<h4>' + t(title) + '</h4><ul>' + values.map(point=>'<li>'
     + esc(t('outingReport_' + point.category)) + ' · ' + esc(point.text)
     + (point.reviews == null ? '' : ' (' + esc(point.reviews) + ' ' + t('outingReportReviews') + ')') + '</li>').join('') + '</ul>' : ''
   const hasValue = [...report.positive,...report.negative].some(point=>point.category==='price')
-  return '<details><summary>' + t('outingReport') + '</summary><ul>' + metrics + '</ul>'
+  return '<details><summary>' + t('outingReport') + '</summary>' + analyzed + '<ul>' + metrics + '</ul>'
     + (hasValue ? '' : '<p class="muted">' + t('outingValueUnknown') + '</p>')
     + points('outingPositive', report.positive) + points('outingNegative', report.negative) + '</details>'
 }

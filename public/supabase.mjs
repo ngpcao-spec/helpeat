@@ -141,7 +141,8 @@ export function createRealApi(config, base, client = createClient(config.url, co
   async function api(path, method, body = {}) {
     if (path === 'session') return session()
     if (path === 'outing-v12' && method === 'POST') {
-      const { data, error } = await client.functions.invoke('restaurant-light-v12', {
+      const endpoint = config.outingPilot ? 'restaurant-light-v12-test' : 'restaurant-light-v12'
+      const { data, error } = await client.functions.invoke(endpoint, {
         body: { ...body, client: 'helpeat' }, timeout: 62000,
       })
       if (!error) return data
