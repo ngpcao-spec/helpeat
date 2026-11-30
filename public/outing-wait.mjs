@@ -4,6 +4,7 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const stages = [0, 5000, 12000, 20000, 30000]
 const revealDelay = 180
 const exitDuration = 850
+const successExitDuration = 1300
 let preloadScheduled = false
 let videoPreloaded = false
 
@@ -163,7 +164,7 @@ export function startOutingWait(messages, button) {
     screen.inert = true
     screen.setAttribute('aria-hidden', 'true')
     screen.classList.add('is-leaving')
-    setTimeout(removeScreen, exitDuration)
+    setTimeout(removeScreen, foundMessage ? successExitDuration : exitDuration)
     return Boolean(foundMessage)
   }
 }

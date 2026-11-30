@@ -380,7 +380,7 @@ dialog:has(.outing-report-body) {
 .outing-wait-halo {
   position: fixed; z-index: 19; pointer-events: none; width: min(13rem, 52vw); aspect-ratio: 1;
   background: radial-gradient(circle, #f0ce9990 0%, #d8bc9748 34%, transparent 69%);
-  opacity: 0; animation: outing-halo 1080ms ease-out;
+  opacity: 0; animation: outing-halo 1400ms ease-out;
 }
 @keyframes outing-halo {
   0% { transform: translate(-50%, -50%) scale(.4); opacity: 0; }
@@ -398,7 +398,7 @@ dialog:has(.outing-report-body) {
 .outing-wait::before {
   content: ""; position: absolute; inset: 0; opacity: 0;
   background: radial-gradient(ellipse at center, #292017, #12100e 72%);
-  transition: opacity 820ms ease-out;
+  transition: opacity 1110ms ease-out;
 }
 @supports (height: 100dvh) { .outing-wait { --wait-height: 100dvh; } }
 .outing-wait:focus { outline: none; }
@@ -406,13 +406,13 @@ dialog:has(.outing-report-body) {
   position: relative; isolation: isolate; aspect-ratio: 512 / 910;
   width: min(100%, calc((var(--wait-height) - var(--wait-top) - var(--wait-bottom)) * .562637));
   background: #17130f; overflow: hidden;
-  opacity: 0; transition: opacity 690ms ease-out 115ms;
+  opacity: 0; transition: opacity 950ms ease-in-out 155ms;
 }
 .outing-wait-stage::after {
   content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
   background: radial-gradient(ellipse at 50% 42%, #ebbc722c, #e0b07712 40%, transparent 72%);
 }
-.outing-wait-stage :is(h2, p) { opacity: 0; transition: opacity 440ms ease-out 425ms; }
+.outing-wait-stage :is(h2, p) { opacity: 0; transition: opacity 560ms ease-out 625ms; }
 .outing-wait.is-entered::before,
 .outing-wait.is-entered .outing-wait-stage,
 .outing-wait.is-entered .outing-wait-stage :is(h2, p) { opacity: 1; }
@@ -421,14 +421,14 @@ dialog:has(.outing-report-body) {
 .outing-wait.is-leaving .outing-wait-stage { opacity: 0; transition: opacity 650ms ease-out, transform 800ms ease-out; }
 .outing-wait.is-found .outing-wait-stage {
   transform: translateY(-1rem);
-  transition: opacity 620ms ease-in 180ms, transform 800ms ease-out;
+  transition: opacity 850ms ease-in-out 400ms, transform 1250ms ease-in-out;
 }
 .outing-wait.is-found .outing-wait-stage::after { opacity: 1; transition: opacity 250ms ease-out; }
 .outing-wait.is-found .outing-wait-stage p { opacity: 1; transition: none; }
 .outing-wait-stage > :is(img, video) {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: -1;
 }
-.outing-wait-stage video { pointer-events: none; opacity: 0; transition: opacity 350ms ease-out; }
+.outing-wait-stage video { pointer-events: none; opacity: 0; transition: opacity 450ms ease-out; }
 .outing-wait-stage video.is-playing { opacity: 1; }
 .outing-wait-stage h2 {
   position: absolute; top: 4%; inset-inline: .5rem; margin: 0;
@@ -440,7 +440,7 @@ dialog:has(.outing-report-body) {
   text-shadow: 0 1px 5px #110c08; font-size: clamp(1rem, 4.4vmin, 1.45rem);
   font-weight: 620; line-height: 1.26;
 }
-.outing-card-reveal { animation: outing-card-reveal 500ms ease-out var(--outing-card-delay) backwards; }
+.outing-card-reveal { animation: outing-card-reveal 600ms ease-out var(--outing-card-delay) backwards; }
 .outing-card-reveal:focus-within { animation: none; }
 @keyframes outing-card-reveal {
   from { opacity: 0; transform: translateY(.65rem); }
