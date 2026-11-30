@@ -1392,7 +1392,6 @@ window.addEventListener('hashchange', () => {
 
 async function initialize() {
   if (realMode && !outingPilot && search.get('mode') === 'pilot') document.querySelector('link[rel="manifest"]').href = './manifest-pilot.webmanifest'
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register(new URL('./sw.js', document.baseURI)).catch(() => {})
   let callback
   try {
     if (outingPilot && !realMode) throw new Error('outingUnavailable')
@@ -1411,6 +1410,11 @@ async function initialize() {
     if (state.session.preview && !state.session.account) {
       await api('preview', 'POST')
       state.session = await api('session')
+    }
+    if (search.has('helpeat-retry')) {
+      const url = new URL(location.href)
+      url.searchParams.delete('helpeat-retry')
+      history.replaceState(history.state, '', url.href)
     }
     if (signedIn()) {
       state.preferences = state.session.account.preferences
@@ -1446,9 +1450,10 @@ async function initialize() {
     }
   } catch (error) {
     if (callback) history.replaceState(history.state, '', callback.href)
-    const retry = esc(location.pathname + (search.get('mode') === 'demo' ? '?mode=demo' : ''))
+    const url = new URL(location.href)
+    url.searchParams.set('helpeat-retry', String(Date.now()))
     main.innerHTML = empty('bowl', t(error.message), '')
-      + '<a class="button secondary" href="' + retry + '">' + t('retry') + '</a>'
+      + '<a class="button secondary" href="' + esc(url.href) + '">' + t('retry') + '</a>'
   }
 }
 

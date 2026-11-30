@@ -57,14 +57,17 @@ export default defineConfig({
         await writeFile(resolve(outDir, 'manifest-pilot.webmanifest'), JSON.stringify(manifest, null, 2))
       }
       const files = (await readdir(outDir, { recursive: true, withFileTypes: true }))
-        .filter(entry => entry.isFile() && entry.name !== 'sw.js')
+        .filter(entry => entry.isFile() && !['index.html', 'sw.js'].includes(entry.name))
         .map(entry => relative(outDir, resolve(entry.parentPath, entry.name)).split(sep).join('/'))
         .sort()
       const source = await readFile(resolve(root, 'sw.js'), 'utf8')
       const template = outingPilot ? source.split("self.addEventListener('push',")[0] : source
       const digest = createHash('sha256').update(template)
       for (const file of files) digest.update(await readFile(resolve(outDir, file)))
-      const worker = template.replace("const release = 'source'", "const release = '" + digest.digest('hex').slice(0, 16) + "'")
+      const html = await readFile(resolve(outDir, 'index.html'))
+      const release = digest.update(html).digest('hex').slice(0, 16)
+      await writeFile(resolve(outDir, 'app-shell-' + release + '.html'), html)
+      const worker = template.replace("const release = 'source'", "const release = '" + release + "'")
         .replace(/const assetFiles = \[[\s\S]*?\]\r?\n/,
           'const assetFiles = ' + JSON.stringify(files.filter(file => !file.endsWith('.mp4'))) + '\n')
         .replace(/const mediaFiles = \[[\s\S]*?\]\r?\n/,

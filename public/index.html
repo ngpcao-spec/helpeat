@@ -17,10 +17,47 @@
     <a id="skip" class="skip" href="#content">Đến nội dung</a>
     <header id="header"></header>
     <main id="content" tabindex="-1">
-      <p class="initial" role="status">Đang mở Helpeat…</p>
+      <p class="initial" id="startup-status" role="status">Đang mở Helpeat…</p>
+      <a class="button secondary" id="startup-retry" hidden>Thử lại</a>
     </main>
     <nav id="nav" hidden></nav>
     <dialog id="dialog"></dialog>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script>
+      // Keep recovery available even if a cached page cannot load its JavaScript bundle.
+      (() => {
+        const status = document.getElementById('startup-status')
+        const retry = document.getElementById('startup-retry')
+        const retryUrl = new URL(location.href)
+        const retrying = retryUrl.searchParams.has('helpeat-retry')
+        retryUrl.searchParams.set('helpeat-retry', String(Date.now()))
+        retry.href = retryUrl.href
+        let french = false
+        try {
+          const key = location.pathname.includes('/pilot-v12/') ? 'helpeat-light-v12-language'
+            : retryUrl.searchParams.get('mode') === 'demo' ? 'helpeat-demo-language' : 'helpeat-language'
+          french = localStorage.getItem(key) === 'fr'
+        } catch {}
+        const showRetry = () => {
+          if (!status.isConnected) return
+          status.textContent = french ? 'Helpeat met du temps à s’ouvrir. Vérifiez votre connexion.'
+            : 'Helpeat đang mất nhiều thời gian để mở. Hãy kiểm tra kết nối.'
+          retry.textContent = french ? 'Réessayer' : 'Thử lại'
+          retry.hidden = false
+        }
+        setTimeout(showRetry, 12000)
+        window.addEventListener('error', event => {
+          if (!status.isConnected || event.target?.tagName !== 'SCRIPT' || event.target.type !== 'module') return
+          if (retrying) showRetry()
+          else location.replace(retryUrl.href)
+        }, true)
+        if ('serviceWorker' in navigator) {
+          const controlled = Boolean(navigator.serviceWorker.controller)
+          navigator.serviceWorker.register(new URL('./sw.js', document.baseURI), { updateViaCache: 'none' })
+            .then(registration => { if (controlled) return registration.update() })
+            .catch(() => {})
+        }
+      })()
+    </script>
   </body>
 </html>
