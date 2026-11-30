@@ -27,6 +27,24 @@ jobs:
         env:
           VITE_HELPEAT_ENABLE_REAL: "true"
           VITE_HELPEAT_SUPABASE_PUBLISHABLE_KEY: sb_publishable_JmaR5pwfuLSyrMNdvWE3Qw_bZAFUYLf
+      - name: Check out the isolated Light V12 pilot
+        uses: actions/checkout@v6
+        with:
+          ref: 78b89a35032204ef12982667a47eb9d6f2c8313b
+          path: pilot-source
+          persist-credentials: false
+      - name: Build the Light V12 pilot
+        working-directory: pilot-source
+        run: |
+          npm ci
+          npm test
+          npm run build
+        env:
+          VITE_HELPEAT_ENABLE_REAL: "true"
+          VITE_HELPEAT_OUTING_V12: pilot
+          VITE_HELPEAT_SUPABASE_PUBLISHABLE_KEY: sb_publishable_JmaR5pwfuLSyrMNdvWE3Qw_bZAFUYLf
+      - name: Include the pilot under its own Pages path
+        run: cp -a pilot-source/dist dist/pilot-v12
       - uses: actions/upload-pages-artifact@v4
         with:
           name: github-pages
