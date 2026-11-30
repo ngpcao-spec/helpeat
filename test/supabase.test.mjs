@@ -156,6 +156,38 @@ test('public sign-in accepts new and existing Google accounts and signs out only
   assert.equal((await real.api('session')).authenticationError, 'signInRequired')
 })
 
+test('the restaurant pilot checks server access and uses its own OAuth callback', async () => {
+  const base = 'https://ngpcao-spec.github.io/helpeat/pilot-v12/'
+  let id = userB
+  const requests = []
+  const client = {
+    auth: {
+      getSession: async () => ({ data: { session: { user: { id } } } }),
+      getClaims: async () => ({ data: { claims: claims(id) } }),
+      signInWithOAuth: async options => {
+        assert.equal(options.options.redirectTo, base + '?mode=real')
+        return { data: null }
+      },
+    },
+    functions: {
+      invoke: async (name, request) => {
+        requests.push([name, request.body])
+        return id === userA ? { data: { version: 'recommendation-ai-light-v12' } }
+          : { error: { context: Response.json({ error: 'forbidden' }, { status: 403 }) } }
+      },
+    },
+  }
+  const pilot = createRealApi({ outingPilot: true }, base, client)
+  await pilot.signIn()
+  const blocked = await pilot.api('session')
+  assert.equal(blocked.account, null)
+  assert.equal(blocked.authenticationError, 'forbidden')
+  id = userA
+  assert.equal((await pilot.api('session')).account.id, userA)
+  assert.deepEqual(requests, Array.from({ length: 2 }, () =>
+    ['restaurant-light-v12', { action: 'access', client: 'helpeat' }]))
+})
+
 test('Postgres denies anonymous and cross-account access to meals, items and preferences', async () => {
   try {
     await session(claims(userA))

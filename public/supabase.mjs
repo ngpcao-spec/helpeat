@@ -69,7 +69,8 @@ function googleDirections(place) {
 }
 
 export function createRealApi(config, base, client = createClient(config.url, config.key, {
-  auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true, storageKey },
+  auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true,
+    storageKey: config.outingPilot ? 'helpeat-light-v12-pilot-auth-v1' : storageKey },
 })) {
   let catalogRequest
   const dailyRequests = new Map()
@@ -111,6 +112,14 @@ export function createRealApi(config, base, client = createClient(config.url, co
     if (!googleClaims(claims) || claims.sub !== session.user.id) {
       unwrap(await client.auth.signOut({ scope: 'local' }))
       return { ...common, account: null, authenticationError: 'signInRequired' }
+    }
+    if (config.outingPilot) {
+      try {
+        await api('outing-v12', 'POST', { action: 'access' })
+      } catch (error) {
+        return { ...common, account: null, authenticationError: error.message }
+      }
+      return { ...common, account: { id: claims.sub, preferences: { zone: '', locale: 'vi' } } }
     }
     const [profileResult, settingsResult, catalog] = await Promise.all([
       client.from('helpeat_profiles').select('locale,zone').eq('user_id', claims.sub).maybeSingle(),

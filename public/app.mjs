@@ -12,13 +12,15 @@ const search = new URLSearchParams(location.search)
 const config = typeof __HELPEAT_REAL_CONFIG__ === 'undefined' ? null : __HELPEAT_REAL_CONFIG__
 const onExpectedOrigin = !config?.origin || config.origin === location.origin
 const realConfig = onExpectedOrigin ? config : null
-const realMode = Boolean(realConfig && search.get('mode') !== 'demo')
 const outingMode = typeof __HELPEAT_OUTING_V12__ === 'undefined' ? null : __HELPEAT_OUTING_V12__
+const outingPilot = outingMode === 'pilot'
+const realMode = Boolean(realConfig && (outingPilot || search.get('mode') !== 'demo'))
 const localOuting = outingMode === 'local' && ['localhost', '127.0.0.1'].includes(location.hostname)
-const modernOuting = localOuting || outingMode === 'pilot' && realMode
+const modernOuting = localOuting || outingPilot && realMode
 const onIOS = /\b(iPhone|iPad|iPod)\b/.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-const locationPreference = staticDemo && !realMode ? 'helpeat-demo-language' : 'helpeat-language'
+const locationPreference = outingPilot ? 'helpeat-light-v12-language'
+  : staticDemo && !realMode ? 'helpeat-demo-language' : 'helpeat-language'
 const pushInstallationKey = 'helpeat-push-installation'
 const pushOwnerKey = 'helpeat-push-owner'
 const demoApi = staticDemo && !realMode ? createDemoApi(localStorage) : null
@@ -49,6 +51,7 @@ const among = (value, list) => list.includes(value)
 const shiftDay = (day, shift) => new Date(Date.parse(day) + shift * 86_400_000).toISOString().slice(0, 10)
 
 function route() {
+  if (outingPilot) return { screen: 'outing' }
   const [screen, id] = location.hash.slice(1).split('/')
   return { screen: among(screen, [...Object.keys(pages), 'dish', 'addresses']) ? screen : 'today', id }
 }
@@ -120,13 +123,14 @@ function renderChrome() {
   document.querySelector('#skip').textContent = t('skip')
   header.innerHTML = '<div class="header-inner"><a class="brand" href="#today"><span class="brand-icon">'
     + icon('bowl') + '</span><span>Helpeat</span></a><div class="header-actions">'
-    + (state.session.demo ? '<span class="demo-mode">' + t('demoMode') + '</span>'
+    + (outingPilot ? '<span class="preview-label">Light V12</span>'
+      : state.session.demo ? '<span class="demo-mode">' + t('demoMode') + '</span>'
       : state.session.preview ? '<span class="preview-label">' + t('preview') + '</span>' : '')
-    + (signedIn() ? button('area', state.preferences.zone || (state.coordinates ? t('near') : t('chooseArea')), 'pin', 'location-button')
+    + (signedIn() && !outingPilot ? button('area', state.preferences.zone || (state.coordinates ? t('near') : t('chooseArea')), 'pin', 'location-button')
       : button('language', state.locale === 'fr' ? 'Tiếng Việt' : 'Français', 'language', 'location-button'))
     + '</div></div>'
-  nav.hidden = !signedIn()
-  if (!signedIn()) return
+  nav.hidden = outingPilot || !signedIn()
+  if (nav.hidden) return
   const active = route().screen
   nav.setAttribute('aria-label', 'Helpeat')
   nav.innerHTML = Object.entries(pages).map(([key, symbol]) => {
@@ -151,11 +155,12 @@ function signIn() {
   const authError = state.session.authenticationError
   const error = authError ? t(authError)
     : search.get('auth') === 'failed' || search.has('error') || search.has('error_code') || search.has('code') ? t('authFailed') : ''
-  return hero(false) + '<section class="panel sign-in"><h2>' + t('google') + '</h2>'
+  return (outingPilot ? heading(t('outingTitle'), t('outingPilotSignIn'), 'group') : hero(false))
+    + '<section class="panel sign-in"><h2>' + t('google') + '</h2>'
     + (error ? '<p class="inline-error">' + esc(error) + '</p>' : '')
     + (state.session.google ? button('google', t('google'), '', 'primary')
       : '<p>' + t('googleUnavailable') + '</p>') + '</section>'
-    + '<div class="action-row">' + privacyLink() + modeLink() + '</div>'
+    + '<div class="action-row">' + privacyLink() + (outingPilot ? '' : modeLink()) + '</div>'
 }
 
 function currentMeal() {
@@ -441,7 +446,8 @@ function outingV12() {
             + (data.radius > 5 ? '<p class="muted">' + t('outingExpanded').replace('{km}',esc(data.radius)) + '</p>' : '')
             + section('outingMain', data.main) + section('outingAlternatives', data.alternatives)
             + (data.more ? button('outing-more', t(busy?'loading':'outingMore'), '', 'secondary', busy?'disabled':'')
-              : '<p class="muted">' + t('outingNoMore') + '</p>')) + '</div>' : '')
+            : '<p class="muted">' + t('outingNoMore') + '</p>')) + '</div>' : '')
+    + (outingPilot ? '<div class="action-row">' + button('outing-logout', t('logout')) + '</div>' : '')
 }
 
 async function requestOuting(body) {
@@ -1025,6 +1031,10 @@ async function action(element) {
     ? origin : null
   const actions = {
     google: () => realClient?.signIn(),
+    'outing-logout': async () => {
+      await api('logout', 'POST')
+      location.reload()
+    },
     area: areaDialog,
     'outing-area': () => document.querySelector('#outing-form [name="zone"]')?.focus(),
     position: () => geolocate(true),
@@ -1281,10 +1291,11 @@ window.addEventListener('hashchange', () => {
 })
 
 async function initialize() {
-  if (realMode && search.get('mode') === 'pilot') document.querySelector('link[rel="manifest"]').href = './manifest-pilot.webmanifest'
+  if (realMode && !outingPilot && search.get('mode') === 'pilot') document.querySelector('link[rel="manifest"]').href = './manifest-pilot.webmanifest'
   if ('serviceWorker' in navigator) navigator.serviceWorker.register(new URL('./sw.js', document.baseURI)).catch(() => {})
   let callback
   try {
+    if (outingPilot && !realMode) throw new Error('outingUnavailable')
     if (realMode) {
       const { createRealApi, googleReturn } = await import('./supabase.mjs')
       callback = googleReturn(location.href)
@@ -1303,7 +1314,7 @@ async function initialize() {
     }
     if (signedIn()) {
       state.preferences = state.session.account.preferences
-      state.locale = state.session.preview
+      state.locale = state.session.preview || outingPilot
         ? localStorage.getItem(locationPreference) || state.preferences.locale : state.preferences.locale
       localStorage.setItem(locationPreference, state.locale)
       const date = search.get('date')
@@ -1311,16 +1322,20 @@ async function initialize() {
       const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') && Number.isFinite(Date.parse(date))
         && new Date(date).toISOString().startsWith(date)
       if (realMode && validDate && slots.includes(meal)) state.notificationLink = { date, meal }
-      const notified = notificationMeal(state.notificationLink, state.preferences.times)
+      const notified = outingPilot ? null : notificationMeal(state.notificationLink, state.preferences.times)
       state.notificationTarget = Boolean(notified)
       state.target = notified ?? state.session.upcoming
       state.checkedAt = Date.now()
     }
     render()
     realClient?.watch(id => {
-      if (id !== (state.session.account?.id ?? null)) location.reload()
+      if (id !== (state.session.account?.id ?? null) && (!outingPilot || state.session.account)) location.reload()
     })
     if (signedIn()) {
+      if (outingPilot) {
+        void loadOutingZones()
+        return
+      }
       void syncPush()
       if (['today', 'dish', 'addresses'].includes(route().screen)) void daily()
       if (route().screen === 'journal') void loadJournal()
@@ -1338,7 +1353,7 @@ async function initialize() {
 }
 
 async function syncVisibleApp() {
-  if (document.hidden || !signedIn() || Date.now() - state.checkedAt < (realMode ? 8000 : 60_000)) return
+  if (outingPilot || document.hidden || !signedIn() || Date.now() - state.checkedAt < (realMode ? 8000 : 60_000)) return
   state.checkedAt = Date.now()
   try {
     const fresh = await api('session')
@@ -1380,12 +1395,12 @@ document.addEventListener('visibilitychange', () => {
   void syncVisibleApp()
 })
 window.addEventListener('focus', syncVisibleApp)
-if (realMode && 'serviceWorker' in navigator) {
+if (realMode && !outingPilot && 'serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', event => {
     if (event.data?.type === 'helpeat-push-changed') void syncPush()
   })
 }
-if (realMode) setInterval(() => {
+if (realMode && !outingPilot) setInterval(() => {
   if (!signedIn() || document.hidden || dialog.open || route().screen !== 'today') return
   const upcoming = notificationMeal(state.notificationLink, state.preferences.times) ?? nextMeal()
   if (upcoming.date !== state.target.date || upcoming.meal !== state.target.meal) void syncVisibleApp()

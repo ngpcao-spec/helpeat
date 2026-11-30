@@ -11,17 +11,19 @@ const pwaAssets = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'priv
 const realKey = process.env.VITE_HELPEAT_SUPABASE_PUBLISHABLE_KEY
 const realEnabled = process.env.VITE_HELPEAT_ENABLE_REAL === 'true'
 const outingV12 = process.env.VITE_HELPEAT_OUTING_V12
+const outingPilot = outingV12 === 'pilot'
 const googleTest = googleTestPreview(process.env)
 const productionUrl = 'https://ihuztjkblywzjdruusdj.supabase.co'
 if (realEnabled && !/^sb_publishable_[\w-]+$/.test(realKey ?? '')) {
   throw new Error('A Supabase publishable key is required for an approved real-mode build')
 }
+if (outingPilot && (!realEnabled || googleTest)) throw new Error('The outing pilot requires a real Supabase build')
 
 export default defineConfig({
   root,
   publicDir: false,
   envDir: false,
-  base: '/helpeat/',
+  base: outingPilot ? '/helpeat/pilot-v12/' : '/helpeat/',
   server: googleTest?.listen,
   preview: outingV12 === 'local' ? { host: '127.0.0.1', proxy: {
     '/helpeat/api/outing-v12': 'http://127.0.0.1:4317',
@@ -31,6 +33,7 @@ export default defineConfig({
     __HELPEAT_OUTING_V12__: JSON.stringify(outingV12 === 'local' || outingV12 === 'pilot' ? outingV12 : null),
     __HELPEAT_REAL_CONFIG__: JSON.stringify(googleTest?.client ?? (realEnabled ? {
       url: productionUrl, key: realKey,
+      ...(outingPilot ? { outingPilot: true, origin: 'https://ngpcao-spec.github.io' } : {}),
     } : null)),
   },
   build: { outDir, emptyOutDir: true, assetsInlineLimit: 0 },
@@ -39,15 +42,15 @@ export default defineConfig({
     apply: 'build',
     async closeBundle() {
       await Promise.all(pwaAssets.map(file => copyFile(resolve(root, file), resolve(outDir, file))))
-      if (googleTest) {
+      if (googleTest || outingPilot) {
         const file = resolve(outDir, 'manifest.webmanifest')
         const manifest = JSON.parse(await readFile(file, 'utf8'))
-        manifest.name = 'HELPEAT · Validation'
-        manifest.short_name = 'HELPEAT Test'
-        manifest.start_url = './?mode=real#today'
+        manifest.name = outingPilot ? 'Helpeat · Light V12' : 'HELPEAT · Validation'
+        manifest.short_name = outingPilot ? 'Helpeat V12' : 'HELPEAT Test'
+        manifest.start_url = outingPilot ? './' : './?mode=real#today'
         await writeFile(file, JSON.stringify(manifest, null, 2))
       }
-      if (realEnabled) {
+      if (realEnabled && !outingPilot) {
         // Existing installed pilot shortcuts retain their manifest identity and private session.
         const manifest = JSON.parse(await readFile(resolve(outDir, 'manifest.webmanifest'), 'utf8'))
         manifest.id = './?mode=pilot'
@@ -57,7 +60,8 @@ export default defineConfig({
         .filter(entry => entry.isFile() && entry.name !== 'sw.js')
         .map(entry => relative(outDir, resolve(entry.parentPath, entry.name)).split(sep).join('/'))
         .sort()
-      const template = await readFile(resolve(root, 'sw.js'), 'utf8')
+      const source = await readFile(resolve(root, 'sw.js'), 'utf8')
+      const template = outingPilot ? source.split("self.addEventListener('push',")[0] : source
       const digest = createHash('sha256').update(template)
       for (const file of files) digest.update(await readFile(resolve(outDir, file)))
       const worker = template.replace("const release = 'source'", "const release = '" + digest.digest('hex').slice(0, 16) + "'")
