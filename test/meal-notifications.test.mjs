@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHmac } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { after, before, test } from 'node:test'
 import { runInNewContext } from 'node:vm'
@@ -19,6 +20,7 @@ const migrations = [
   '20261127071259_helpeat_daily_ai_format',
   '20261129005603_helpeat_public_release',
   '20261130003312_helpeat_meal_notifications',
+  '20261130005259_helpeat_sign_notification_cron',
 ]
 let db
 const rows = async (sql, args) => (await db.query(sql, args)).rows
@@ -92,6 +94,7 @@ test('initializes only Helpeat users, remembers dismissal, and isolates notifica
     await assert.rejects(rows('select * from private.helpeat_push_subscriptions'), { code: '42501' })
     await assert.rejects(rows("select public.helpeat_push_device($1,$2,'status')", [b, phone]), { code: '42501' })
     await assert.rejects(rows('select * from public.helpeat_push_claim()'), { code: '42501' })
+    await assert.rejects(rows('select * from public.helpeat_push_claim_tick(0)'), { code: '42501' })
     await rows("select public.helpeat_save_preferences('fr','Nha Trang','06:15','11:00','17:00')")
   } finally {
     await db.exec('reset role')
@@ -137,8 +140,10 @@ test('reserves due pushes once per device, checks confirmed meals again before s
   assert.equal((await rows('select * from public.helpeat_push_claim()')).length, 0)
   assert.equal((await rows("select * from private.helpeat_push_due($1::timestamptz + interval '11 minutes')", [clock.now])).length, 0)
   await db.exec('update private.helpeat_push_runtime set enabled=true')
-  const claimed = (await Promise.all([rows('select * from public.helpeat_push_claim()'),
-    rows('select * from public.helpeat_push_claim()')])).flat()
+  const [{ tick }] = await rows('select floor(extract(epoch from now()))::bigint as tick')
+  const claim = time => rows('select * from public.helpeat_push_claim_tick($1)', [time])
+  assert.deepEqual(await claim(Number(tick) - 100), [])
+  const claimed = (await Promise.all([claim(tick), claim(tick)])).flat()
   assert.equal(claimed.length, 4)
   assert.deepEqual(await rows('select meal_slot, count(*)::int as count from private.helpeat_notification_deliveries group by meal_slot order by meal_slot'), [
     { meal_slot: 'dinner', count: 2 }, { meal_slot: 'lunch', count: 2 },
@@ -149,7 +154,9 @@ test('reserves due pushes once per device, checks confirmed meals again before s
   await device(a, tablet, 'disable')
   assert.equal((await rows('select public.helpeat_push_pending($1) as result', [claimed[0].id]))[0].result, null)
   await device(a, phone, 'enable', push('iphone'))
-  assert.deepEqual(await rows('select * from public.helpeat_push_claim()'), [])
+  await device(a, 'aaaaaaaa-0000-4000-8000-000000000013', 'enable', push('desktop'))
+  assert.deepEqual(await claim(tick), [])
+  assert.equal((await claim(Number(tick) + 1)).length, 1)
 })
 
 test('worker refuses unauthorized ticks, emits predefined messages and treats uncertain sends as final', async () => {
@@ -166,7 +173,7 @@ test('worker refuses unauthorized ticks, emits predefined messages and treats un
     calls.push({ fn, data })
     if (fn === 'user') return Response.json({ id: a })
     if (fn === 'helpeat_google_user') return Response.json(a)
-    if (fn === 'helpeat_push_claim') return Response.json([{ id: 'one' }, { id: 'two' }, { id: 'three' }, { id: 'skip' }])
+    if (fn === 'helpeat_push_claim_tick') return Response.json([{ id: 'one' }, { id: 'two' }, { id: 'three' }, { id: 'skip' }])
     if (fn === 'helpeat_push_pending') return Response.json(data.p_delivery !== 'skip' ? {
       ...push(data.p_delivery), subscriptionId: phone, revision: tablet, locale: 'vi', date: '2026-11-30', meal: 'dinner',
     } : null)
@@ -179,18 +186,27 @@ test('worker refuses unauthorized ticks, emits predefined messages and treats un
     if (subscription.endpoint.endsWith('-two')) throw { statusCode: 410 }
     if (subscription.endpoint.endsWith('-three')) throw new Error('timeout')
   }, mocked, () => testCase('10:30'))
-  const request = (body, token) => new Request('https://worker.example.test', {
-    method: 'POST', body: JSON.stringify(body), headers: { authorization: 'Bearer ' + token },
+  const request = (body, headers) => new Request('https://worker.example.test', {
+    method: 'POST', body: JSON.stringify(body), headers,
   })
-  assert.equal((await handler(request({ action: 'tick' }, 'attacker!'))).status, 403)
+  const time = Math.floor(+testCase('10:30') / 1000)
+  const signed = (tick, key = 'test-cron') => ({
+    'x-helpeat-push-time': tick,
+    'x-helpeat-push-signature': createHmac('sha256', key).update('helpeat-meal-notifications:' + tick).digest('hex'),
+  })
+  assert.equal((await handler(request({ action: 'tick' }, { authorization: 'Bearer test-cron' }))).status, 403)
+  assert.equal((await handler(request({ action: 'tick' }, signed(time, 'attacker')))).status, 403)
+  assert.equal((await handler(request({ action: 'tick' }, signed(time - 91)))).status, 403)
   assert.deepEqual(calls, [])
-  assert.deepEqual(await (await handler(request({ action: 'tick' }, 'test-cron'))).json(), { claimed: 4, accepted: 1, failures: 2 })
+  assert.deepEqual(await (await handler(request({ action: 'tick' }, signed(time)))).json(), { claimed: 4, accepted: 1, failures: 2 })
+  assert.equal(calls[0].data.p_tick, time)
   assert.equal(sent.length, 3)
   assert.equal(sent[0].body, 'Tối nay ăn gì? Helpeat có vài gợi ý cho bạn.')
   assert.deepEqual(calls.filter(call => call.fn === 'helpeat_push_finish').map(call => call.data.p_status).sort(),
     ['accepted', 'expired', 'skipped', 'uncertain'])
   assert.equal(calls.some(call => /openai|daily/.test(call.fn)), false)
-  const result = await handler(request({ action: 'test', installation: tablet, endpoint: push('test').endpoint, user: b }, 'fixture-jwt'))
+  const result = await handler(request({ action: 'test', installation: tablet, endpoint: push('test').endpoint, user: b },
+    { authorization: 'Bearer fixture-jwt' }))
   assert.deepEqual(await result.json(), { ok: true })
   assert.equal(sent.at(-1).body, 'La notification de test Helpeat est arrivée.')
   assert.equal(calls.find(call => call.fn === 'helpeat_push_device').data.p_user, a)

@@ -41,4 +41,4 @@ select cron.alter_job(jobid, active := false)
 commit;
 ```
 
-Le bouton de test est réservé aux comptes de `private.helpeat_push_test_accounts`. Pour le retirer après validation, effacer les entrées de cette liste de test. La planification utilise le secret Vault `helpeat_push_cron_token` et l’Edge Function attend sa valeur dans `HELPEAT_PUSH_CRON_TOKEN`. Conserver la paire VAPID pendant les mises à jour afin que les abonnements existants restent utilisables.
+Le bouton de test est réservé aux comptes de `private.helpeat_push_test_accounts`. Pour le retirer après validation, effacer les entrées de cette liste de test. Cron et l’Edge Function partagent une clé de signature stockée dans Vault et dans les secrets Edge. La file HTTP reçoit une signature valable 90 secondes. Postgres accepte chaque horodatage une seule fois. Conserver la paire VAPID pendant les mises à jour afin que les abonnements existants restent utilisables.

@@ -48,12 +48,16 @@ export function validatedSubscription(value) {
   return { endpoint, p256dh, auth }
 }
 
-function authorizedTick(auth, secret) {
-  if (!secret || !auth || auth.length !== 7 + secret.length) return false
-  const expected = 'Bearer ' + secret
-  let difference = 0
-  for (let index = 0; index < expected.length; index++) difference |= auth.charCodeAt(index) ^ expected.charCodeAt(index)
-  return difference === 0
+async function authorizedTick(headers, secret, now) {
+  const time = headers.get('x-helpeat-push-time') ?? ''
+  const signature = headers.get('x-helpeat-push-signature') ?? ''
+  const age = Math.floor(+now / 1000) - Number(time)
+  if (!secret || !/^\d{10}$/.test(time) || !/^[0-9a-f]{64}$/.test(signature) || age < -15 || age > 90) return null
+  const text = new TextEncoder()
+  const key = await crypto.subtle.importKey('raw', text.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'])
+  const bytes = Uint8Array.from(signature.match(/../g), pair => parseInt(pair, 16))
+  const signed = await crypto.subtle.verify('HMAC', key, bytes, text.encode('helpeat-meal-notifications:' + time))
+  return signed ? Number(time) : null
 }
 
 async function readBody(request) {
@@ -126,8 +130,8 @@ export function createHandler(env, sendNotification, network = fetch, clock = ()
     return status
   }
 
-  async function tick() {
-    const claimed = await rpc('push_claim', {})
+  async function tick(time) {
+    const claimed = await rpc('push_claim_tick', { p_tick: time })
     let accepted = 0
     let failures = 0
     for (let offset = 0; offset < claimed.length; offset += 10) {
@@ -148,13 +152,14 @@ export function createHandler(env, sendNotification, network = fetch, clock = ()
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers })
     if (request.method !== 'POST') return reply({ error: 'invalid' }, 405)
     const auth = request.headers.get('authorization')
-    if (!auth?.startsWith('Bearer ')) return reply({ error: 'signInRequired' }, 401)
     const body = await readBody(request)
     if (!body || typeof body !== 'object' || Array.isArray(body)) return reply({ error: 'invalid' }, 400)
-    if (body.action === 'tick' && !authorizedTick(auth, cronToken)) return reply({ error: 'forbidden' }, 403)
-    if (!endpoint || !anon || !service || !configured) return reply({ error: 'notifyUnavailable' }, 503)
     try {
-      if (body.action === 'tick') return await tick()
+      const time = body.action === 'tick' ? await authorizedTick(request.headers, cronToken, clock()) : null
+      if (body.action === 'tick' && !time) return reply({ error: 'forbidden' }, 403)
+      if (!time && !auth?.startsWith('Bearer ')) return reply({ error: 'signInRequired' }, 401)
+      if (!endpoint || !anon || !service || !configured) return reply({ error: 'notifyUnavailable' }, 503)
+      if (time) return await tick(time)
       if (!methods.includes(body.action) || typeof body.installation !== 'string' || !uuid.test(body.installation)) {
         return reply({ error: 'invalid' }, 400)
       }
