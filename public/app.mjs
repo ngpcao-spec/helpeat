@@ -417,7 +417,7 @@ function outingV12Card(place) {
     + (place.hours.length ? weeklyHours(place.hours) : '')
     + (place.match === 'name_hint' ? '<p class="muted">' + t('namedSpecialtyAvailability') + '</p>' : '')
     + (place.reason ? '<p class="outing-reason">' + esc(place.reason) + '</p>' : '')
-    + facts('outingCaution', place.cautions) + facts('outingUnknown', place.unknown) + facts('outingUnmet', place.unmet)
+    + facts('outingUnknown', place.unknown) + facts('outingUnmet', place.unmet)
     + (place.capacity == null ? '<p class="muted">' + t('capacityUnknown') + '</p>'
       : '<p>' + t('capacity') + ' · ' + esc(place.capacity) + '</p>')
     + outingV12Report(place.report) + '<div class="action-row">' + restaurantDirections(maps.href)
