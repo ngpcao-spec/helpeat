@@ -28,7 +28,10 @@ const state = {
   daily: null, exclude: [], journal: null, outing: null, outingInput: null, form: null,
   loading: '', toastTimer: 0, dailyRequest: 0, notificationLink: null, notificationTarget: false, checkedAt: 0, habits: null,
   push: null, pushSync: null, pushInviteShown: false,
+  recommendationOrigin: null,
 }
+const recordedViews = new Map()
+let viewObserver
 const t = key => translations[state.locale][key] ?? translations[state.locale].unexpected
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -217,7 +220,11 @@ function dailySuggestions() {
     + (data.source === 'fallback' && realMode ? '<p role="status">' + t('classicSuggestions') + '</p>' : '')
     + '<div class="suggestions">' + data.suggestions.map(dish => {
     const first = dish.restaurants[0]
-    return '<a class="suggestion" href="#dish/' + esc(dish.id) + '">'
+    const target = data.recommendationTarget
+    const tracking = target ? ' data-recommendation="' + esc(JSON.stringify({
+      date: target.date, slot: target.meal, dish: dish.id, venue: first.id,
+    })) + '"' : ''
+    return '<a class="suggestion" href="#dish/' + esc(dish.id) + '"' + tracking + '>'
       + suggestionMedia(dish, first)
       + '<div class="suggestion-info"><h3>' + esc(name(dish.name)) + '</h3><p>' + esc(name(first.name)) + '</p>'
       + (first.dishSource === 'restaurant_name' ? '<small>' + t('namedSpecialtyAvailability') + '</small>' : '')
@@ -421,6 +428,39 @@ function account() {
     + (realMode ? '<div class="action-row">' + button('erase-data', t('eraseData'), '', 'danger') + '</div>' : '')
 }
 
+function recommendationView(link) {
+  const key = link.dataset.recommendation
+  if (!realMode || !key || document.hidden || !link.isConnected) return null
+  const suggestion = JSON.parse(key)
+  if (!recordedViews.has(key)) {
+    if (recordedViews.size >= 120) recordedViews.delete(recordedViews.keys().next().value)
+    recordedViews.set(key, api('recommendation-views', 'POST', {
+      date: suggestion.date, slot: suggestion.slot, pairs: [{ dish: suggestion.dish, venue: suggestion.venue }],
+    }).catch(() => { recordedViews.delete(key) }))
+  }
+  return suggestion
+}
+
+function visibleRecommendation(link) {
+  const { top, left, bottom, right, height, width } = link.getBoundingClientRect()
+  const visibleHeight = Math.min(innerHeight, bottom) - Math.max(0, top)
+  const visibleWidth = Math.min(innerWidth, right) - Math.max(0, left)
+  return visibleHeight > 0 && visibleWidth > 0 && visibleHeight * visibleWidth >= height * width * 0.25
+}
+
+function watchRecommendationViews() {
+  viewObserver?.disconnect()
+  if (!realMode || document.hidden || !('IntersectionObserver' in window) || route().screen !== 'today') return
+  viewObserver = new IntersectionObserver((entries, observer) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting && entry.intersectionRatio >= 0.25 && recommendationView(entry.target)) {
+        observer.unobserve(entry.target)
+      }
+    }
+  }, { threshold: 0.25 })
+  main.querySelectorAll('[data-recommendation]').forEach(link => viewObserver.observe(link))
+}
+
 function render() {
   if (!state.session) return
   renderChrome()
@@ -431,6 +471,7 @@ function render() {
   const { screen, id } = route()
   main.innerHTML = screen === 'dish' || screen === 'addresses' ? dishPage(id, screen === 'addresses')
     : { today, outing, journal, account }[screen]()
+  watchRecommendationViews()
 }
 
 function zoneOptions() {
@@ -447,8 +488,9 @@ async function daily(exclude = false) {
   try {
     const { screen, id } = route()
     const detailId = ['dish', 'addresses'].includes(screen) ? id : ''
+    const target = state.target
     const data = await api('today', 'POST', {
-      ...state.target, coordinates: state.coordinates, zone: state.preferences.zone, detailId, notification: state.notificationTarget,
+      ...target, coordinates: state.coordinates, zone: state.preferences.zone, detailId, notification: state.notificationTarget,
       exclude: detailId ? [] : state.exclude, locale: state.locale, refresh: exclude,
       refreshFrom: exclude ? last?.aiId : null, previousIds: exclude ? previous.map(dish => dish.id) : [],
     })
@@ -458,6 +500,7 @@ async function daily(exclude = false) {
         data.aiId = last.aiId
         data.suggestions = data.suggestions.map(dish => ({ ...dish, reason: previous.find(item => item.id === dish.id)?.reason }))
       }
+      if (realMode && !detailId) data.recommendationTarget = target
       state.daily = data
     }
   } catch (error) {
@@ -599,11 +642,11 @@ function editorForm() {
     + (form.existing ? button('delete-meal', t('remove'), '', 'danger') : '') + '</div></form>')
 }
 
-function openEditor(target = state.target, entry = null, dishes = entry?.dishes, fromPhoto = false) {
+function openEditor(target = state.target, entry = null, dishes = entry?.dishes, fromPhoto = false, origin = null) {
   state.form = {
     date: entry?.date ?? (target.date > state.session.today ? state.session.today : target.date),
     meal: entry?.meal ?? target.meal, dishes: (dishes?.length ? dishes : [{ name: '' }]).map(dish => ({ ...dish })),
-    existing: entry, fromPhoto, addToMeal: target.addToMeal,
+    existing: entry, fromPhoto, addToMeal: target.addToMeal, origin,
   }
   editorForm()
 }
@@ -667,7 +710,7 @@ async function refreshAfterMeal() {
 
 async function submitMeal() {
   readEditor()
-  const { date, meal, dishes, existing, addToMeal } = state.form
+  const { date, meal, dishes, existing, addToMeal, origin } = state.form
   const complete = dishes.filter(dish => dish.name)
   if (!complete.length) throw new Error('addAtLeastOne')
   const known = state.journal?.entries.find(entry => entry.date === date && entry.meal === meal)
@@ -683,7 +726,7 @@ async function submitMeal() {
     if (toSave.length > 12) throw new Error('invalid')
   } else if (known?.status === 'confirmed' && (existing?.date !== date || existing?.meal !== meal)
       && !window.confirm(t('sameSlot'))) return
-  await api('meal', 'PUT', { date, meal, status: 'confirmed', dishes: toSave })
+  await saveSuggestedMeal({ date, meal, status: 'confirmed', dishes: toSave }, origin)
   dialog.close()
   announce(t('saved'))
   await refreshAfterMeal()
@@ -817,6 +860,10 @@ async function enablePush() {
   announce(t('saved'))
 }
 
+function saveSuggestedMeal(body, origin) {
+  return api('meal', 'PUT', origin ? { ...body, suggestion: origin } : body)
+}
+
 async function togglePush() {
   if (!state.push?.enabled) return enablePush()
   const subscription = await currentSubscription()
@@ -842,6 +889,9 @@ async function action(element) {
   const entry = state.daily?.entry
   const dish = state.daily?.suggestions?.find(item => item.id === id)
   const chosen = dish && [{ id, name: name(dish.name), family: dish.family }]
+  const origin = state.recommendationOrigin
+  const attributed = origin?.dish === id && origin?.venue === dish?.restaurants[0]?.id
+    ? origin : null
   const actions = {
     google: () => realClient?.signIn(),
     area: areaDialog,
@@ -870,15 +920,15 @@ async function action(element) {
     'edit-current': () => openEditor(state.target, entry),
     'confirm-dish': () => {
       if (state.target.date > state.session.today && !state.session.demo) {
-        openEditor({ date: state.session.today, meal: 'dinner', addToMeal: true }, null, chosen)
+        openEditor({ date: state.session.today, meal: 'dinner', addToMeal: true }, null, chosen, false, attributed)
         return
       }
       const existing = entry?.dishes ?? []
       const dishes = existing.some(item => item.id === id || item.name === chosen[0].name) ? existing : [...existing, ...chosen]
-      openEditor(state.target, entry, dishes.slice(0, 12))
+      openEditor(state.target, entry, dishes.slice(0, 12), false, attributed)
     },
     'plan-dish': async () => {
-      await api('meal', 'PUT', { ...state.target, status: 'planned', dishes: chosen })
+      await saveSuggestedMeal({ ...state.target, status: 'planned', dishes: chosen }, attributed)
       announce(t('saved'))
       location.hash = 'today'
     },
@@ -944,6 +994,10 @@ async function action(element) {
 }
 
 document.addEventListener('click', async event => {
+  const suggestion = event.target.closest('a[data-recommendation]')
+  if (suggestion && event.isTrusted && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    state.recommendationOrigin = visibleRecommendation(suggestion) ? recommendationView(suggestion) : null
+  }
   const directions = event.target.closest('a[data-directions]')
   if (directions && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
     const maps = new URL(directions.href)
@@ -1072,6 +1126,9 @@ window.addEventListener('hashchange', () => {
   render()
   main.focus({ preventScroll: true })
   const { screen, id } = route()
+  if (!['dish', 'addresses'].includes(screen) || id !== state.recommendationOrigin?.dish) {
+    state.recommendationOrigin = null
+  }
   if (screen === 'today' || (['dish', 'addresses'].includes(screen)
     && (realMode || !state.daily?.suggestions?.some(item => item.id === id)))) void daily()
   if (screen === 'journal') void loadJournal()
@@ -1172,7 +1229,10 @@ async function syncVisibleApp() {
   }
 }
 
-document.addEventListener('visibilitychange', syncVisibleApp)
+document.addEventListener('visibilitychange', () => {
+  watchRecommendationViews()
+  void syncVisibleApp()
+})
 window.addEventListener('focus', syncVisibleApp)
 if (realMode && 'serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', event => {

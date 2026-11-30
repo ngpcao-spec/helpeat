@@ -47,6 +47,10 @@ before(async () => {
   await db.exec(await read('../supabase/migrations/20261127132027_helpeat_main_dish_images.sql'))
   await db.exec(await read('../supabase/migrations/20261128080836_helpeat_resolve_zone_from_saved_address.sql'))
   await db.exec(await read('../supabase/migrations/20261128082830_helpeat_name_specialty_candidates.sql'))
+  await db.exec('create table auth.identities (user_id uuid references auth.users(id), provider text)')
+  await db.exec(await read('../supabase/migrations/20261127020246_helpeat_daily_ai.sql'))
+  await db.exec(await read('../supabase/migrations/20261129005603_helpeat_public_release.sql'))
+  await db.exec(await read('../supabase/migrations/20261130004606_helpeat_recommendation_statistics.sql'))
   await query('insert into auth.users (id) values ($1),($2),($3)', [owner, googleA, googleB])
   const [{ id: org }] = (await query('select id from public.organizations where created_by=$1', [owner])).rows
   await query("insert into private.dish_names values ($1,'Phở'),($2,'Bún'),($3,'Cơm')", [phoDish, bunDish, disabledDish])
@@ -82,6 +86,95 @@ before(async () => {
   await query(`insert into public.restaurant_recommendation_sheets
     values ($1,$2,5.421,'{"scale":[0,6],"private":"NEVER-EXPORT"}','2026-02-01','vi',false),
     ($3,$2,6,'{"scale":[0,6]}','2026-02-01','vi',true)`, [places[0], org, places[1]])
+})
+
+test('only an explicitly allowlisted platform administrator can read aggregate activity', async () => {
+  const stats = () => query('select public.home_reviews_dish_statistics(current_date,current_date)')
+  await asRole('anon', {}, () => assert.rejects(stats, /permission denied/))
+  await asRole('authenticated', googleClaims(googleA), async () => {
+    await assert.rejects(stats, /ADMIN_REQUIRED/)
+    await assert.rejects(() => query('select * from private.helpeat_recommendation_views'), /permission denied/)
+  })
+  // This user owns their HOME organization. That is insufficient.
+  await asRole('authenticated', { sub: owner }, () => assert.rejects(stats, /ADMIN_REQUIRED/))
+  await query('insert into private.home_reviews_platform_admins values ($1)', [owner])
+  try {
+    await asRole('authenticated', { sub: owner }, async () => {
+      const report = (await stats()).rows[0].home_reviews_dish_statistics
+      assert.equal(report.since, null)
+      assert.equal(report.periodObserved, false)
+      assert.deepEqual(report.rows, [])
+      assert.ok(report.venues.some(venue => venue.id === places[0]))
+      await assert.rejects(() => query('select * from private.helpeat_recommendation_views'), /permission denied/)
+    })
+  } finally {
+    await query('delete from private.home_reviews_platform_admins where user_id=$1', [owner])
+  }
+})
+
+test('counts real catalogue pairs once, preserves selection through confirmation, and clears erased data', async () => {
+  await db.exec('begin')
+  try {
+    const { date, previous } = (await query(`select
+      ((statement_timestamp() at time zone 'Asia/Ho_Chi_Minh')::date)::text as date,
+      (((statement_timestamp() at time zone 'Asia/Ho_Chi_Minh')::date) - 1)::text as previous`)).rows[0]
+    await query('insert into private.home_reviews_platform_admins values ($1)', [owner])
+    const suggestion = { date, slot: 'lunch', dish: phoDish, venue: places[0] }
+    const view = (pairs, day = date) => query('select public.helpeat_record_recommendation_views($1,$2,$3)', [day, 'lunch', JSON.stringify(pairs)])
+    const save = (status, dishes, origin = null) => query('select public.helpeat_save_recommended_meal($1,$2,$3,$4,$5)',
+      [date, 'lunch', status, dishes, origin])
+    const report = (extra = {}) => asRole('authenticated', { sub: owner }, async () => (await query(
+      'select public.home_reviews_dish_statistics($1,$2,$3,$4,$5,$6,$7) v',
+      [date, date, extra.zone ?? null, null, extra.source ?? null, extra.dish ?? null, extra.never ?? false]
+    )).rows[0].v)
+
+    await asRole('authenticated', googleClaims(googleA), async () => {
+      await view([{ ...suggestion, source: 'manual', zone: 'fake' }])
+      await view([suggestion])
+      await view([{ ...suggestion, dish: disabledDish }, { ...suggestion, venue: places[2] }])
+      await view([suggestion], previous)
+      await save('planned', ['Phở'], suggestion)
+    })
+    const planned = await report()
+    assert.deepEqual([planned.offered, planned.selected, planned.confirmed], [1, 1, 0])
+    assert.deepEqual(planned.rows.map(row => [row.name, row.offered]), [['Phở', 1]])
+    assert.deepEqual((await report({ never: true })).rows.map(row => row.name), ['Bún'])
+    assert.equal((await report({ zone: 'fake' })).offered, 0)
+    assert.equal((await report({ source: 'menu', dish: 'pho' })).rows[0].venue_id, places[0])
+    assert.doesNotMatch(JSON.stringify(planned), new RegExp(googleA))
+
+    await asRole('authenticated', googleClaims(googleB), async () => {
+      // A confirmed journal entry without that account's own view has no attribution.
+      await save('confirmed', ['Phở'])
+      await view([suggestion])
+    })
+    assert.deepEqual([(await report()).offered, (await report()).confirmed], [2, 0])
+    await asRole('authenticated', googleClaims(googleB), async () => {
+      const rapid = { ...suggestion, date: date, slot: 'dinner' }
+      // The journal save reaches the database before the visible-card POST.
+      await query('select public.helpeat_save_recommended_meal($1,$2,$3,$4,$5)', [date, 'dinner', 'planned', ['Phở'], rapid])
+      await query('select public.helpeat_record_recommendation_views($1,$2,$3)', [date, 'dinner', JSON.stringify([rapid])])
+    })
+    assert.deepEqual([(await report()).offered, (await report()).selected, (await report()).confirmed], [3, 2, 0])
+    await asRole('authenticated', googleClaims(googleB), () => query(
+      "select public.helpeat_save_recommended_meal($1,'dinner','confirmed',array['Phở'])", [date]))
+    assert.equal((await report()).confirmed, 1)
+    await asRole('authenticated', googleClaims(googleB), () => query(
+      "delete from public.helpeat_meals where meal_date=$1 and meal_slot='dinner'", [date]))
+    assert.deepEqual([(await report()).selected, (await report()).confirmed], [2, 0])
+    await asRole('authenticated', googleClaims(googleA), () => save('confirmed', ['Pho']))
+    assert.equal((await report()).confirmed, 1)
+    await asRole('authenticated', googleClaims(googleA), () => save('confirmed', ['Bún']))
+    assert.equal((await report()).confirmed, 0)
+    await asRole('authenticated', googleClaims(googleA), async () => {
+      await query('select public.helpeat_erase_data()')
+      await view([suggestion])
+    })
+    const erased = await report()
+    assert.deepEqual([erased.offered, erased.selected, erased.confirmed], [2, 1, 0])
+  } finally {
+    await db.exec('rollback')
+  }
 })
 
 after(async () => db?.close())

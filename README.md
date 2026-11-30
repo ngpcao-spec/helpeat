@@ -60,3 +60,20 @@ Illustrations ImageGen de la démonstration.
 
 - [bun.webp](public/bun.webp) — Photorealistic editorial food photo of authentic Vietnamese bún thịt nướng in a charcoal ceramic bowl, rice vermicelli, grilled pork, fresh Vietnamese herbs, cucumber, peanuts and pickled carrot, warm side lighting, dark earthy tabletop, natural texture, center composition for a small card or wide crop. Premium warm charcoal and champagne visual style. No text or logos.
 - [com.webp](public/com.webp) — Photorealistic editorial food photo of Vietnamese cơm tấm sườn with broken rice, Vietnamese grilled pork chop, fresh sliced cucumber, cherry tomato, small nước chấm bowl, dark handmade ceramic plate, warm natural side lighting, dark charcoal tabletop, refined restaurant photography. Horizontal, center composition. No text or logos.
+
+### Mesure des suggestions quotidiennes
+
+Les cartes quotidiennes visibles dans Helpeat authentifié alimentent les
+statistiques du tableau de bord HOME Reviews. L'affichage est dédupliqué par
+compte, date et créneau ciblés, plat et restaurant. La sélection est enregistrée
+si le journal a sauvegardé le plat depuis la carte; la confirmation suit le
+repas lié. Le mode démo et la page Sortie ne participent pas à ces mesures.
+Les événements bruts restent privés, sont supprimés avec les données Helpeat
+du compte et sont purgés après la période de conservation. Le tableau de
+bord n'affiche que des agrégats.
+
+Appliquer `20261130004606_helpeat_recommendation_statistics.sql` dans le projet
+partagé avant la migration du tableau de bord HOME Reviews
+`20261130004607_home_reviews_admin_dashboard.sql`, puis publier les deux
+clients. Aucune statistique d'affichage n'est reconstruite à partir du
+journal antérieur.
