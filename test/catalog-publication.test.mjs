@@ -102,6 +102,7 @@ test('only an explicitly allowlisted platform administrator can read aggregate a
     await asRole('authenticated', { sub: owner }, async () => {
       const report = (await stats()).rows[0].home_reviews_dish_statistics
       assert.equal(report.since, null)
+      assert.equal(report.periodObserved, false)
       assert.deepEqual(report.rows, [])
       assert.ok(report.venues.some(venue => venue.id === places[0]))
       await assert.rejects(() => query('select * from private.helpeat_recommendation_views'), /permission denied/)
@@ -144,10 +145,23 @@ test('counts real catalogue pairs once, preserves selection through confirmation
 
     await asRole('authenticated', googleClaims(googleB), async () => {
       // A confirmed journal entry without that account's own view has no attribution.
-      await save('confirmed', ['Phở'], suggestion)
+      await save('confirmed', ['Phở'])
       await view([suggestion])
     })
     assert.deepEqual([(await report()).offered, (await report()).confirmed], [2, 0])
+    await asRole('authenticated', googleClaims(googleB), async () => {
+      const rapid = { ...suggestion, date: date, slot: 'dinner' }
+      // The journal save reaches the database before the visible-card POST.
+      await query('select public.helpeat_save_recommended_meal($1,$2,$3,$4,$5)', [date, 'dinner', 'planned', ['Phở'], rapid])
+      await query('select public.helpeat_record_recommendation_views($1,$2,$3)', [date, 'dinner', JSON.stringify([rapid])])
+    })
+    assert.deepEqual([(await report()).offered, (await report()).selected, (await report()).confirmed], [3, 2, 0])
+    await asRole('authenticated', googleClaims(googleB), () => query(
+      "select public.helpeat_save_recommended_meal($1,'dinner','confirmed',array['Phở'])", [date]))
+    assert.equal((await report()).confirmed, 1)
+    await asRole('authenticated', googleClaims(googleB), () => query(
+      "delete from public.helpeat_meals where meal_date=$1 and meal_slot='dinner'", [date]))
+    assert.deepEqual([(await report()).selected, (await report()).confirmed], [2, 0])
     await asRole('authenticated', googleClaims(googleA), () => save('confirmed', ['Pho']))
     assert.equal((await report()).confirmed, 1)
     await asRole('authenticated', googleClaims(googleA), () => save('confirmed', ['Bún']))
@@ -157,7 +171,7 @@ test('counts real catalogue pairs once, preserves selection through confirmation
       await view([suggestion])
     })
     const erased = await report()
-    assert.deepEqual([erased.offered, erased.selected, erased.confirmed], [1, 0, 0])
+    assert.deepEqual([erased.offered, erased.selected, erased.confirmed], [2, 1, 0])
   } finally {
     await db.exec('rollback')
   }

@@ -23,118 +23,32 @@ revoke all on function private.home_reviews_is_platform_admin(), public.home_rev
 grant usage on schema private to authenticated;
 grant execute on function private.home_reviews_is_platform_admin(), public.home_reviews_admin_access() to authenticated;
 
--- Share the same offers with the application and administration. The only
--- catalogue change here is to let allowlisted HOME Reviews admins read it.
-CREATE OR REPLACE FUNCTION private.helpeat_read_catalog()
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+-- Reuse the deployed catalogue projection, including its address fallback and
+-- provenance. HOME platform operators can inspect it through the dashboard.
+do $catalog$
 declare
-  result jsonb;
+  definition text := pg_get_functiondef('private.helpeat_read_catalog()'::regprocedure);
+  anchor constant text := 'if public.helpeat_google_user() is null then';
 begin
-  if public.helpeat_google_user() is null and not private.home_reviews_is_platform_admin() then
+  if length(definition) - length(replace(definition,anchor,'')) <> length(anchor) then
+    raise exception 'ADMIN_CATALOG_ACCESS_CHANGED';
+  end if;
+  execute replace(definition,anchor,
+    'if public.helpeat_google_user() is null and not private.home_reviews_is_platform_admin() then');
+end;
+$catalog$;
+
+-- Keep Google authentication on the existing Helpeat entry point.
+create or replace function public.helpeat_catalog()
+returns jsonb language plpgsql stable set search_path = ''
+as $$
+begin
+  if public.helpeat_google_user() is null then
     raise exception 'HELPEAT_CATALOG_AUTH_REQUIRED' using errcode = '42501';
   end if;
-
-  with places as (
-    select e.id, e.organization_id, t.scope, t.published_source_run, p.specialty_id, p.specialty_origin,
-      case when p.specialty_id is null and p.specialty_origin='automatic'
-        and r.contract in ('menu-dish-ai-v11','menu-dish-ai-v12')
-        and t.published_id=t.run_id and t.published_source_run is not distinct from t.source_run
-        and private.dish_phrase(e.name,r.result#>>'{nameSpecialtyProposal,nameEvidence}')
-        -- Keep an explicit manual removal authoritative.
-        and not exists (
-          select 1 from private.restaurant_dishes a
-          join private.dish_names n on n.id=a.dish_id
-          where a.scope=t.scope and a.origin='manual' and not a.enabled
-            and n.key=private.dish_key(r.result#>>'{nameSpecialtyProposal,name}')
-        )
-        then nullif(btrim(r.result#>>'{nameSpecialtyProposal,name}'),'') end as name_specialty,
-      coalesce(nullif(btrim(g.profile#>>'{identity,name}'), ''), e.name) as name,
-      coalesce(nullif(btrim(g.profile#>>'{identity,city}'), ''),
-        private.helpeat_zone_from_saved_address(e.address)) as zone,
-      coalesce(nullif(btrim(g.profile#>>'{identity,address}'), ''), e.address) as address,
-      case when jsonb_typeof(g.profile#>'{identity,coordinates,latitude}') = 'number'
-        then (g.profile#>>'{identity,coordinates,latitude}')::numeric end as latitude,
-      case when jsonb_typeof(g.profile#>'{identity,coordinates,longitude}') = 'number'
-        then (g.profile#>>'{identity,coordinates,longitude}')::numeric end as longitude,
-      case when e.google_maps_url ~ '^https://(www[.]google[.]com/maps/|maps[.]app[.]goo[.]gl/)'
-        then e.google_maps_url end as maps_url,
-      case when e.photo_url ~ '^https://[A-Za-z0-9.-]+/[^?#[:space:]]+$' then e.photo_url end as photo_url,
-      g.profile#>'{hours,weekly}' as weekly_hours
-    from private.menu_dish_ai_targets t
-    join private.menu_dish_ai_runs r on r.id = t.published_id and r.status = 'succeeded'
-    join public.establishments e on e.id = t.establishment_id and e.active and e.place_id = r.place_id
-    left join private.restaurant_dish_profiles p on p.scope = t.scope
-    left join private.google_place_profiles g on g.establishment_id = e.id and g.organization_id = e.organization_id
-      and g.profile#>>'{identity,cid}' = e.google_id and g.profile#>>'{identity,place_id}' = e.place_id
-    where r.result#>>'{restaurant_type,value}' = 'street_food'
-      and t.scope = private.dish_scope(e.id)
-  )
-  select coalesce(jsonb_agg(jsonb_build_object(
-    'id', p.id, 'name', p.name, 'zone', p.zone, 'address', p.address,
-    'venueType', 'street_food', 'photoUrl', p.photo_url, 'specialty', dishes.specialty,
-    'specialtySource', case when dishes.specialty is not null
-      then case when p.specialty_origin='manual' then 'manual' else 'menu' end end,
-    'nameSpecialty', case when p.name_specialty is not null then jsonb_build_object(
-      'id', 'name-'||encode(sha256(convert_to(private.dish_key(p.name_specialty),'UTF8')),'hex'),
-      'name', p.name_specialty, 'source', 'restaurant_name'
-    ) end,
-    'latitude', p.latitude, 'longitude', p.longitude, 'mapsUrl', p.maps_url,
-    'homeScore', score.global_score, 'homeScoreMax', 6, 'hours', hours.value,
-    'dishes', coalesce(dishes.value,'[]'::jsonb)
-  ) order by p.id), '[]'::jsonb)
-  into result
-  from places p
-  left join lateral (
-    select jsonb_agg(jsonb_build_object(
-      'id', d.id, 'name', d.name, 'enabled', true,
-      'source', case when a.origin='manual' then 'manual' else 'menu' end,
-      'priceVnd', price.low, 'maxPriceVnd', price.high,
-      'imageUrl', image.image_url, 'imageSource', image.image_source
-    ) order by (d.id = p.specialty_id) desc nulls last, d.name, d.id) as value,
-      max(d.name) filter (where d.id = p.specialty_id) as specialty
-    from private.restaurant_dishes a
-    join private.dish_names d on d.id = a.dish_id
-    left join private.dish_images image on image.dish_id=d.id and image.image_url is not null
-    left join lateral (
-      select min(amount) as low, max(amount) as high
-      from (
-        select case when jsonb_typeof(m.original->'price') = 'number'
-          then (m.original->>'price')::numeric end as amount
-        from private.dish_menu_evidence m
-        where m.scope = p.scope and m.run_id = p.published_source_run
-          and m.dish_id = d.id and m.decision = 'associated' and m.original->>'currency' = 'VND'
-      ) v where amount > 0
-    ) price on true
-    where a.scope = p.scope and a.enabled
-  ) dishes on true
-  left join lateral (
-    select s.global_score
-    from public.restaurant_recommendation_sheets s
-    where s.establishment_id = p.id and s.organization_id = p.organization_id
-      and not s.stale and s.global_score is not null
-    order by s.report_generated_at desc nulls last, s.language
-    limit 1
-  ) score on true
-  cross join lateral (
-    select coalesce(jsonb_agg(jsonb_build_object(
-      'day', day->'day', 'status', day->'status',
-      'intervals', (select coalesce(jsonb_agg(jsonb_build_object('start', w->'start', 'end', w->'end')), '[]'::jsonb)
-        from jsonb_array_elements(case when jsonb_typeof(day->'intervals') = 'array'
-          then day->'intervals' else '[]'::jsonb end) w)
-    ) order by day->'day'), '[]'::jsonb) as value
-    from jsonb_array_elements(case when jsonb_typeof(p.weekly_hours) = 'array'
-      then p.weekly_hours else '[]'::jsonb end) day
-    where day->>'status' in ('parsed', 'closed')
-  ) hours
-  where dishes.value is not null or p.name_specialty is not null;
-
-  return jsonb_build_object('source', 'HOME Reviews', 'version', 1, 'restaurants', result);
+  return private.helpeat_read_catalog();
 end;
-$function$;
+$$;
 
 create function private.helpeat_catalog_offers()
 returns table (venue_id uuid, venue_name text, zone text, dish_id text, dish_key text, dish_name text, source text)
@@ -169,7 +83,7 @@ create table private.helpeat_recommendation_views (
   shown_on date not null default ((statement_timestamp() at time zone 'Asia/Ho_Chi_Minh')::date),
   selected_at timestamptz,
   meal_id uuid references public.helpeat_meals(id) on delete set null,
-  primary key (user_id, target_date, slot, dish_id, venue_id)
+  primary key (user_id, target_date, slot, dish_key, venue_id)
 );
 create index helpeat_recommendation_views_date on private.helpeat_recommendation_views(shown_on);
 create index helpeat_recommendation_views_meal on private.helpeat_recommendation_views(meal_id) where meal_id is not null;
@@ -231,31 +145,42 @@ begin
   if actor is null then raise exception 'signInRequired' using errcode = '42501'; end if;
   perform pg_advisory_xact_lock(hashtextextended('helpeat-daily:' || actor::text, 0));
   saved := public.helpeat_save_meal(p_date,p_slot,p_status,p_dishes);
-  update private.helpeat_recommendation_views v set meal_id = null
-    where v.user_id=actor and v.meal_id=saved
-      and not exists (select 1 from unnest(p_dishes) d where private.dish_key(d)=v.dish_key);
-  if p_suggestion is not null and jsonb_typeof(p_suggestion) = 'object' then
-    -- The suggested next meal may be tomorrow; the user can instead record
-    -- that dish as eaten today. Never accept a caller-supplied date cast.
-    origin_date := case when p_suggestion->>'date' = (today + 1)::text then today + 1
-      when p_suggestion->>'date' = today::text then today else null end;
-    if (origin_date = p_date and p_suggestion->>'slot' = p_slot)
-        or (p_status='confirmed' and origin_date=today+1 and p_date=today and p_slot='dinner') then
-      select v.* into chosen from private.helpeat_recommendation_views v
-      where v.user_id=actor and v.target_date=origin_date and v.slot=p_suggestion->>'slot'
-        and v.venue_id::text=p_suggestion->>'venue' and v.dish_id=p_suggestion->>'dish'
-        and exists (select 1 from unnest(p_dishes) d where private.dish_key(d)=v.dish_key);
-      if found then
-        -- A single journal item cannot confirm the same dish at two addresses.
-        update private.helpeat_recommendation_views v set meal_id=null
-        where v.user_id=actor and v.meal_id=saved and v.dish_key=chosen.dish_key;
-        update private.helpeat_recommendation_views v
-        set selected_at=coalesce(v.selected_at,statement_timestamp()), meal_id=saved
-        where v.user_id=actor and v.target_date=chosen.target_date and v.slot=chosen.slot
-          and v.venue_id=chosen.venue_id and v.dish_id=chosen.dish_id;
+  begin
+    update private.helpeat_recommendation_views v set meal_id = null
+      where v.user_id=actor and v.meal_id=saved
+        and not exists (select 1 from unnest(p_dishes) d where private.dish_key(d)=v.dish_key);
+    if p_suggestion is not null and jsonb_typeof(p_suggestion) = 'object' then
+      -- The suggested next meal may be tomorrow; the user can instead record
+      -- that dish as eaten today. Never accept a caller-supplied date cast.
+      origin_date := case when p_suggestion->>'date' = (today + 1)::text then today + 1
+        when p_suggestion->>'date' = today::text then today else null end;
+      if (origin_date = p_date and p_suggestion->>'slot' = p_slot)
+          or (p_status='confirmed' and origin_date=today+1 and p_date=today and p_slot='dinner') then
+        -- The authenticated UI supplies an origin only for a visible daily card.
+        -- If its impression has not reached the server yet, record it here in
+        -- the same transaction with the canonical catalogue values and key.
+        perform private.helpeat_record_recommendation_views(origin_date,p_suggestion->>'slot',
+          jsonb_build_array(jsonb_build_object('venue',p_suggestion->>'venue','dish',p_suggestion->>'dish')));
+        select v.* into chosen from private.helpeat_recommendation_views v
+        where v.user_id=actor and v.target_date=origin_date and v.slot=p_suggestion->>'slot'
+          and v.venue_id::text=p_suggestion->>'venue' and (v.dish_id=p_suggestion->>'dish' or exists (
+            select 1 from private.helpeat_catalog_offers() o
+            where o.venue_id=v.venue_id and o.dish_key=v.dish_key and o.dish_id=p_suggestion->>'dish'))
+          and exists (select 1 from unnest(p_dishes) d where private.dish_key(d)=v.dish_key);
+        if found then
+          -- A single journal item cannot confirm the same dish at two addresses.
+          update private.helpeat_recommendation_views v set meal_id=null
+          where v.user_id=actor and v.meal_id=saved and v.dish_key=chosen.dish_key;
+          update private.helpeat_recommendation_views v
+          set selected_at=coalesce(v.selected_at,statement_timestamp()), meal_id=saved
+          where v.user_id=actor and v.target_date=chosen.target_date and v.slot=chosen.slot
+            and v.venue_id=chosen.venue_id and v.dish_key=chosen.dish_key;
+        end if;
       end if;
     end if;
-  end if;
+  exception when others then
+    raise warning 'HELPEAT_RECOMMENDATION_ATTRIBUTION_FAILED (%)',sqlstate;
+  end;
   return saved;
 end;
 $$;
@@ -274,33 +199,20 @@ grant execute on function private.helpeat_record_recommendation_views(date,text,
   public.helpeat_record_recommendation_views(date,text,jsonb),
   private.helpeat_save_recommended_meal(date,text,text,text[],jsonb),
   public.helpeat_save_recommended_meal(date,text,text,text[],jsonb) to authenticated;
-create or replace function private.helpeat_erase_own_data()
-returns void language plpgsql security definer set search_path = ''
-as $$
+-- Extend the existing privacy erasure transaction and keep its advisory lock
+-- and cooldown, which also protect the view recorder against late requests.
+do $erasure$
 declare
-  owner_id uuid := public.helpeat_google_user();
-  cooldown timestamptz;
+  definition text := pg_get_functiondef('private.helpeat_erase_own_data()'::regprocedure);
+  anchor constant text := 'delete from private.helpeat_daily_ai_runs where user_id = owner_id;';
 begin
-  if owner_id is null then raise exception 'signInRequired' using errcode = '42501'; end if;
-  perform pg_advisory_xact_lock(hashtextextended('helpeat-daily:' || owner_id::text, 0));
-
-  -- Clearing the journal must not also reset the current provider abuse window.
-  delete from private.helpeat_erasure_guard where until_at <= statement_timestamp();
-  select max(created_at) + interval '1 hour' into cooldown
-    from private.helpeat_daily_ai_runs where user_id = owner_id;
-  -- Give requests already fetching journal entries time to finish without saving a new result.
-  cooldown := greatest(cooldown, statement_timestamp() + interval '2 minutes');
-  insert into private.helpeat_erasure_guard as guard(subject_hash, until_at)
-  values (encode(sha256(convert_to(owner_id::text, 'UTF8')), 'hex'), cooldown)
-  on conflict (subject_hash) do update set until_at = greatest(guard.until_at, excluded.until_at);
-
-  delete from private.helpeat_recommendation_views where user_id = owner_id;
-  delete from private.helpeat_daily_ai_runs where user_id = owner_id;
-  delete from public.helpeat_meals where user_id = owner_id;
-  delete from public.helpeat_notification_settings where user_id = owner_id;
-  delete from public.helpeat_profiles where user_id = owner_id;
+  if length(definition) - length(replace(definition,anchor,'')) <> length(anchor) then
+    raise exception 'ADMIN_ERASURE_ROUTING_CHANGED';
+  end if;
+  execute replace(definition,anchor,
+    'delete from private.helpeat_recommendation_views where user_id = owner_id;' || chr(10) || '  ' || anchor);
 end;
-$$;
+$erasure$;
 
 create function private.home_reviews_dish_statistics(
   p_from date, p_to date, p_zone text, p_venue uuid, p_source text,
@@ -359,6 +271,7 @@ begin
   )
   select jsonb_build_object(
     'since',(select since from bounds),
+    'periodObserved',coalesce((select since <= p_to from bounds),false),
     'rows',coalesce((select jsonb_agg(to_jsonb(page) order by offered desc,name,dish_key,venue_id) from page),'[]'),
     'total',(select count(*) from requested),
     'offered',(select count(*) from views),

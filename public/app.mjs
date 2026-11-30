@@ -421,7 +421,14 @@ function recommendationView(link) {
       date: suggestion.date, slot: suggestion.slot, pairs: [{ dish: suggestion.dish, venue: suggestion.venue }],
     }).catch(() => { recordedViews.delete(key) }))
   }
-  return { suggestion, pending: recordedViews.get(key) }
+  return suggestion
+}
+
+function visibleRecommendation(link) {
+  const { top, left, bottom, right, height, width } = link.getBoundingClientRect()
+  const visibleHeight = Math.min(innerHeight, bottom) - Math.max(0, top)
+  const visibleWidth = Math.min(innerWidth, right) - Math.max(0, left)
+  return visibleHeight > 0 && visibleWidth > 0 && visibleHeight * visibleWidth >= height * width * 0.25
 }
 
 function watchRecommendationViews() {
@@ -730,13 +737,8 @@ async function togglePush() {
   announce(t('saved'))
 }
 
-async function saveSuggestedMeal(body, origin) {
-  if (!origin) return api('meal', 'PUT', body)
-  // Telemetry must not block the user's meal in case of a stalled request.
-  let timer
-  await Promise.race([origin.pending, new Promise(resolve => { timer = setTimeout(resolve, 1500) })])
-  clearTimeout(timer)
-  return api('meal', 'PUT', { ...body, suggestion: origin.suggestion })
+function saveSuggestedMeal(body, origin) {
+  return api('meal', 'PUT', origin ? { ...body, suggestion: origin } : body)
 }
 
 async function action(element) {
@@ -745,7 +747,7 @@ async function action(element) {
   const dish = state.daily?.suggestions?.find(item => item.id === id)
   const chosen = dish && [{ id, name: name(dish.name), family: dish.family }]
   const origin = state.recommendationOrigin
-  const attributed = origin?.suggestion.dish === id && origin?.suggestion.venue === dish?.restaurants[0]?.id
+  const attributed = origin?.dish === id && origin?.venue === dish?.restaurants[0]?.id
     ? origin : null
   const actions = {
     google: () => realClient?.signIn(),
@@ -837,8 +839,8 @@ async function action(element) {
 
 document.addEventListener('click', async event => {
   const suggestion = event.target.closest('a[data-recommendation]')
-  if (suggestion && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
-    state.recommendationOrigin = recommendationView(suggestion)
+  if (suggestion && event.isTrusted && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    state.recommendationOrigin = visibleRecommendation(suggestion) ? recommendationView(suggestion) : null
   }
   const directions = event.target.closest('a[data-directions]')
   if (directions && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
@@ -962,7 +964,7 @@ window.addEventListener('hashchange', () => {
   render()
   main.focus({ preventScroll: true })
   const { screen, id } = route()
-  if (!['dish', 'addresses'].includes(screen) || id !== state.recommendationOrigin?.suggestion.dish) {
+  if (!['dish', 'addresses'].includes(screen) || id !== state.recommendationOrigin?.dish) {
     state.recommendationOrigin = null
   }
   if (screen === 'today' || (['dish', 'addresses'].includes(screen)
