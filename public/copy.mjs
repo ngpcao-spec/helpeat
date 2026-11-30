@@ -1,4 +1,10 @@
 export const slots = ['breakfast', 'lunch', 'dinner']
+
+export const outingSpecialties = {
+  vi: { barbecue: 'Món nướng', pizza: 'Pizza', sandwich: 'Bánh mì kẹp', seafood: 'Hải sản', steak: 'Bít tết' },
+  fr: { barbecue: 'Grillades', pizza: 'Pizza', sandwich: 'Sandwich', seafood: 'Fruits de mer', steak: 'Steak',
+    'hải sản': 'Fruits de mer' },
+}
 export const translations = {
   vi: {
     today: 'Hôm nay', outing: 'Đi ăn cùng nhau', journal: 'Bữa ăn của tôi', account: 'Tài khoản',
@@ -47,10 +53,12 @@ export const translations = {
     outingWishExample: 'Ví dụ: Hải sản, quán yên tĩnh có máy lạnh',
     outingMain: 'Phù hợp nhất', outingAlternatives: 'Khám phá thêm', outingMore: 'Xem thêm quán',
     outingNoMore: 'Không còn quán phù hợp trong khu vực này.', outingHoursUnknown: 'Cần kiểm tra giờ mở cửa',
+    outingScheduledOpen: 'Mở theo lịch',
+    outingWhy: 'Vì sao phù hợp', outingAiBadge: 'AI gợi ý',
     outingUnmet: 'Chưa đáp ứng',
     outingReport: 'Xem đánh giá chi tiết', outingNoReport: 'Chưa có báo cáo HOME Reviews.',
     outingReportDate: 'Ngày phân tích',
-    outingPositive: 'Điểm tích cực', outingReportReviews: 'đánh giá',
+    outingPositive: 'Điểm tích cực', outingNegative: 'Điểm hạn chế', outingReportReviews: 'đánh giá',
     outingReport_quality: 'Chất lượng món ăn', outingReport_service: 'Phục vụ', outingReport_ambiance: 'Không gian',
     outingReport_price: 'Giá so với chất lượng',
     outingValueUnknown: 'Chưa có nhận xét về giá so với chất lượng.', outingExpanded: 'Đã mở rộng tìm kiếm đến {km} km.',
@@ -153,10 +161,12 @@ export const translations = {
     outingWishExample: 'Par ex. fruits de mer, vue sur la mer, endroit calme',
     outingMain: 'Les meilleures recommandations', outingAlternatives: 'À découvrir aussi', outingMore: 'Voir d’autres restaurants',
     outingNoMore: 'Plus d’autres restaurants adaptés dans cette zone.', outingHoursUnknown: 'Horaires à vérifier',
+    outingScheduledOpen: 'Ouvert selon les horaires',
+    outingWhy: 'Pourquoi ce choix ?', outingAiBadge: 'Suggestion IA',
     outingUnmet: 'Critères non satisfaits',
     outingReport: 'Voir l’analyse détaillée', outingNoReport: 'Aucun rapport HOME Reviews disponible.',
     outingReportDate: 'Date de l’analyse',
-    outingPositive: 'Points positifs', outingReportReviews: 'avis',
+    outingPositive: 'Points positifs', outingNegative: 'Points négatifs', outingReportReviews: 'avis',
     outingReport_quality: 'Qualité des plats', outingReport_service: 'Service', outingReport_ambiance: 'Ambiance',
     outingReport_price: 'Rapport qualité-prix',
     outingValueUnknown: 'Rapport qualité-prix non documenté.', outingExpanded: 'Recherche élargie à {km} km.',

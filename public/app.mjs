@@ -1,5 +1,5 @@
 import { icon } from './icons.mjs'
-import { slots, translations } from './copy.mjs'
+import { outingSpecialties, slots, translations } from './copy.mjs'
 import { createDemoApi, samplePhoto, staticDemo } from './demo.mjs'
 import { nextMeal, notificationMeal } from './time.mjs'
 
@@ -251,13 +251,13 @@ function today() {
     + currentMeal() + '</div>'
 }
 
-function weeklyHours(hours) {
+function weeklyHours(hours, summary = t('weeklyHours')) {
   const weekday = new Intl.DateTimeFormat(lang(), { weekday: 'long', timeZone: 'UTC' })
   const time = minutes => {
     const hour = minutes === 1440 ? 24 : Math.floor(minutes / 60) % 24
     return String(hour).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0')
   }
-  return '<details><summary>' + t('weeklyHours') + '</summary><ul>'
+  return '<details><summary>' + summary + '</summary><ul>'
     + hours.map(day => '<li>' + esc(weekday.format(new Date(Date.UTC(2023, 0, 1 + day.day)))) + ' · '
       + (day.status === 'closed' ? t('closedDay') : day.intervals.map(slot => time(slot.start) + '–' + time(slot.end)).join(', '))
       + '</li>').join('') + '</ul></details>'
@@ -382,51 +382,98 @@ function formatOutingScore(score) {
   return new Intl.NumberFormat(lang(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(score) + '/6'
 }
 
-function outingV12Report(report) {
-  if (!report) return '<p class="muted">' + t('outingNoReport') + '</p>'
+function outingReportDate(report) {
   const date = new Date(report.date ?? '')
-  const analyzed = Number.isFinite(+date) ? '<p class="muted">' + t('outingReportDate')
+  return Number.isFinite(+date) ? '<p class="outing-analysis-date">' + t('outingReportDate')
     + ' · <time datetime="' + date.toISOString() + '">' + esc(new Intl.DateTimeFormat(lang(), {
       dateStyle: 'medium', timeZone: 'Asia/Ho_Chi_Minh',
     }).format(date)) + '</time></p>' : ''
-  const metrics = ['quality', 'service', 'ambiance'].map(key=>'<li>' + t('outingReport_' + key)
-    + ' · ' + esc(formatOutingScore(report.scores[key])) + '</li>').join('')
-  const positives = report.positive.length ? '<h4>' + t('outingPositive') + '</h4><ul>' + report.positive.map(point=>'<li>'
-    + esc(t('outingReport_' + point.category)) + ' · ' + esc(point.text)
-    + (point.reviews == null ? '' : ' (' + esc(point.reviews) + ' ' + t('outingReportReviews') + ')') + '</li>').join('') + '</ul>' : ''
-  const hasValue = [...report.positive,...report.negative].some(point=>point.category==='price')
-  return '<details><summary>' + t('outingReport') + '</summary>' + analyzed + '<ul>' + metrics + '</ul>'
-    + (hasValue ? '' : '<p class="muted">' + t('outingValueUnknown') + '</p>')
-    + positives + '</details>'
+}
+
+function outingScores(report) {
+  if (!report) return ''
+  return '<ul class="outing-scores" aria-label="' + t('score') + '">'
+    + [['quality', 'chef'], ['service', 'cloche'], ['ambiance', 'chair']].map(([key, symbol]) =>
+      '<li>' + icon(symbol) + '<div><span>' + t('outingReport_' + key) + '</span>'
+      + '<strong>' + esc(formatOutingScore(report.scores[key])) + '</strong></div></li>').join('') + '</ul>'
+}
+
+function outingReportPoints(title, points, full = false) {
+  if (!points.length) return ''
+  return '<section class="outing-points"><h4>' + t(title) + '</h4><ul>'
+    + points.map(point => '<li>' + icon('quote') + '<div>'
+      + (full && ['quality', 'service', 'ambiance', 'price'].includes(point.category)
+        ? '<small>' + t('outingReport_' + point.category) + '</small>' : '')
+      + '<p>' + esc(point.text) + '</p></div>'
+      + (Number.isSafeInteger(point.reviews) && point.reviews > 0
+        ? '<span class="outing-review-count">' + icon('comment') + esc(point.reviews)
+          + ' ' + t('outingReportReviews') + '</span>' : '') + '</li>').join('') + '</ul></section>'
+}
+
+function openOutingReport(id) {
+  const place = state.outing?.main?.find(result => result.id === id)
+    ?? state.outing?.alternatives?.find(result => result.id === id)
+  const report = place?.report
+  if (!report) return
+  const hasValue = [...report.positive, ...report.negative].some(point => point.category === 'price')
+  showDialog(place.name, '', '<div class="outing-report-body">' + outingReportDate(report) + outingScores(report)
+    + (hasValue ? '' : '<p class="outing-analysis-date">' + t('outingValueUnknown') + '</p>')
+    + outingReportPoints('outingPositive', report.positive, true)
+    + outingReportPoints('outingNegative', report.negative, true) + '</div>')
 }
 
 function outingV12Card(place) {
   const distance = place.distanceKm == null ? '' : new Intl.NumberFormat(lang(), {
     style: 'unit', unit: 'kilometer', maximumFractionDigits: 1,
   }).format(place.distanceKm)
-  const location = [place.address, distance].filter(Boolean).join(' · ')
+  const labels = outingSpecialties[state.locale]
+  const specialties = [...new Set(place.specialties.map(value => {
+    const key = value.trim().toLowerCase()
+    return Object.hasOwn(labels, key) ? labels[key] : value
+  }))]
+  const scheduledOpen = place.opening === 'scheduled_open'
+  const hoursLabel = icon('clock') + '<span class="' + (scheduledOpen ? 'outing-scheduled-open' : '') + '">'
+    + t(scheduledOpen ? 'outingScheduledOpen' : 'outingHoursUnknown') + '</span>'
+  const destination = place.coordinates ? place.coordinates.latitude + ',' + place.coordinates.longitude
+    : [place.name, place.address].filter(Boolean).join(', ')
   const maps = new URL('https://www.google.com/maps/dir/')
   maps.searchParams.set('api', '1')
-  maps.searchParams.set('destination', place.coordinates
-    ? place.coordinates.latitude + ',' + place.coordinates.longitude : [place.name, place.address].filter(Boolean).join(', '))
+  maps.searchParams.set('destination', destination)
   if (place.placeId) maps.searchParams.set('destination_place_id', place.placeId)
-  return '<article class="panel restaurant outing-restaurant">' + (place.photo
-    ? '<img class="detail-photo" loading="lazy" referrerpolicy="no-referrer" src="' + esc(place.photo) + '" alt="' + esc(place.name) + '">' : '')
-    + '<div class="section-heading"><div><h3>' + esc(place.name) + '</h3>' + (location ? '<p>' + esc(location) + '</p>' : '') + '</div>'
-    + (place.score == null ? '' : '<span class="score" title="' + t('score') + '">' + icon('star')
-      + esc(formatOutingScore(place.score)) + '</span>')
-    + '</div>' + (place.specialties.length ? '<p>' + t('specialty') + ' · ' + esc(place.specialties.join(', ')) + '</p>' : '')
-    + (place.opening === 'unknown' ? '<p>' + t('outingHoursUnknown') + '</p>' : '')
-    + (place.hours.length ? weeklyHours(place.hours) : '')
-    + (place.match === 'name_hint' ? '<p class="muted">' + t('namedSpecialtyAvailability') + '</p>' : '')
-    + (place.reason ? '<p class="outing-reason">' + esc(place.reason) + '</p>' : '')
-    + (place.unmet.length ? '<p><strong>' + t('outingUnmet') + '</strong> · ' + esc(place.unmet.join(' · ')) + '</p>' : '')
-    + (place.capacity == null ? '<p class="muted">' + t('capacityUnknown') + '</p>'
-      : '<p>' + t('capacity') + ' · ' + esc(place.capacity) + '</p>')
-    + outingV12Report(place.report) + '<div class="action-row">' + restaurantDirections(maps.href)
+  return '<article class="outing-restaurant"><div class="outing-cover' + (place.photo ? ' has-photo' : '') + '">'
+    + (place.photo ? '<img class="outing-photo" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'
+      + esc(place.photo) + '" alt="">' : '') + '<h3>' + esc(place.name) + '</h3></div>'
+    + '<div class="outing-card-body"><div class="outing-overview"><div class="outing-overview-top">'
+    + (place.score == null ? '' : '<div class="outing-global-score">' + icon('star') + '<div><strong>'
+      + esc(formatOutingScore(place.score)) + '</strong><small>HOME Reviews</small></div></div>')
+    + '<div class="outing-location">'
+    + (distance ? '<p>' + icon('pin') + '<strong>' + esc(distance) + '</strong></p>' : '')
+    + (place.address ? '<p>' + icon('map') + '<span>' + esc(place.address) + '</span></p>' : '')
+    + '</div></div><div class="outing-overview-bottom">'
+    + (specialties.length ? '<p>' + icon('utensils') + '<span>' + t('specialty') + ' · '
+      + esc(specialties.join(', ')) + '</span></p>' : '')
+    + '<div class="outing-hours">' + (place.hours.length ? weeklyHours(place.hours, hoursLabel
+      + icon('chevron')) : '<p>' + hoursLabel + '</p>') + '</div></div></div>'
+    + (place.reason ? '<section class="outing-why"><h4>' + t('outingWhy') + ' <span class="outing-ai-badge">'
+      + icon('sparkles') + t('outingAiBadge') + '</span></h4><div class="outing-why-body">'
+      + icon('sparkles') + '<p>' + esc(place.reason) + '</p></div></section>' : '')
+    + outingScores(place.report)
+    + (place.report ? outingReportPoints('outingPositive', place.report.positive.slice(0, 3))
+      + '<div class="outing-report-access">' + outingReportDate(place.report)
+      + '<button type="button" class="outing-report-link" data-action="outing-report" data-id="' + esc(place.id)
+      + '" aria-haspopup="dialog">' + t('outingReport') + icon('chevron') + '</button></div>'
+      : '<p class="outing-analysis-date">' + t('outingNoReport') + '</p>')
+    + '<div class="outing-practical">'
+    + '<p>' + icon('group') + '<span>' + (place.capacity == null ? t('capacityUnknown')
+      : t('capacity') + ' · ' + esc(place.capacity)) + '</span></p>'
+    + (place.match === 'name_hint' ? '<p>' + icon('utensils') + '<span>' + t('namedSpecialtyAvailability') + '</span></p>' : '')
+    + (place.unmet.length ? '<p>' + icon('info') + '<span><strong>' + t('outingUnmet') + '</strong> · '
+      + esc(place.unmet.join(' · ')) + '</span></p>' : '') + '</div>'
+    + '<div class="action-row outing-actions">' + (destination ? restaurantDirections(maps.href) : '')
     + (place.phone && /^\+?[\d ().-]{7,24}$/.test(place.phone)
-      ? '<a class="button secondary" href="tel:' + esc(place.phone.replace(/[^+\d]/g, '')) + '">' + esc(place.phone) + '</a>' : '')
-    + '</div></article>'
+      ? '<a class="button secondary" href="tel:' + esc(place.phone.replace(/[^+\d]/g, '')) + '">'
+        + icon('phone') + esc(place.phone) + '</a>' : '')
+    + '</div></div></article>'
 }
 
 function outingV12() {
@@ -1063,6 +1110,7 @@ async function action(element) {
     'outing-area': () => document.querySelector('#outing-form [name="zone"]')?.focus(),
     position: () => geolocate(true),
     'outing-more': () => searchOutingV12(state.outingInput, true),
+    'outing-report': () => openOutingReport(id),
     'outing-retry': async () => {
       state.outingAccess = 'idle'
       render()
