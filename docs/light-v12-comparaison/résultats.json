@@ -1,0 +1,1576 @@
+{
+  "context": {
+    "zone": "Nha Trang",
+    "dateTime": "2026-11-30T19:00",
+    "timeZone": "Asia/Ho_Chi_Minh",
+    "locale": "vi"
+  },
+  "stats": {
+    "sol": {
+      "calls": 5,
+      "input": 75460,
+      "output": 3909,
+      "reasoning": 241,
+      "reads": 0,
+      "writes30": 75445,
+      "writes12": 0,
+      "cost": 0.2277325,
+      "meanMs": 15832.2,
+      "maxMs": 18490,
+      "choices": 28
+    },
+    "terra": {
+      "calls": 5,
+      "input": 75460,
+      "output": 5893,
+      "reasoning": 3170,
+      "reads": 0,
+      "writes30": 75445,
+      "writes12": 0,
+      "cost": 0.12378624999999999,
+      "meanMs": 21927.4,
+      "maxMs": 25221,
+      "choices": 30
+    },
+    "campaign": {
+      "calls": 10,
+      "input": 150920,
+      "output": 9802,
+      "reasoning": 3411,
+      "reads": 0,
+      "writes30": 150890,
+      "writes12": 0,
+      "cost": 0.35151875,
+      "meanMs": 18879.8,
+      "maxMs": 25221,
+      "choices": 58
+    }
+  },
+  "calls": [
+    {
+      "id": "B1",
+      "scenario": 1,
+      "model": "gpt-6.1-sol",
+      "effort": "low",
+      "candidateCount": 20,
+      "serviceTier": "default",
+      "durationMs": 13413,
+      "inputTokens": 14244,
+      "outputTokens": 584,
+      "reasoning": 0,
+      "cached": 0,
+      "write30": 14241,
+      "write12": 0,
+      "standardInput": 3,
+      "cost": 0.0414485,
+      "billed": null,
+      "target": {
+        "main": 2,
+        "alternative": 4
+      },
+      "main": 2,
+      "alternative": 4,
+      "choices": [
+        {
+          "rank": 1,
+          "restaurant": "Bún Bò Hương Giang",
+          "id": "r1",
+          "group": "main",
+          "reason": "Bún Bò Hương Giang có bún bò được ghi nhận cả trong thực đơn lẫn món đặc trưng, đúng mong muốn của hai bạn; lịch công bố mở cửa lúc 19:00.",
+          "cautions": [],
+          "unknown": [
+            "Chưa rõ tình trạng bàn cho 2 người vào giờ đến."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 2,
+          "restaurant": "Bún Bò Huế 1992",
+          "id": "r2",
+          "group": "main",
+          "reason": "Bún Bò Huế 1992 là lựa chọn đúng món với bún bò Huế trong thực đơn và danh sách đặc trưng; lịch công bố phù hợp bữa tối lúc 19:00.",
+          "cautions": [],
+          "unknown": [
+            "Chưa rõ chỗ ngồi và tình trạng bàn cho 2 người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 3,
+          "restaurant": "Bánh cuốn Quỳnh Hoa",
+          "id": "r3",
+          "group": "alternative",
+          "reason": "Nếu hai bạn muốn đổi sang bánh ướt thịt nướng, Bánh cuốn Quỳnh Hoa có phản hồi tốt về nước chấm và phục vụ nhanh, thân thiện; đây là trải nghiệm đổi món, không phải gợi ý bún bò.",
+          "cautions": [
+            "Một khách phản ánh khu ngồi ngoài trời không đáp ứng được khi mưa."
+          ],
+          "unknown": [
+            "Chưa rõ giờ mở cửa lúc 19:00 và bàn cho 2 người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "unknown",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 4,
+          "restaurant": "Phở Lý Quốc Sư - Mai Xuân Thưởng",
+          "id": "r9",
+          "group": "alternative",
+          "reason": "Phở Lý Quốc Sư - Mai Xuân Thưởng là phương án đổi sang phở cho hai bạn; có phục vụ tại chỗ, thuộc tính đón nhóm và lịch mở cửa bao gồm 19:00.",
+          "cautions": [],
+          "unknown": [
+            "Chưa xác nhận bàn trống cho 2 người.",
+            "Chưa có dữ liệu đánh giá chất lượng và phục vụ trong hồ sơ cung cấp."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 5,
+          "restaurant": "Phở Thìn",
+          "id": "r14",
+          "group": "alternative",
+          "reason": "Phở Thìn bổ sung lựa chọn đổi vị với phở hoặc bún chả trong thực đơn; có phục vụ bữa tối và lịch công bố mở lúc 19:00.",
+          "cautions": [],
+          "unknown": [
+            "Chưa xác nhận bàn trống cho 2 người.",
+            "Chưa có dữ liệu đánh giá chất lượng và phục vụ trong hồ sơ cung cấp."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 6,
+          "restaurant": "MaXi's",
+          "id": "r12",
+          "group": "alternative",
+          "reason": "Nếu muốn đổi hẳn phong cách, MaXi's có pizza, mì Ý và bít tết; thuộc tính công bố ghi nhận không gian ấm cúng, yên tĩnh và lịch mở cửa phù hợp bữa tối của hai bạn.",
+          "cautions": [],
+          "unknown": [
+            "Chưa xác nhận bàn trống cho 2 người.",
+            "Chưa có dữ liệu đánh giá chất lượng và phục vụ trong hồ sơ cung cấp."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "C1",
+      "scenario": 1,
+      "model": "gpt-6.1-terra",
+      "effort": "high",
+      "candidateCount": 20,
+      "serviceTier": "default",
+      "durationMs": 20638,
+      "inputTokens": 14244,
+      "outputTokens": 1068,
+      "reasoning": 516,
+      "cached": 0,
+      "write30": 14241,
+      "write12": 0,
+      "standardInput": 3,
+      "cost": 0.02314425,
+      "billed": null,
+      "target": {
+        "main": 2,
+        "alternative": 4
+      },
+      "main": 2,
+      "alternative": 4,
+      "choices": [
+        {
+          "rank": 1,
+          "restaurant": "Bún Bò Hương Giang",
+          "id": "r1",
+          "group": "main",
+          "reason": "Bún Bò Hương Giang có bún bò trong thực đơn, có phục vụ tại quán và theo lịch mở cửa lúc 19:00.",
+          "cautions": [],
+          "unknown": [
+            "Chưa rõ còn chỗ cho 2 người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 2,
+          "restaurant": "Bún Bò Huế 1992",
+          "id": "r2",
+          "group": "main",
+          "reason": "Bún Bò Huế 1992 có bún bò Huế trong thực đơn và theo lịch mở cửa lúc 19:00.",
+          "cautions": [],
+          "unknown": [
+            "Chưa rõ hình thức phục vụ tại quán và chỗ cho 2 người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 3,
+          "restaurant": "Phở Lý Quốc Sư - Mai Xuân Thưởng",
+          "id": "r9",
+          "group": "alternative",
+          "reason": "Phở Lý Quốc Sư - Mai Xuân Thưởng là lựa chọn đổi sang phở; quán có phục vụ tại chỗ và theo lịch mở cửa lúc 19:00.",
+          "cautions": [],
+          "unknown": [
+            "Chưa rõ còn chỗ cho 2 người."
+          ],
+          "unmet": [
+            "Không có bún bò được xác nhận trong thực đơn cung cấp."
+          ],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 4,
+          "restaurant": "Phở Thìn",
+          "id": "r14",
+          "group": "alternative",
+          "reason": "Phở Thìn có phở và bún chả để hai bạn đổi món; theo lịch quán mở cửa lúc 19:00.",
+          "cautions": [],
+          "unknown": [
+            "Chưa rõ còn chỗ cho 2 người."
+          ],
+          "unmet": [
+            "Không có bún bò được xác nhận trong thực đơn cung cấp."
+          ],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 5,
+          "restaurant": "Bánh cuốn Quỳnh Hoa",
+          "id": "r3",
+          "group": "alternative",
+          "reason": "Bánh cuốn Quỳnh Hoa có bánh ướt thịt nướng; khách khen nước chấm và phục vụ nhanh, thân thiện.",
+          "cautions": [
+            "Một khách cho biết chỗ ngồi ngoài trời không đáp ứng được khi mưa."
+          ],
+          "unknown": [
+            "Chưa rõ giờ mở cửa lúc 19:00 và chỗ cho 2 người."
+          ],
+          "unmet": [
+            "Không có bún bò được xác nhận trong thực đơn cung cấp."
+          ],
+          "source": {
+            "opening": "unknown",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 6,
+          "restaurant": "Bánh cuốn Tuý Phong-Nha Trang",
+          "id": "r5",
+          "group": "alternative",
+          "reason": "Bánh cuốn Tuý Phong-Nha Trang là lựa chọn đổi sang bánh cuốn, được một số khách khen mềm mịn.",
+          "cautions": [
+            "Một số khách phản ánh món chưa nóng hoặc hơi khô; một khách phản ánh rau có dấu hiệu ôi, cần kiểm tra.",
+            "Có khách phản ánh phục vụ nhầm yêu cầu hoặc chậm."
+          ],
+          "unknown": [
+            "Chưa rõ giờ mở cửa lúc 19:00 và chỗ cho 2 người."
+          ],
+          "unmet": [
+            "Không có bún bò được xác nhận trong thực đơn cung cấp."
+          ],
+          "source": {
+            "opening": "unknown",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "B2",
+      "scenario": 2,
+      "model": "gpt-6.1-sol",
+      "effort": "low",
+      "candidateCount": 20,
+      "serviceTier": "default",
+      "durationMs": 15940,
+      "inputTokens": 14994,
+      "outputTokens": 808,
+      "reasoning": 62,
+      "cached": 0,
+      "write30": 14991,
+      "write12": 0,
+      "standardInput": 3,
+      "cost": 0.0455635,
+      "billed": null,
+      "target": {
+        "main": 4,
+        "alternative": 2
+      },
+      "main": 4,
+      "alternative": 2,
+      "choices": [
+        {
+          "rank": 1,
+          "restaurant": "Little Corner Restaurant",
+          "id": "r1",
+          "group": "main",
+          "reason": "Little Corner Restaurant cân bằng tốt hai mong muốn: có tôm nướng muối ớt, súp hải sản và salad tôm; đồng thời có thuộc tính yên tĩnh và phù hợp nhóm.",
+          "cautions": [
+            "Dữ liệu ghi không nhận đặt bàn; nên kiểm tra cách bố trí chỗ cho nhóm trước khi đến."
+          ],
+          "unknown": [
+            "Chưa xác nhận bàn liền cho 6 người lúc 19:00 và mức ồn thực tế hôm đó."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 2,
+          "restaurant": "Mắm Restaurant - Hidden Vietnamese Flavors",
+          "id": "r2",
+          "group": "main",
+          "reason": "Mắm Restaurant - Hidden Vietnamese Flavors có mì xào hải sản, gỏi cá Nam Ô và chả giò cá trích để nhóm gọi chung. Có thuộc tính yên tĩnh, phù hợp nhóm và có phòng riêng.",
+          "cautions": [
+            "Có nhạc sống; nên hỏi lịch biểu diễn và xin khu ngồi xa nhạc để dễ trò chuyện."
+          ],
+          "unknown": [
+            "Chưa xác nhận bàn 6 người, phòng riêng còn trống hay mức ồn trong giờ ăn."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 3,
+          "restaurant": "Mai Hương Restaurant - Nha Trang",
+          "id": "r4",
+          "group": "main",
+          "reason": "Mai Hương Restaurant - Nha Trang phù hợp nếu nhóm ưu tiên độ đa dạng hải sản: có lẩu ghẹ, lẩu Thái hải sản, mực tươi chiên giòn cùng nhiều loại sò, ốc; có thông tin phù hợp nhóm.",
+          "cautions": [
+            "Có nhạc sống, cần hỏi trước nếu ưu tiên bữa tối yên tĩnh."
+          ],
+          "unknown": [
+            "Chưa có bằng chứng về độ yên tĩnh.",
+            "Chưa xác nhận bàn liền cho 6 người vào giờ dự kiến."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "yên tĩnh"
+            ]
+          }
+        },
+        {
+          "rank": 4,
+          "restaurant": "I Restaurant",
+          "id": "r10",
+          "group": "main",
+          "reason": "I Restaurant là lựa chọn chuyên hải sản cho bữa ăn chung, với cua gạch sốt bơ tỏi, nghêu hấp sả và gỏi mực chua cay; có thông tin phù hợp nhóm và nhận đặt bàn.",
+          "cautions": [
+            "Có nhạc sống; nên yêu cầu khu ngồi xa sân khấu nếu có."
+          ],
+          "unknown": [
+            "Chưa xác định mức độ yên tĩnh.",
+            "Chưa xác nhận bàn 6 người còn trống lúc 19:00."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "yên tĩnh"
+            ]
+          }
+        },
+        {
+          "rank": 5,
+          "restaurant": "MaXi's",
+          "id": "r15",
+          "group": "alternative",
+          "reason": "MaXi's là phương án đổi vị sang pizza và bít tết, không phải lựa chọn thay thế trực tiếp cho bữa hải sản. Có thuộc tính yên tĩnh, phù hợp nhóm và có phòng riêng để cân nhắc cho cuộc trò chuyện của 6 người.",
+          "cautions": [],
+          "unknown": [
+            "Chưa xác nhận bàn 6 người hoặc phòng riêng còn trống; thuộc tính yên tĩnh không bảo đảm mức ồn thực tế."
+          ],
+          "unmet": [
+            "Phương án đổi sang pizza và bít tết, không đáp ứng trọng tâm bữa hải sản."
+          ],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 6,
+          "restaurant": "Kerala Palace Authentic Indian Restaurant",
+          "id": "r16",
+          "group": "alternative",
+          "reason": "Kerala Palace Authentic Indian Restaurant dành cho nhóm muốn đổi trải nghiệm sang món Ấn như butter chicken, naan và dosa. Có thuộc tính yên tĩnh, phù hợp nhóm và có phòng riêng.",
+          "cautions": [],
+          "unknown": [
+            "Chưa xác nhận bàn 6 người, tình trạng phòng riêng và độ yên tĩnh vào tối dự kiến."
+          ],
+          "unmet": [
+            "Đây là phương án đổi sang ẩm thực Ấn, không phải lựa chọn trực tiếp cho bữa hải sản."
+          ],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "scenario": 2,
+      "model": "gpt-6.1-terra",
+      "effort": "high",
+      "candidateCount": 20,
+      "serviceTier": "default",
+      "durationMs": 17978,
+      "inputTokens": 14994,
+      "outputTokens": 1028,
+      "reasoning": 540,
+      "cached": 0,
+      "write30": 14991,
+      "write12": 0,
+      "standardInput": 3,
+      "cost": 0.02388175,
+      "billed": null,
+      "target": {
+        "main": 4,
+        "alternative": 2
+      },
+      "main": 4,
+      "alternative": 2,
+      "choices": [
+        {
+          "rank": 1,
+          "restaurant": "Little Corner Restaurant",
+          "id": "r1",
+          "group": "main",
+          "reason": "Little Corner Restaurant có nhiều món hải sản, tôm và súp hải sản; quán được ghi nhận là yên tĩnh và phù hợp với nhóm.",
+          "cautions": [
+            "Quán được ghi nhận là không nhận đặt chỗ."
+          ],
+          "unknown": [
+            "Chưa xác nhận được bàn cho 6 người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 2,
+          "restaurant": "Mắm Restaurant - Hidden Vietnamese Flavors",
+          "id": "r2",
+          "group": "main",
+          "reason": "Mắm Restaurant - Hidden Vietnamese Flavors có mì xào hải sản và các món cá, tôm; quán được ghi nhận là yên tĩnh, có phòng riêng và nhận đặt bàn.",
+          "cautions": [
+            "Quán có nhạc sống; nên hỏi trước về độ yên tĩnh và phòng riêng."
+          ],
+          "unknown": [
+            "Chưa xác nhận được bàn cho 6 người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 3,
+          "restaurant": "Mai Hương Restaurant - Nha Trang",
+          "id": "r4",
+          "group": "main",
+          "reason": "Mai Hương Restaurant - Nha Trang chuyên hải sản, có nhiều lựa chọn như lẩu ghẹ, tôm và mực; quán được ghi nhận phù hợp với nhóm.",
+          "cautions": [
+            "Quán có nhạc sống."
+          ],
+          "unknown": [
+            "Chưa rõ độ yên tĩnh và khả năng nhận bàn 6 người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "yên tĩnh"
+            ]
+          }
+        },
+        {
+          "rank": 4,
+          "restaurant": "I Restaurant",
+          "id": "r10",
+          "group": "main",
+          "reason": "I Restaurant chuyên hải sản, có cua, hàu và nghêu; quán được ghi nhận phù hợp với nhóm và nhận đặt bàn.",
+          "cautions": [
+            "Quán có nhạc sống."
+          ],
+          "unknown": [
+            "Chưa rõ độ yên tĩnh và khả năng nhận bàn 6 người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "yên tĩnh"
+            ]
+          }
+        },
+        {
+          "rank": 5,
+          "restaurant": "MaXi's",
+          "id": "r15",
+          "group": "alternative",
+          "reason": "MaXi's là lựa chọn đổi vị với pizza và bít tết; quán được ghi nhận là yên tĩnh và phù hợp với nhóm.",
+          "cautions": [],
+          "unknown": [
+            "Chưa xác nhận được bàn cho 6 người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 6,
+          "restaurant": "Kerala Palace Authentic Indian Restaurant",
+          "id": "r16",
+          "group": "alternative",
+          "reason": "Kerala Palace Authentic Indian Restaurant mang đến trải nghiệm ẩm thực Ấn Độ khác biệt; quán được ghi nhận là yên tĩnh và phù hợp với nhóm.",
+          "cautions": [],
+          "unknown": [
+            "Chưa xác nhận được bàn cho 6 người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "B3",
+      "scenario": 3,
+      "model": "gpt-6.1-sol",
+      "effort": "low",
+      "candidateCount": 20,
+      "serviceTier": "default",
+      "durationMs": 14311,
+      "inputTokens": 15847,
+      "outputTokens": 758,
+      "reasoning": 0,
+      "cached": 0,
+      "write30": 15844,
+      "write12": 0,
+      "standardInput": 3,
+      "cost": 0.047196,
+      "billed": null,
+      "target": {
+        "main": 4,
+        "alternative": 2
+      },
+      "main": 4,
+      "alternative": 2,
+      "choices": [
+        {
+          "rank": 1,
+          "restaurant": "MaXi's",
+          "id": "r4",
+          "group": "main",
+          "reason": "MaXi's phù hợp để cân nhắc đầu tiên cho gia đình 8 người: có thông tin đón nhóm, không gian yên tĩnh, phòng riêng và thực đơn đa dạng từ pizza, mì Ý đến cơm, bít tết; có thực đơn trẻ em.",
+          "cautions": [],
+          "unknown": [
+            "Chưa xác nhận có máy lạnh.",
+            "Cần hỏi khả năng bố trí bàn chung hoặc phòng riêng cho 8 người lúc 19:00 ngày 30/11."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "máy lạnh"
+            ]
+          }
+        },
+        {
+          "rank": 2,
+          "restaurant": "Nhà hàng Green Home",
+          "id": "r9",
+          "group": "main",
+          "reason": "Nhà hàng Green Home có thông tin phù hợp gia đình và nhóm, nhận đặt chỗ và có phòng riêng. Thực đơn gồm rau, súp, hải sản và các đĩa thịt, thuận tiện cân nhắc cho bữa ăn chung.",
+          "cautions": [],
+          "unknown": [
+            "Chưa xác nhận có máy lạnh.",
+            "Chưa rõ bàn hoặc phòng riêng có đủ chỗ cho 8 người và còn trống vào giờ dự kiến hay không."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "máy lạnh"
+            ]
+          }
+        },
+        {
+          "rank": 3,
+          "restaurant": "Nhà hàng Nha Trang xưa",
+          "id": "r16",
+          "group": "main",
+          "reason": "Nhà hàng Nha Trang xưa là lựa chọn món Việt cho cả nhà, có canh, rau, đậu hũ và lẩu trong thực đơn được cung cấp; có thông tin đón nhóm, phòng riêng, ghế cao và thực đơn trẻ em.",
+          "cautions": [
+            "Lịch công bố đóng cửa lúc 21:00, nên gia đình cần cân đối thời gian dùng bữa từ 19:00."
+          ],
+          "unknown": [
+            "Chưa xác nhận có máy lạnh.",
+            "Cần xác nhận chỗ ngồi chung cho 8 người và tình trạng phòng riêng."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "máy lạnh"
+            ]
+          }
+        },
+        {
+          "rank": 4,
+          "restaurant": "Mắm Restaurant - Hidden Vietnamese Flavors",
+          "id": "r11",
+          "group": "main",
+          "reason": "Mắm Restaurant - Hidden Vietnamese Flavors phù hợp nếu gia đình muốn dùng món Việt với bánh hỏi thịt nướng chả giò, các món gỏi và rau xào. Có thông tin phù hợp gia đình, đón nhóm, phòng riêng và nhận đặt chỗ.",
+          "cautions": [],
+          "unknown": [
+            "Chưa xác nhận có máy lạnh.",
+            "Chưa xác nhận bàn hoặc phòng riêng cho 8 người vào giờ dự kiến."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "máy lạnh"
+            ]
+          }
+        },
+        {
+          "rank": 5,
+          "restaurant": "Bánh cuốn Quỳnh Hoa",
+          "id": "r5",
+          "group": "alternative",
+          "reason": "Bánh cuốn Quỳnh Hoa là phương án đổi sang bữa ăn kiểu quán nhỏ với bánh ướt thịt nướng; các đánh giá khen nước chấm, sự sạch sẽ và phục vụ nhanh, thân thiện.",
+          "cautions": [
+            "Một khách phản ánh khu ngồi ngoài trời không đáp ứng được chỗ ngồi khi mưa."
+          ],
+          "unknown": [
+            "Chưa rõ giờ mở cửa vào 19:00 ngày 30/11.",
+            "Chưa xác nhận có máy lạnh hoặc đủ chỗ cho gia đình 8 người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "unknown",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": [
+              "bữa ăn gia đình",
+              "máy lạnh"
+            ]
+          }
+        },
+        {
+          "rank": 6,
+          "restaurant": "Pinsa De Roma",
+          "id": "r6",
+          "group": "alternative",
+          "reason": "Pinsa De Roma bổ sung trải nghiệm pinsa và mì Ý; khách có lời khen đế pinsa xốp, mì chín vừa và không gian ấm cúng, phù hợp khi cả nhà muốn đổi phong cách ăn.",
+          "cautions": [
+            "Bốn đánh giá riêng biệt phản ánh phục vụ chậm hoặc thiếu đồ dùng; đây là điểm cần cân nhắc với nhóm 8 người.",
+            "Có phản ánh về tiếng video lớn và khói thuốc bay vào khu ăn."
+          ],
+          "unknown": [
+            "Chưa rõ giờ mở cửa vào thời điểm dự kiến.",
+            "Chưa xác nhận có máy lạnh và khả năng xếp chỗ cho 8 người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "unknown",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": [
+              "bữa ăn gia đình",
+              "máy lạnh"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "C3",
+      "scenario": 3,
+      "model": "gpt-6.1-terra",
+      "effort": "high",
+      "candidateCount": 20,
+      "serviceTier": "default",
+      "durationMs": 20946,
+      "inputTokens": 15847,
+      "outputTokens": 1135,
+      "reasoning": 574,
+      "cached": 0,
+      "write30": 15844,
+      "write12": 0,
+      "standardInput": 3,
+      "cost": 0.025483,
+      "billed": null,
+      "target": {
+        "main": 4,
+        "alternative": 2
+      },
+      "main": 4,
+      "alternative": 2,
+      "choices": [
+        {
+          "rank": 1,
+          "restaurant": "Nhà hàng Green Home",
+          "id": "r9",
+          "group": "main",
+          "reason": "Nhà hàng Green Home được ghi nhận phù hợp gia đình và nhóm, có thực đơn đa dạng cùng các món dùng chung.",
+          "cautions": [],
+          "unknown": [
+            "Chưa xác nhận có máy lạnh.",
+            "Chưa xác nhận chỗ cho 8 người vào giờ dự kiến."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "máy lạnh"
+            ]
+          }
+        },
+        {
+          "rank": 2,
+          "restaurant": "MaXi's",
+          "id": "r4",
+          "group": "main",
+          "reason": "MaXi's có pizza, mì Ý và bít tết; được ghi nhận phù hợp gia đình, có thực đơn trẻ em và phòng riêng.",
+          "cautions": [],
+          "unknown": [
+            "Chưa xác nhận có máy lạnh.",
+            "Chưa xác nhận chỗ cho 8 người hoặc phòng riêng còn trống."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "máy lạnh"
+            ]
+          }
+        },
+        {
+          "rank": 3,
+          "restaurant": "Nhà hàng Nha Trang xưa",
+          "id": "r16",
+          "group": "main",
+          "reason": "Nhà hàng Nha Trang xưa phục vụ món Việt như canh, rau và lẩu; được ghi nhận phù hợp gia đình và nhóm.",
+          "cautions": [
+            "Giờ niêm yết đóng cửa lúc 21:00, hai giờ sau thời điểm dự kiến dùng bữa."
+          ],
+          "unknown": [
+            "Chưa xác nhận có máy lạnh.",
+            "Chưa xác nhận chỗ cho 8 người vào giờ dự kiến."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "máy lạnh"
+            ]
+          }
+        },
+        {
+          "rank": 4,
+          "restaurant": "Shabu Ssam BBQ Restaurant",
+          "id": "r12",
+          "group": "main",
+          "reason": "Shabu Ssam BBQ Restaurant có các combo thịt và hải sản; được ghi nhận phù hợp gia đình, có thực đơn trẻ em và phòng riêng.",
+          "cautions": [],
+          "unknown": [
+            "Chưa xác nhận có máy lạnh.",
+            "Chưa xác nhận chỗ cho 8 người hoặc phòng riêng còn trống."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "máy lạnh"
+            ]
+          }
+        },
+        {
+          "rank": 5,
+          "restaurant": "Pinsa De Roma",
+          "id": "r6",
+          "group": "alternative",
+          "reason": "Pinsa De Roma là lựa chọn đổi vị với pinsa và mì Ý; có khách khen món ăn và mô tả không gian ấm cúng.",
+          "cautions": [
+            "Bốn đánh giá phản ánh chờ mì lâu; hai đánh giá đề cập tiếng video lớn hoặc khói thuốc."
+          ],
+          "unknown": [
+            "Chưa rõ giờ mở cửa vào thời điểm dự kiến.",
+            "Chưa xác nhận có máy lạnh hoặc chỗ cho 8 người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "unknown",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": [
+              "bữa ăn gia đình",
+              "máy lạnh"
+            ]
+          }
+        },
+        {
+          "rank": 6,
+          "restaurant": "Bánh cuốn Quỳnh Hoa",
+          "id": "r5",
+          "group": "alternative",
+          "reason": "Bánh cuốn Quỳnh Hoa là lựa chọn bình dân với bánh ướt thịt nướng; khách khen nước chấm và phục vụ thân thiện, nhanh.",
+          "cautions": [
+            "Một khách cho biết khu ngồi ngoài trời không đáp ứng được chỗ ngồi khi trời mưa."
+          ],
+          "unknown": [
+            "Chưa rõ giờ mở cửa vào thời điểm dự kiến.",
+            "Chưa xác nhận có máy lạnh hoặc chỗ cho 8 người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "unknown",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": [
+              "bữa ăn gia đình",
+              "máy lạnh"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "B4",
+      "scenario": 4,
+      "model": "gpt-6.1-sol",
+      "effort": "low",
+      "candidateCount": 20,
+      "serviceTier": "default",
+      "durationMs": 17007,
+      "inputTokens": 16297,
+      "outputTokens": 910,
+      "reasoning": 57,
+      "cached": 0,
+      "write30": 16294,
+      "write12": 0,
+      "standardInput": 3,
+      "cost": 0.049841,
+      "billed": null,
+      "target": {
+        "main": 4,
+        "alternative": 2
+      },
+      "main": 4,
+      "alternative": 2,
+      "choices": [
+        {
+          "rank": 1,
+          "restaurant": "MaXi's",
+          "id": "r3",
+          "group": "main",
+          "reason": "MaXi's có thuộc tính yên tĩnh, ấm cúng, phòng riêng và nhận đặt bàn; thực đơn steak, pizza và mì Ý đem lại nhiều lựa chọn cho bữa tối hai người gặp đối tác.",
+          "cautions": [],
+          "unknown": [
+            "Chưa có đánh giá về chất lượng phục vụ trong dữ liệu cung cấp.",
+            "Cần xác nhận bàn yên tĩnh hoặc phòng riêng cho hai người lúc 19:00."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "bữa ăn với đối tác"
+            ]
+          }
+        },
+        {
+          "rank": 2,
+          "restaurant": "Stockholm Bistro & Co-working | Coworking Space in Nha Trang",
+          "id": "r2",
+          "group": "main",
+          "reason": "Stockholm Bistro & Co-working | Coworking Space in Nha Trang được ghi nhận có không gian yên tĩnh, phòng riêng, phục vụ bữa tối và nhận đặt bàn, đáng cân nhắc cho cuộc trao đổi với đối tác.",
+          "cautions": [],
+          "unknown": [
+            "Chưa có bằng chứng đánh giá chất lượng phục vụ.",
+            "Thực đơn cung cấp chủ yếu là món sáng; cần xác nhận lựa chọn bữa tối và bàn riêng cho hai người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "bữa ăn với đối tác"
+            ]
+          }
+        },
+        {
+          "rank": 3,
+          "restaurant": "Kerala Palace Authentic Indian Restaurant",
+          "id": "r7",
+          "group": "main",
+          "reason": "Kerala Palace Authentic Indian Restaurant có thuộc tính yên tĩnh, ấm cúng, phòng riêng và nhận đặt bàn; phù hợp để cân nhắc nếu cả hai cùng thích món Ấn Độ.",
+          "cautions": [],
+          "unknown": [
+            "Chưa có đánh giá chất lượng phục vụ trong dữ liệu.",
+            "Chưa xác nhận phòng riêng hoặc vị trí ngồi yên tĩnh cho hai người vào giờ hẹn."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "bữa ăn với đối tác"
+            ]
+          }
+        },
+        {
+          "rank": 4,
+          "restaurant": "Mắm Restaurant - Hidden Vietnamese Flavors",
+          "id": "r8",
+          "group": "main",
+          "reason": "Mắm Restaurant - Hidden Vietnamese Flavors là lựa chọn món Việt với thuộc tính yên tĩnh, không gian cao cấp, phòng riêng và nhận đặt bàn, phù hợp để cân nhắc cho bữa tiếp đối tác.",
+          "cautions": [
+            "Có thuộc tính nhạc sống; nên hỏi lịch biểu diễn và chọn bàn xa khu vực âm nhạc."
+          ],
+          "unknown": [
+            "Chưa có đánh giá chất lượng phục vụ.",
+            "Chưa xác nhận mức độ yên tĩnh và phòng riêng còn trống lúc 19:00."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "bữa ăn với đối tác"
+            ]
+          }
+        },
+        {
+          "rank": 5,
+          "restaurant": "Nhà hàng Green Home",
+          "id": "r19",
+          "group": "alternative",
+          "reason": "Nhà hàng Green Home bổ sung trải nghiệm thực đơn Việt–quốc tế, không gian ấm cúng và có thuộc tính phòng riêng, nhận đặt bàn; có thể cân nhắc nếu muốn nhiều lựa chọn món hơn.",
+          "cautions": [],
+          "unknown": [
+            "Chưa có bằng chứng về độ yên tĩnh hoặc chất lượng phục vụ.",
+            "Cần xác nhận phòng riêng có nhận hai người và còn trống vào giờ hẹn."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "yên tĩnh",
+              "bữa ăn với đối tác"
+            ]
+          }
+        },
+        {
+          "rank": 6,
+          "restaurant": "Bánh cuốn Quỳnh Hoa",
+          "id": "r5",
+          "group": "alternative",
+          "reason": "Bánh cuốn Quỳnh Hoa là phương án đổi sang bữa ăn địa phương giản dị: ba đánh giá khen phục vụ nhanh, thân thiện và giải thích món chu đáo; phù hợp hơn nếu cuộc gặp mang tính thân mật.",
+          "cautions": [
+            "Một khách phản ánh khu ngồi ngoài trời không đáp ứng được chỗ ngồi khi mưa."
+          ],
+          "unknown": [
+            "Chưa biết giờ mở cửa vào tối hẹn.",
+            "Chưa xác lập độ yên tĩnh, bàn cho hai người hoặc mức phù hợp để trao đổi công việc."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "unknown",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": [
+              "yên tĩnh",
+              "bữa ăn với đối tác"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "C4",
+      "scenario": 4,
+      "model": "gpt-6.1-terra",
+      "effort": "high",
+      "candidateCount": 20,
+      "serviceTier": "default",
+      "durationMs": 25221,
+      "inputTokens": 16297,
+      "outputTokens": 1374,
+      "reasoning": 850,
+      "cached": 0,
+      "write30": 16294,
+      "write12": 0,
+      "standardInput": 3,
+      "cost": 0.0272405,
+      "billed": null,
+      "target": {
+        "main": 4,
+        "alternative": 2
+      },
+      "main": 4,
+      "alternative": 2,
+      "choices": [
+        {
+          "rank": 1,
+          "restaurant": "Mắm Restaurant - Hidden Vietnamese Flavors",
+          "id": "r8",
+          "group": "main",
+          "reason": "Mắm Restaurant - Hidden Vietnamese Flavors được ghi nhận là yên tĩnh, có phòng riêng và phong cách cao cấp, đáng cân nhắc để gặp đối tác.",
+          "cautions": [
+            "Quán có nhạc sống; nên kiểm tra lịch để chọn lúc phù hợp trò chuyện."
+          ],
+          "unknown": [
+            "Chất lượng phục vụ và phòng riêng còn trống lúc 19:00 chưa được xác nhận."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "bữa ăn với đối tác"
+            ]
+          }
+        },
+        {
+          "rank": 2,
+          "restaurant": "MaXi's",
+          "id": "r3",
+          "group": "main",
+          "reason": "MaXi's được ghi nhận là yên tĩnh, có phòng riêng và thực đơn Ý đa dạng cho bữa tối hai người.",
+          "cautions": [],
+          "unknown": [
+            "Chất lượng phục vụ và tình trạng bàn hoặc phòng riêng lúc 19:00 chưa được xác nhận."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "bữa ăn với đối tác"
+            ]
+          }
+        },
+        {
+          "rank": 3,
+          "restaurant": "Kerala Palace Authentic Indian Restaurant",
+          "id": "r7",
+          "group": "main",
+          "reason": "Kerala Palace Authentic Indian Restaurant có lựa chọn món Ấn phong phú, được ghi nhận là yên tĩnh và có phòng riêng.",
+          "cautions": [],
+          "unknown": [
+            "Chất lượng phục vụ và tình trạng bàn hoặc phòng riêng lúc 19:00 chưa được xác nhận."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "bữa ăn với đối tác"
+            ]
+          }
+        },
+        {
+          "rank": 4,
+          "restaurant": "Stockholm Bistro & Co-working | Coworking Space in Nha Trang",
+          "id": "r2",
+          "group": "main",
+          "reason": "Stockholm Bistro & Co-working | Coworking Space in Nha Trang được ghi nhận là yên tĩnh, có phòng riêng và phục vụ bữa tối.",
+          "cautions": [],
+          "unknown": [
+            "Chất lượng phục vụ, món có thể gọi vào buổi tối và tình trạng phòng riêng lúc 19:00 chưa được xác nhận."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "bữa ăn với đối tác"
+            ]
+          }
+        },
+        {
+          "rank": 5,
+          "restaurant": "Nhà hàng Green Home",
+          "id": "r19",
+          "group": "alternative",
+          "reason": "Nhà hàng Green Home là lựa chọn đổi vị với món Việt và món phương Tây; quán được ghi nhận có phòng riêng.",
+          "cautions": [],
+          "unknown": [
+            "Độ yên tĩnh, chất lượng phục vụ và tình trạng phòng riêng lúc 19:00 chưa được xác nhận."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": [
+              "yên tĩnh",
+              "bữa ăn với đối tác"
+            ]
+          }
+        },
+        {
+          "rank": 6,
+          "restaurant": "Bánh cuốn Quỳnh Hoa",
+          "id": "r5",
+          "group": "alternative",
+          "reason": "Bánh cuốn Quỳnh Hoa là lựa chọn bình dân hơn; ba đánh giá khen phục vụ nhanh, thân thiện và nhiệt tình.",
+          "cautions": [
+            "Một khách cho biết khu ngồi ngoài trời không đáp ứng được chỗ ngồi khi mưa."
+          ],
+          "unknown": [
+            "Giờ mở cửa lúc 19:00, độ yên tĩnh và chỗ ngồi phù hợp để gặp đối tác chưa được xác nhận."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "unknown",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": [
+              "yên tĩnh",
+              "bữa ăn với đối tác"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "B5",
+      "scenario": 5,
+      "model": "gpt-6.1-sol",
+      "effort": "low",
+      "candidateCount": 20,
+      "serviceTier": "default",
+      "durationMs": 18490,
+      "inputTokens": 14078,
+      "outputTokens": 849,
+      "reasoning": 122,
+      "cached": 0,
+      "write30": 14075,
+      "write12": 0,
+      "standardInput": 3,
+      "cost": 0.0436835,
+      "billed": null,
+      "target": {
+        "main": 4,
+        "alternative": 2
+      },
+      "main": 2,
+      "alternative": 2,
+      "choices": [
+        {
+          "rank": 1,
+          "restaurant": "Bánh cuốn Quỳnh Hoa",
+          "id": "r1",
+          "group": "main",
+          "reason": "Bánh cuốn Quỳnh Hoa là lựa chọn đầu tiên cho hai bạn khám phá món ăn: điểm chất lượng cao nhất trong nhóm chính, nước chấm, rau và phần ram giòn được khách khen cụ thể. Phục vụ thân thiện, sẵn lòng giải thích món cũng giúp trải nghiệm dễ tiếp cận hơn.",
+          "cautions": [
+            "Một khách phản ánh khu ngồi ngoài trời không đáp ứng được chỗ ngồi khi mưa."
+          ],
+          "unknown": [
+            "Chưa có giờ mở cửa để xác nhận phục vụ lúc 19:00 ngày 30/11/2026.",
+            "Chưa xác nhận khả năng bố trí chỗ cho hai người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "unknown",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 2,
+          "restaurant": "Pinsa De Roma",
+          "id": "r2",
+          "group": "main",
+          "reason": "Pinsa De Roma mang đến hướng khám phá ẩm thực Ý với đặc sản pinsa; khách khen đế xốp, nhân đầy đặn và mì chín vừa. Không gian từng được mô tả là ấm cúng, yên tĩnh cho bữa ăn thư giãn của hai bạn.",
+          "cautions": [
+            "Bốn đánh giá riêng biệt phản ánh chờ món lâu hoặc thiếu đồ dùng phục vụ.",
+            "Có phản hồi trái chiều về mì quá mặn, món nguội; một số khách cũng phản ánh tiếng video lớn và khói thuốc."
+          ],
+          "unknown": [
+            "Chưa có giờ mở cửa để xác nhận phục vụ lúc 19:00 ngày 30/11/2026.",
+            "Chưa xác nhận khả năng bố trí chỗ cho hai người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "unknown",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 3,
+          "restaurant": "Kerala Palace Authentic Indian Restaurant",
+          "id": "r16",
+          "group": "alternative",
+          "reason": "Kerala Palace Authentic Indian Restaurant bổ sung một trải nghiệm khác biệt với món Ấn như dosa, cà ri và naan, phù hợp khi hai bạn không giới hạn loại ẩm thực. Theo lịch công bố, quán mở vào giờ dự kiến; thuộc tính địa điểm ghi nhận không gian ấm cúng, yên tĩnh.",
+          "cautions": [],
+          "unknown": [
+            "Không có điểm số hoặc nhận xét chất lượng món ăn và phục vụ trong dữ liệu được cung cấp.",
+            "Chưa xác nhận bàn trống cho hai người vào giờ dự kiến."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 4,
+          "restaurant": "Smoky Pit_Meat Restaurant Texas BBQ",
+          "id": "r9",
+          "group": "alternative",
+          "reason": "Smoky Pit_Meat Restaurant Texas BBQ bổ sung hướng khám phá món nướng và thịt hun khói, khác với hai lựa chọn chính; thực đơn có sườn bò, sườn heo và các phần kết hợp. Lịch công bố bao phủ 19:00, còn thuộc tính địa điểm ghi nhận phục vụ bữa tối và không gian ấm cúng.",
+          "cautions": [],
+          "unknown": [
+            "Không có điểm số hoặc nhận xét chất lượng món ăn và phục vụ trong dữ liệu được cung cấp.",
+            "Chưa xác nhận bàn trống và khẩu phần kết hợp phù hợp cho hai người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "C5",
+      "scenario": 5,
+      "model": "gpt-6.1-terra",
+      "effort": "high",
+      "candidateCount": 20,
+      "serviceTier": "default",
+      "durationMs": 24854,
+      "inputTokens": 14078,
+      "outputTokens": 1288,
+      "reasoning": 690,
+      "cached": 0,
+      "write30": 14075,
+      "write12": 0,
+      "standardInput": 3,
+      "cost": 0.02403675,
+      "billed": null,
+      "target": {
+        "main": 4,
+        "alternative": 2
+      },
+      "main": 4,
+      "alternative": 2,
+      "choices": [
+        {
+          "rank": 1,
+          "restaurant": "Bánh cuốn Quỳnh Hoa",
+          "id": "r1",
+          "group": "main",
+          "reason": "Bánh cuốn Quỳnh Hoa là lựa chọn khám phá món địa phương cho hai người; khách khen nước chấm, rau và phục vụ nhanh, thân thiện.",
+          "cautions": [
+            "Một khách cho biết chỗ ngồi ngoài trời không đáp ứng được khi trời mưa."
+          ],
+          "unknown": [
+            "Giờ mở cửa lúc 19:00 và chỗ trống cho hai người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "unknown",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 2,
+          "restaurant": "Pinsa De Roma",
+          "id": "r2",
+          "group": "main",
+          "reason": "Pinsa De Roma mang đến trải nghiệm món Ý khác biệt; pinsa và mì được khách khen, có ý kiến mô tả không gian ấm cúng.",
+          "cautions": [
+            "Một số khách phản ánh chờ mì lâu; chất lượng món có ý kiến trái chiều.",
+            "Có khách phản ánh tiếng ồn và khói thuốc."
+          ],
+          "unknown": [
+            "Giờ mở cửa lúc 19:00 và chỗ trống cho hai người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "unknown",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 3,
+          "restaurant": "Bánh cuốn Tuý Phong-Nha Trang",
+          "id": "r3",
+          "group": "main",
+          "reason": "Bánh cuốn Tuý Phong-Nha Trang có bánh cuốn mềm, nước chấm được khen và nhân viên được một số khách nhận xét niềm nở.",
+          "cautions": [
+            "Một số khách phản ánh món chưa nóng hoặc khô; có ý kiến trái chiều về vệ sinh.",
+            "Có khách phản ánh sai sót khi phục vụ."
+          ],
+          "unknown": [
+            "Giờ mở cửa lúc 19:00 và chỗ trống cho hai người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "unknown",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 4,
+          "restaurant": "Bánh căn Thủy 34 B6 VCN Phước Hải",
+          "id": "r7",
+          "group": "main",
+          "reason": "Bánh căn Thủy 34 B6 VCN Phước Hải là lựa chọn khám phá bánh căn; khách khen tôm tươi và bánh trứng bò. Theo lịch, quán mở đến 20:30.",
+          "cautions": [
+            "Một số khách phản ánh chờ lâu, bị thúc hoặc áp đặt khi gọi món.",
+            "Có phản ánh về gián, ruồi, cách thao tác với đồ ăn và không gian chen chúc, nhiều khói dầu."
+          ],
+          "unknown": [
+            "Chỗ trống cho hai người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "unknown",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 5,
+          "restaurant": "Kerala Palace Authentic Indian Restaurant",
+          "id": "r16",
+          "group": "alternative",
+          "reason": "Kerala Palace Authentic Indian Restaurant đem đến trải nghiệm ẩm thực Ấn Độ khác biệt, với dosa, cà ri và naan trong thực đơn.",
+          "cautions": [],
+          "unknown": [
+            "Chất lượng món và dịch vụ theo đánh giá; chỗ trống cho hai người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": []
+          }
+        },
+        {
+          "rank": 6,
+          "restaurant": "Mai Hương Restaurant - Nha Trang",
+          "id": "r15",
+          "group": "alternative",
+          "reason": "Mai Hương Restaurant - Nha Trang là lựa chọn hải sản để khám phá, với tôm, mực và các món lẩu trong thực đơn.",
+          "cautions": [],
+          "unknown": [
+            "Chất lượng món và dịch vụ theo đánh giá; chỗ trống cho hai người."
+          ],
+          "unmet": [],
+          "source": {
+            "opening": "scheduled_open",
+            "culinary": "not_documented",
+            "capacity": null,
+            "groupFit": "groups_reported",
+            "unknownWishes": []
+          }
+        }
+      ]
+    }
+  ]
+}
