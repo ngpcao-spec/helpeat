@@ -3,7 +3,7 @@ const posterUrl = new URL('./assets/helpeat-mascotte.webp', import.meta.url)
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const stages = [0, 5000, 12000, 20000, 30000]
 const revealDelay = 180
-const exitDuration = 380
+const exitDuration = 850
 let preloadScheduled = false
 let videoPreloaded = false
 
