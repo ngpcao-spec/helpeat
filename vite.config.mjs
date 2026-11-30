@@ -30,7 +30,7 @@ export default defineConfig({
   } } : googleTest?.listen,
   define: {
     __HELPEAT_STATIC_DEMO__: true,
-    __HELPEAT_OUTING_V12__: JSON.stringify(outingV12 === 'local' || outingV12 === 'pilot' ? outingV12 : null),
+    __HELPEAT_OUTING_V12__: JSON.stringify(['local', 'pilot', 'production'].includes(outingV12) ? outingV12 : null),
     __HELPEAT_REAL_CONFIG__: JSON.stringify(googleTest?.client ?? (realEnabled ? {
       url: productionUrl, key: realKey,
       ...(outingPilot ? { outingPilot: true, origin: 'https://ngpcao-spec.github.io' } : {}),

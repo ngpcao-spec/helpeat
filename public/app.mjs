@@ -16,7 +16,7 @@ const outingMode = typeof __HELPEAT_OUTING_V12__ === 'undefined' ? null : __HELP
 const outingPilot = outingMode === 'pilot'
 const realMode = Boolean(realConfig && (outingPilot || search.get('mode') !== 'demo'))
 const localOuting = outingMode === 'local' && ['localhost', '127.0.0.1'].includes(location.hostname)
-const modernOuting = localOuting || outingPilot && realMode
+const productionOuting = outingMode === 'production' && realMode
 const onIOS = /\b(iPhone|iPad|iPod)\b/.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const locationPreference = outingPilot ? 'helpeat-light-v12-language'
@@ -31,6 +31,7 @@ const state = {
   locale: localStorage.getItem(locationPreference) === 'fr' ? 'fr' : 'vi',
   session: null, preferences: null, target: null, coordinates: null, position: null, locating: false,
   daily: null, exclude: [], journal: null, outing: null, outingInput: null, form: null,
+  outingAccess: 'idle', outingZones: null,
   loading: '', toastTimer: 0, dailyRequest: 0, notificationLink: null, notificationTarget: false, checkedAt: 0, habits: null,
   push: null, pushSync: null, pushInviteShown: false,
   recommendationOrigin: null,
@@ -349,7 +350,13 @@ function journal() {
 }
 
 function outing() {
-  if (modernOuting) return outingV12()
+  if (localOuting || outingPilot && realMode || productionOuting && state.outingAccess === 'granted') return outingV12()
+  if (productionOuting && state.outingAccess !== 'denied') {
+    return heading(t('outingTitle'), t('outingIntro'), 'group')
+      + (state.outingAccess === 'unavailable'
+        ? empty('group', t('outingUnavailable'), '', button('outing-retry', t('retry'), 'redo'))
+        : '<p role="status">' + t('loading') + '</p>')
+  }
   const values = state.outingInput ?? { party: 2, budget: '', zone: state.preferences.zone, wish: '' }
   const data = state.outing
   return heading(t('outingTitle'), t('outingIntro'), 'group')
@@ -461,13 +468,22 @@ async function requestOuting(body) {
 }
 
 async function loadOutingZones() {
-  if (!modernOuting || state.outingZones) return
+  if (!productionOuting && !localOuting && !outingPilot || state.outingZones || state.outingAccess === 'loading'
+    || state.outingAccess === 'denied') return
+  state.outingAccess = 'loading'
   try {
     state.outingZones = (await requestOuting({ action: 'zones', locale: state.locale })).zones
+    state.outingAccess = 'granted'
+  } catch (error) {
+    state.outingAccess = error.message === 'forbidden' ? 'denied' : 'unavailable'
+  }
+  if (route().screen !== 'outing') return
+  if (productionOuting) render()
+  else if (state.outingZones) {
     const list = document.querySelector('#outing-zones')
     if (list) list.innerHTML = [...new Set([...state.outingZones, ...state.session.zones])]
       .map(zone=>'<option value="' + esc(zone) + '"></option>').join('')
-  } catch { /* The user can still enter a zone by hand. */ }
+  }
 }
 
 async function searchOutingV12(values, more = false) {
@@ -1039,6 +1055,11 @@ async function action(element) {
     'outing-area': () => document.querySelector('#outing-form [name="zone"]')?.focus(),
     position: () => geolocate(true),
     'outing-more': () => searchOutingV12(state.outingInput, true),
+    'outing-retry': async () => {
+      state.outingAccess = 'idle'
+      render()
+      await loadOutingZones()
+    },
     language: () => {
       state.locale = state.locale === 'fr' ? 'vi' : 'fr'
       localStorage.setItem(locationPreference, state.locale)
