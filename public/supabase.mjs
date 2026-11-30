@@ -140,6 +140,12 @@ export function createRealApi(config, base, client = createClient(config.url, co
       return { ok: true }
     }
     if (path === 'habits') return unwrap(await client.rpc('helpeat_habits'))
+    if (path === 'recommendation-views' && method === 'POST') {
+      unwrap(await client.rpc('helpeat_record_recommendation_views', {
+        p_date: body.date, p_slot: body.slot, p_pairs: body.pairs,
+      }))
+      return { ok: true }
+    }
     if (path.startsWith('dishes?')) {
       const q = normalize(new URLSearchParams(path.split('?')[1]).get('q') ?? '')
       if (q.length < 2) return []
@@ -205,9 +211,13 @@ export function createRealApi(config, base, client = createClient(config.url, co
       return { from, before, entries: rows.map(mapMeal) }
     }
     if (path === 'meal' && method === 'PUT') {
-      unwrap(await client.rpc('helpeat_save_meal', {
+      const meal = {
         p_date: body.date, p_slot: body.meal, p_status: body.status, p_dishes: body.dishes.map(dish => dish.name),
-      }))
+      }
+      const result = await client.rpc('helpeat_save_recommended_meal', { ...meal, p_suggestion: body.suggestion ?? null })
+      // Rolling deployment: the old journal API is still safe when the new
+      // endpoint is absent. Never replay a save on a network or journal error.
+      unwrap(result.error?.code === 'PGRST202' ? await client.rpc('helpeat_save_meal', meal) : result)
       return { ok: true }
     }
     if ((path === 'meal' || path === 'plan') && method === 'DELETE') {
