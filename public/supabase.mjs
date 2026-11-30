@@ -74,9 +74,9 @@ export function createRealApi(config, base, client = createClient(config.url, co
   let catalogRequest
   const dailyRequests = new Map()
 
-  function getDailySelection({ date, meal, zone, coordinates, locale, refreshFrom }) {
+  function getDailySelection({ date, meal, zone, coordinates, locale, refreshFrom, notification }) {
     if (!client.functions) return null
-    const body = { date, meal, zone, coordinates, locale, refreshFrom }
+    const body = { date, meal, zone, coordinates, locale, refreshFrom, ...(notification ? { notification } : {}) }
     const key = JSON.stringify(body)
     if (!dailyRequests.has(key)) {
       dailyRequests.set(key, client.functions.invoke('helpeat-daily', { body, timeout: 115000 })
@@ -131,6 +131,13 @@ export function createRealApi(config, base, client = createClient(config.url, co
 
   async function api(path, method, body = {}) {
     if (path === 'session') return session()
+    if (path === 'push' && method === 'POST') {
+      const { data, error } = await client.functions.invoke('helpeat-meal-notifications', { body, timeout: 20000 })
+      if (!error) return data
+      const failure = await error.context?.json?.().catch(() => null)
+      if (['rateLimit', 'signInRequired', 'notifySendFailed'].includes(failure?.error)) throw new Error(failure.error)
+      throw new Error('notifyUnavailable')
+    }
     if (path === 'logout') {
       unwrap(await client.auth.signOut({ scope: 'local' }))
       return { ok: true }

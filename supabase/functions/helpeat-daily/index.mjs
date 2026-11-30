@@ -1,4 +1,4 @@
-import { nextMeal, vietnamTime } from '../../../public/time.mjs'
+import { nextMeal, notificationMeal, vietnamTime } from '../../../public/time.mjs'
 import { compactProviderRequest, resolveCompactRecommendations } from './compact-request.mjs'
 import { checkedRecommendations, prepareRecommendationContext, prompt, providerRequest, usageMetrics } from './recommendation.mjs'
 
@@ -62,7 +62,7 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
     const zone = typeof body.zone === 'string' ? body.zone.trim().slice(0, 150) : ''
     const coordinates = validCoordinates(body.coordinates)
     const current = clock()
-    const target = nextMeal(current)
+    let target = nextMeal(current)
     const today = vietnamTime(current).date
     const base = env('SUPABASE_URL')
     const anon = env('SUPABASE_ANON_KEY')
@@ -88,8 +88,15 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
       if (!uuid.test(account.id) || account.is_anonymous || await rpc('helpeat_google_user', {}) !== account.id) {
         return reply({ error: 'unauthorized' }, 401)
       }
-      if ((!zone && !coordinates) || body.date !== target.date || body.meal !== target.meal) {
-        return reply({ state: 'fallback' })
+      if (!zone && !coordinates) return reply({ state: 'fallback' })
+      if (body.date !== target.date || body.meal !== target.meal) {
+        if (body.notification !== true) return reply({ state: 'fallback' })
+        const timeQuery = new URLSearchParams({ select: 'breakfast,lunch,dinner', user_id: 'eq.' + account.id, limit: '1' })
+        const response = await supabase('/rest/v1/helpeat_notification_settings?' + timeQuery, anon, auth)
+        if (!response.ok) return reply({ state: 'fallback' })
+        const [times] = await response.json()
+        target = times && notificationMeal({ date: body.date, meal: body.meal }, times, current)
+        if (!target) return reply({ state: 'fallback' })
       }
       const settings = await rpc('helpeat_daily_ai_config', { p_user: account.id }, true)
       const key = env('OPENAI_API_KEY')?.trim()
