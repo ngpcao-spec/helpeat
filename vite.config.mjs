@@ -10,6 +10,7 @@ const outDir = fileURLToPath(new URL('./dist/', import.meta.url))
 const pwaAssets = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'privacy.html']
 const realKey = process.env.VITE_HELPEAT_SUPABASE_PUBLISHABLE_KEY
 const realEnabled = process.env.VITE_HELPEAT_ENABLE_REAL === 'true'
+const outingV12 = process.env.VITE_HELPEAT_OUTING_V12
 const googleTest = googleTestPreview(process.env)
 const productionUrl = 'https://ihuztjkblywzjdruusdj.supabase.co'
 if (realEnabled && !/^sb_publishable_[\w-]+$/.test(realKey ?? '')) {
@@ -22,9 +23,12 @@ export default defineConfig({
   envDir: false,
   base: '/helpeat/',
   server: googleTest?.listen,
-  preview: googleTest?.listen,
+  preview: outingV12 === 'local' ? { host: '127.0.0.1', proxy: {
+    '/helpeat/api/outing-v12': 'http://127.0.0.1:4317',
+  } } : googleTest?.listen,
   define: {
     __HELPEAT_STATIC_DEMO__: true,
+    __HELPEAT_OUTING_V12__: JSON.stringify(outingV12 === 'local' || outingV12 === 'pilot' ? outingV12 : null),
     __HELPEAT_REAL_CONFIG__: JSON.stringify(googleTest?.client ?? (realEnabled ? {
       url: productionUrl, key: realKey,
     } : null)),

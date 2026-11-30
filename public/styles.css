@@ -129,6 +129,15 @@ h3 { font-size: 1.1rem; letter-spacing: -.016em; }
 #habits { overflow-wrap: anywhere; }
 .form-panel > .button, .form-panel > .language-switch { margin-top: 1rem; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
+#outing-v12-form [hidden] { display: none; }
+#outing-v12-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+#outing-v12-form .outing-wish { grid-column: 1 / -1; }
+#outing-v12-form textarea {
+  width: 100%; min-width: 0; padding: .65rem .75rem; font: inherit;
+  color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; resize: vertical;
+}
+.outing-result-group { display: grid; gap: .75rem; margin: 1.25rem 0; }
+.outing-restaurant .outing-reason { color: var(--ink); }
 .form-grid.times { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 1rem; }
 label { display: grid; gap: .35rem; color: var(--muted); font-size: .88rem; }
 input:not([type="file"]), select {

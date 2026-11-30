@@ -13,6 +13,9 @@ const config = typeof __HELPEAT_REAL_CONFIG__ === 'undefined' ? null : __HELPEAT
 const onExpectedOrigin = !config?.origin || config.origin === location.origin
 const realConfig = onExpectedOrigin ? config : null
 const realMode = Boolean(realConfig && search.get('mode') !== 'demo')
+const outingMode = typeof __HELPEAT_OUTING_V12__ === 'undefined' ? null : __HELPEAT_OUTING_V12__
+const localOuting = outingMode === 'local' && ['localhost', '127.0.0.1'].includes(location.hostname)
+const modernOuting = localOuting || outingMode === 'pilot' && realMode
 const onIOS = /\b(iPhone|iPad|iPod)\b/.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const locationPreference = staticDemo && !realMode ? 'helpeat-demo-language' : 'helpeat-language'
@@ -341,6 +344,7 @@ function journal() {
 }
 
 function outing() {
+  if (modernOuting) return outingV12()
   const values = state.outingInput ?? { party: 2, budget: '', zone: state.preferences.zone, wish: '' }
   const data = state.outing
   return heading(t('outingTitle'), t('outingIntro'), 'group')
@@ -360,6 +364,133 @@ function outing() {
           : !data.suggestions.length ? empty('group', t('groupEmpty'), '',
             realMode ? button('outing-area', t('changeArea'), 'pin') : '')
             : data.suggestions.map(place => restaurantCard(place, true)).join('')) + '</section>' : '')
+}
+
+function outingV12Report(report) {
+  if (!report) return '<p class="muted">' + t('outingNoReport') + '</p>'
+  const metrics = ['quality', 'service', 'ambiance'].map(key=>'<li>' + t('outingReport_' + key)
+    + ' · ' + esc(report.scores[key]) + '/6</li>').join('')
+  const points = (title, values) => values.length ? '<h4>' + t(title) + '</h4><ul>' + values.map(point=>'<li>'
+    + esc(t('outingReport_' + point.category)) + ' · ' + esc(point.text)
+    + (point.reviews == null ? '' : ' (' + esc(point.reviews) + ' ' + t('outingReportReviews') + ')') + '</li>').join('') + '</ul>' : ''
+  const hasValue = [...report.positive,...report.negative].some(point=>point.category==='price')
+  return '<details><summary>' + t('outingReport') + '</summary><ul>' + metrics + '</ul>'
+    + (hasValue ? '' : '<p class="muted">' + t('outingValueUnknown') + '</p>')
+    + points('outingPositive', report.positive) + points('outingNegative', report.negative) + '</details>'
+}
+
+function outingV12Card(place) {
+  const distance = place.distanceKm == null ? '' : new Intl.NumberFormat(lang(), {
+    style: 'unit', unit: 'kilometer', maximumFractionDigits: 1,
+  }).format(place.distanceKm)
+  const location = [place.address, distance].filter(Boolean).join(' · ')
+  const maps = new URL('https://www.google.com/maps/dir/')
+  maps.searchParams.set('api', '1')
+  maps.searchParams.set('destination', place.coordinates
+    ? place.coordinates.latitude + ',' + place.coordinates.longitude : [place.name, place.address].filter(Boolean).join(', '))
+  if (place.placeId) maps.searchParams.set('destination_place_id', place.placeId)
+  const facts = (label, values) => values.length ? '<p><strong>' + t(label) + '</strong> · ' + esc(values.join(' · ')) + '</p>' : ''
+  return '<article class="panel restaurant outing-restaurant">' + (place.photo
+    ? '<img class="detail-photo" loading="lazy" referrerpolicy="no-referrer" src="' + esc(place.photo) + '" alt="' + esc(place.name) + '">' : '')
+    + '<div class="section-heading"><div><h3>' + esc(place.name) + '</h3>' + (location ? '<p>' + esc(location) + '</p>' : '') + '</div>'
+    + (place.score == null ? '' : '<span class="score" title="' + t('score') + '">' + icon('star')
+      + esc(new Intl.NumberFormat(lang(), { maximumFractionDigits: 2 }).format(place.score)) + '/6</span>')
+    + '</div>' + (place.specialties.length ? '<p>' + t('specialty') + ' · ' + esc(place.specialties.join(', ')) + '</p>' : '')
+    + (place.opening === 'unknown' ? '<p>' + t('outingHoursUnknown') + '</p>' : '')
+    + (place.hours.length ? weeklyHours(place.hours) : '')
+    + (place.match === 'name_hint' ? '<p class="muted">' + t('namedSpecialtyAvailability') + '</p>' : '')
+    + (place.reason ? '<p class="outing-reason">' + esc(place.reason) + '</p>' : '')
+    + facts('outingCaution', place.cautions) + facts('outingUnknown', place.unknown) + facts('outingUnmet', place.unmet)
+    + (place.capacity == null ? '<p class="muted">' + t('capacityUnknown') + '</p>'
+      : '<p>' + t('capacity') + ' · ' + esc(place.capacity) + '</p>')
+    + outingV12Report(place.report) + '<div class="action-row">' + restaurantDirections(maps.href)
+    + (place.phone && /^\+?[\d ().-]{7,24}$/.test(place.phone)
+      ? '<a class="button secondary" href="tel:' + esc(place.phone.replace(/[^+\d]/g, '')) + '">' + esc(place.phone) + '</a>' : '')
+    + '</div></article>'
+}
+
+function outingV12() {
+  const values = state.outingInput ?? { party: 2, mode: state.preferences.zone ? 'zone' : 'gps', zone: state.preferences.zone, moment: 'next', dateTime: '', wish: '' }
+  const data = state.outing
+  const busy = state.loading === 'outing'
+  const options = (name, valuesList) => valuesList.map(value=>'<option value="' + value + '"'
+    + (values[name] === value ? ' selected' : '') + '>' + t('outing_' + value) + '</option>').join('')
+  const section = (label, places) => places.length ? '<section class="outing-result-group"><h2>' + t(label) + '</h2>'
+    + places.map(outingV12Card).join('') + '</section>' : ''
+  return heading(t('outingTitle'), t(localOuting ? 'outingPreview' : 'outingIntro'), 'group')
+    + '<form id="outing-v12-form" class="panel form-panel"><fieldset class="form-grid"' + (busy?' disabled':'') + '>'
+    + '<label>' + t('party') + '<input name="party" type="number" min="2" max="100" required value="' + esc(values.party) + '"></label>'
+    + '<label>' + t('region') + '<select name="mode">' + options('mode', ['gps','zone']) + '</select></label>'
+    + '<label data-outing-field="zone"' + (values.mode==='zone'?'':' hidden') + '>' + t('outing_zone')
+    + '<input name="zone" maxlength="150" list="outing-zones" value="' + esc(values.zone) + '"'
+    + (values.mode==='zone'?' required':'') + '></label><datalist id="outing-zones">'
+    + [...new Set([...(state.outingZones ?? []),...state.session.zones])].map(zone=>'<option value="' + esc(zone) + '"></option>').join('')
+    + '</datalist><label>' + t('outingMoment') + '<select name="moment">'
+    + options('moment', ['next','now','lunch','dinner','custom']) + '</select></label>'
+    + '<label data-outing-field="dateTime"' + (values.moment==='custom'?'':' hidden') + '>' + t('outingCustomTime')
+    + '<input type="datetime-local" name="dateTime" value="' + esc(values.dateTime) + '"'
+    + (values.moment==='custom'?' required':'') + '></label>'
+    + '<label class="outing-wish">' + t('wish') + '<textarea name="wish" maxlength="500" rows="2" placeholder="'
+    + esc(t('outingWishExample')) + '">' + esc(values.wish) + '</textarea></label></fieldset>'
+    + '<button class="button primary"' + (busy?' disabled':'') + '>' + icon('search')
+    + t(busy?'loading':'find') + '</button></form>'
+    + (data ? '<div class="outing-results" aria-live="polite">'
+      + (data.error ? empty('group', t(data.error), '') : data.unresolved ? empty('group', t('outingRephrase'), '')
+        : !data.main.length && !data.alternatives.length ? empty('group', t('outingEmptyV12'), '')
+          : (data.source==='ai'||data.source==='cache'?'':'<p class="muted">' + t('outingPresel') + '</p>')
+            + (data.radius > 5 ? '<p class="muted">' + t('outingExpanded').replace('{km}',esc(data.radius)) + '</p>' : '')
+            + section('outingMain', data.main) + section('outingAlternatives', data.alternatives)
+            + (data.more ? button('outing-more', t(busy?'loading':'outingMore'), '', 'secondary', busy?'disabled':'')
+              : '<p class="muted">' + t('outingNoMore') + '</p>')) + '</div>' : '')
+}
+
+async function requestOuting(body) {
+  if (!localOuting) return api('outing-v12', 'POST', body)
+  const response = await fetch('./api/outing-v12', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, client: 'helpeat' }),
+  })
+  const data = await response.json()
+  if (!response.ok) throw new Error(data.error ?? 'outingUnavailable')
+  return data
+}
+
+async function loadOutingZones() {
+  if (!modernOuting || state.outingZones) return
+  try {
+    state.outingZones = (await requestOuting({ action: 'zones', locale: state.locale })).zones
+    const list = document.querySelector('#outing-zones')
+    if (list) list.innerHTML = [...new Set([...state.outingZones, ...state.session.zones])]
+      .map(zone=>'<option value="' + esc(zone) + '"></option>').join('')
+  } catch { /* The user can still enter a zone by hand. */ }
+}
+
+async function searchOutingV12(values, more = false) {
+  if (state.loading === 'outing') return
+  state.outingInput = values
+  const previous = more ? state.outing : null
+  state.loading = 'outing'
+  state.outing = previous
+  render()
+  try {
+    let origin = more ? state.outingPosition : null
+    if (!more && values.mode === 'gps') {
+      try {
+        const { coords } = await readPosition({ enableHighAccuracy: true, maximumAge: 30_000, timeout: 8_000 })
+        origin = { latitude: coords.latitude, longitude: coords.longitude }
+      } catch { throw new Error('outingGpsUnavailable') }
+    }
+    const seen = previous ? [...previous.main,...previous.alternatives].map(x=>x.id) : []
+    const data = await requestOuting({ ...values, origin, locale: state.locale, seen })
+    state.outingPosition = origin
+    state.outing = previous ? { ...data, source: previous.source === data.source ? data.source : 'mixed',
+      main: [...previous.main,...data.main], alternatives: [...previous.alternatives,...data.alternatives] } : data
+  } catch (error) {
+    if (previous) announce(t(error.message), true)
+    else state.outing = { error: error.message }
+  } finally {
+    state.loading = ''
+    if (route().screen === 'outing') render()
+  }
 }
 
 function modeLink() {
@@ -897,6 +1028,7 @@ async function action(element) {
     area: areaDialog,
     'outing-area': () => document.querySelector('#outing-form [name="zone"]')?.focus(),
     position: () => geolocate(true),
+    'outing-more': () => searchOutingV12(state.outingInput, true),
     language: () => {
       state.locale = state.locale === 'fr' ? 'vi' : 'fr'
       localStorage.setItem(locationPreference, state.locale)
@@ -1049,6 +1181,8 @@ document.addEventListener('submit', async event => {
         const files = [values.get('photo'), values.get('second')].filter(file => file?.size)
         await finishPhoto(form, await Promise.all(files.map(resizedImage)))
       }
+    } else if (form.id === 'outing-v12-form') {
+      await searchOutingV12({ ...Object.fromEntries(values), party: Number(values.get('party')) })
     } else if (form.id === 'outing-form') {
       const party = Number(values.get('party'))
       const budget = Number(values.get('budget'))
@@ -1077,6 +1211,16 @@ document.addEventListener('submit', async event => {
       if (form.id === 'photo-form' && !state.session.demo) submitter.textContent = t('analyze')
     }
   }
+})
+
+document.addEventListener('change', event => {
+  const select = event.target.closest('#outing-v12-form select')
+  if (!select) return
+  const name = select.name === 'mode' ? 'zone' : 'dateTime'
+  const visible = select.value === (name === 'zone' ? 'zone' : 'custom')
+  const field = select.form.querySelector('[data-outing-field="' + name + '"]')
+  field.hidden = !visible
+  field.querySelector('input').required = visible
 })
 
 const lookupTimers = new WeakMap()
@@ -1133,6 +1277,7 @@ window.addEventListener('hashchange', () => {
     && (realMode || !state.daily?.suggestions?.some(item => item.id === id)))) void daily()
   if (screen === 'journal') void loadJournal()
   if (screen === 'account') void loadHabits()
+  if (screen === 'outing') void loadOutingZones()
 })
 
 async function initialize() {
@@ -1180,6 +1325,7 @@ async function initialize() {
       if (['today', 'dish', 'addresses'].includes(route().screen)) void daily()
       if (route().screen === 'journal') void loadJournal()
       if (route().screen === 'account') void loadHabits()
+      if (route().screen === 'outing') void loadOutingZones()
       if (!state.session.demo && !state.preferences.zone && state.session.catalog === 'ready'
         && state.session.zones.length) void geolocate()
     }

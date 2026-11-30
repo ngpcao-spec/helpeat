@@ -131,6 +131,14 @@ export function createRealApi(config, base, client = createClient(config.url, co
 
   async function api(path, method, body = {}) {
     if (path === 'session') return session()
+    if (path === 'outing-v12' && method === 'POST') {
+      const { data, error } = await client.functions.invoke('restaurant-light-v12', {
+        body: { ...body, client: 'helpeat' }, timeout: 62000,
+      })
+      if (!error) return data
+      const response = await error.context?.json?.().catch(() => null)
+      throw new Error(response?.error ?? 'outingUnavailable')
+    }
     if (path === 'push' && method === 'POST') {
       const { data, error } = await client.functions.invoke('helpeat-meal-notifications', { body, timeout: 20000 })
       if (!error) return data
