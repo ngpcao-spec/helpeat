@@ -171,6 +171,7 @@ test('the restaurant pilot checks server access and uses its own OAuth callback'
     },
     functions: {
       invoke: async (name, request) => {
+        assert.equal(request.timeout, 115000)
         requests.push([name, request.body])
         return id === userA ? { data: { version: 'recommendation-ai-light-v12' } }
           : { error: { context: Response.json({ error: 'forbidden' }, { status: 403 }) } }

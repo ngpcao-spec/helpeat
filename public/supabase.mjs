@@ -142,7 +142,7 @@ export function createRealApi(config, base, client = createClient(config.url, co
     if (path === 'session') return session()
     if (path === 'outing-v12' && method === 'POST') {
       const { data, error } = await client.functions.invoke('restaurant-light-v12', {
-        body: { ...body, client: 'helpeat' }, timeout: 62000,
+        body: { ...body, client: 'helpeat' }, timeout: 115000,
       })
       if (!error) return data
       const response = await error.context?.json?.().catch(() => null)
