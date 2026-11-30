@@ -31,7 +31,7 @@ jobs:
       - name: Check out the isolated Light V12 pilot
         uses: actions/checkout@v6
         with:
-          ref: 78b89a35032204ef12982667a47eb9d6f2c8313b
+          ref: 0b06a21249f38f50e1ded857bc619e82b1f14a7a
           path: pilot-source
           persist-credentials: false
       - name: Build the Light V12 pilot
