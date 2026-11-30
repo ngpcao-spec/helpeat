@@ -379,7 +379,7 @@ function outing() {
 }
 
 function formatOutingScore(score) {
-  return new Intl.NumberFormat(lang(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(score) + '/6'
+  return new Intl.NumberFormat(lang(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(score) + '/6'
 }
 
 function outingReportDate(report) {
