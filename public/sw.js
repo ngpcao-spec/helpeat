@@ -2,9 +2,50 @@ const scope = new URL(self.registration.scope)
 const cachePrefix = 'helpeat-shell:' + scope.pathname + ':'
 const release = 'source'
 const assetFiles = ['styles.css', 'app.mjs', 'copy.mjs', 'icons.mjs', 'catalog.mjs', 'time.mjs', 'demo.mjs',
-  'hero.webp', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
+  'outing-wait.mjs', 'assets/helpeat-mascotte.webp', 'hero.webp', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
+const mediaFiles = ['assets/helpeat-mascotte.mp4']
 const cacheName = cachePrefix + release
 const shell = new Set([scope.href, ...assetFiles.map(file => new URL(file, scope).href)])
+const media = new Set(mediaFiles.map(file => new URL(file, scope).href))
+const mediaDownloads = new Map()
+
+async function cachedMedia(url) {
+  if (!mediaDownloads.has(url)) {
+    const download = (async () => {
+      const cache = await caches.open(cacheName).catch(() => null)
+      const saved = await cache?.match(url).catch(() => null)
+      if (saved) return saved
+      const response = await fetch(url)
+      if (response.status === 200) await cache?.put(url, response.clone()).catch(() => {})
+      return response
+    })().finally(() => mediaDownloads.delete(url))
+    mediaDownloads.set(url, download)
+  }
+  return (await mediaDownloads.get(url)).clone()
+}
+
+async function mediaResponse(request) {
+  const header = request.headers.get('range')
+  const range = header && /^bytes=(\d*)-(\d*)$/i.exec(header)
+  if (header && (!range || (!range[1] && !range[2]))) return fetch(request)
+  const response = await cachedMedia(request.url)
+  if (!range || response.status !== 200) return response
+
+  // Safari can request only the first two bytes before it starts playback.
+  const bytes = await response.arrayBuffer()
+  const size = bytes.byteLength
+  const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]))
+  const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end) {
+    return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + size } })
+  }
+  return new Response(bytes.slice(start, end + 1), { status: 206, headers: {
+    'Content-Type': response.headers.get('content-type') ?? 'video/mp4',
+    'Content-Range': 'bytes ' + start + '-' + end + '/' + size,
+    'Content-Length': String(end - start + 1),
+    'Accept-Ranges': 'bytes',
+  } })
+}
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll([...shell])).then(() => self.skipWaiting()))
@@ -17,6 +58,10 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url)
   if (url.origin !== self.location.origin || event.request.method !== 'GET') return
+  if (media.has(url.href)) {
+    event.respondWith(mediaResponse(event.request))
+    return
+  }
   const navigation = event.request.mode === 'navigate' && url.pathname === scope.pathname
   if (!navigation && !shell.has(url.href)) return
   event.respondWith(fetch(event.request).catch(async () => {

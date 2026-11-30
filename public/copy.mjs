@@ -1,5 +1,22 @@
 export const slots = ['breakfast', 'lunch', 'dinner']
 
+export const outingWaitMessages = {
+  vi: [
+    'Đang tìm quán phù hợp với bạn...',
+    'Đang khám phá thực đơn...',
+    'Đang phân tích đánh giá...',
+    'Đang lựa chọn những gợi ý tốt nhất...',
+    'Helpeat đang hoàn thiện gợi ý cho bạn...',
+  ],
+  fr: [
+    'Recherche des restaurants adaptés...',
+    'Découverte des menus...',
+    'Analyse des avis clients...',
+    'Sélection des meilleures suggestions...',
+    'Helpeat finalise tes recommandations...',
+  ],
+}
+
 export const outingSpecialties = {
   vi: { barbecue: 'Món nướng', pizza: 'Pizza', sandwich: 'Bánh mì kẹp', seafood: 'Hải sản', steak: 'Bít tết' },
   fr: { barbecue: 'Grillades', pizza: 'Pizza', sandwich: 'Sandwich', seafood: 'Fruits de mer', steak: 'Steak',

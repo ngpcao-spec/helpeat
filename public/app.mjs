@@ -1,6 +1,7 @@
 import { icon } from './icons.mjs'
-import { outingSpecialties, slots, translations } from './copy.mjs'
+import { outingSpecialties, outingWaitMessages, slots, translations } from './copy.mjs'
 import { createDemoApi, samplePhoto, staticDemo } from './demo.mjs'
+import { preloadOutingVideo, startOutingWait } from './outing-wait.mjs'
 import { nextMeal, notificationMeal } from './time.mjs'
 
 const main = document.querySelector('#content')
@@ -31,7 +32,7 @@ const state = {
   locale: localStorage.getItem(locationPreference) === 'fr' ? 'fr' : 'vi',
   session: null, preferences: null, target: null, coordinates: null, position: null, locating: false,
   daily: null, exclude: [], journal: null, outing: null, outingInput: null, form: null,
-  outingAccess: 'idle', outingZones: null,
+  outingAccess: 'idle', outingZones: null, outingPending: false, stopOutingWait: null,
   loading: '', toastTimer: 0, dailyRequest: 0, notificationLink: null, notificationTarget: false, checkedAt: 0, habits: null,
   push: null, pushSync: null, pushInviteShown: false,
   recommendationOrigin: null,
@@ -479,7 +480,7 @@ function outingV12Card(place) {
 function outingV12() {
   const values = state.outingInput ?? { party: 2, mode: state.preferences.zone ? 'zone' : 'gps', zone: state.preferences.zone, moment: 'next', dateTime: '', wish: '' }
   const data = state.outing
-  const busy = state.loading === 'outing'
+  const busy = state.outingPending
   const options = (name, valuesList) => valuesList.map(value=>'<option value="' + value + '"'
     + (values[name] === value ? ' selected' : '') + '>' + t('outing_' + value) + '</option>').join('')
   const section = (label, places) => places.length ? '<section class="outing-result-group"><h2>' + t(label) + '</h2>'
@@ -500,9 +501,10 @@ function outingV12() {
     + '<label class="outing-wish">' + t('wish') + '<textarea name="wish" maxlength="500" rows="2" placeholder="'
     + esc(t('outingWishExample')) + '">' + esc(values.wish) + '</textarea></label></fieldset>'
     + '<button class="button primary"' + (busy?' disabled':'') + '>' + icon('search')
-    + t(busy?'loading':'find') + '</button></form>'
+    + t('find') + '</button></form>'
     + (data ? '<div class="outing-results" aria-live="polite">'
-      + (data.error ? empty('group', t(data.error), '') : data.unresolved ? empty('group', t('outingRephrase'), '')
+      + (data.error ? '<div role="alert">' + empty('group', t(data.error), '') + '</div>'
+        : data.unresolved ? empty('group', t('outingRephrase'), '')
         : !data.main.length && !data.alternatives.length ? empty('group', t('outingEmptyV12'), '')
           : (data.source==='ai'||data.source==='cache'?'':'<p class="muted">' + t('outingPresel') + '</p>')
             + (data.radius > 5 ? '<p class="muted">' + t('outingExpanded').replace('{km}',esc(data.radius)) + '</p>' : '')
@@ -542,13 +544,14 @@ async function loadOutingZones() {
 }
 
 async function searchOutingV12(values, more = false) {
-  if (state.loading === 'outing') return
+  if (state.outingPending) return
   state.outingInput = values
   const previous = more ? state.outing : null
-  state.loading = 'outing'
+  state.outingPending = true
+  state.stopOutingWait = more ? null : startOutingWait(outingWaitMessages[state.locale])
   state.outing = previous
-  render()
   try {
+    render()
     let origin = more ? state.outingPosition : null
     if (!more && values.mode === 'gps') {
       try {
@@ -565,8 +568,20 @@ async function searchOutingV12(values, more = false) {
     if (previous) announce(t(error.message), true)
     else state.outing = { error: error.message }
   } finally {
-    state.loading = ''
-    if (route().screen === 'outing') render()
+    state.stopOutingWait?.()
+    state.stopOutingWait = null
+    state.outingPending = false
+    if (route().screen === 'outing') {
+      render()
+      if (!more) {
+        const target = main.querySelector('.outing-result-group h2') ?? main.querySelector('.outing-results')
+        if (target) {
+          target.tabIndex = -1
+          target.focus({ preventScroll: true })
+          target.scrollIntoView({ block: 'start' })
+        }
+      }
+    }
   }
 }
 
@@ -679,6 +694,7 @@ function render() {
   const { screen, id } = route()
   main.innerHTML = screen === 'dish' || screen === 'addresses' ? dishPage(id, screen === 'addresses')
     : { today, outing, journal, account }[screen]()
+  if (screen === 'outing' && main.querySelector('#outing-v12-form')) preloadOutingVideo()
   watchRecommendationViews()
 }
 
@@ -1352,11 +1368,12 @@ document.querySelector('#skip').addEventListener('click', event => {
 })
 window.addEventListener('hashchange', () => {
   if (!signedIn()) return
+  const { screen, id } = route()
+  if (screen !== 'outing') state.stopOutingWait?.()
   if (dialog.open) dialog.close()
   window.scrollTo(0, 0)
   render()
   main.focus({ preventScroll: true })
-  const { screen, id } = route()
   if (!['dish', 'addresses'].includes(screen) || id !== state.recommendationOrigin?.dish) {
     state.recommendationOrigin = null
   }

@@ -376,4 +376,39 @@ dialog:has(.outing-report-body) {
   .outing-scores li { display: grid; justify-items: center; align-content: start; gap: .25rem; text-align: center; }
   .outing-scores span { min-height: 2.32em; }
 }
+.outing-wait-active { overflow: hidden; }
+.outing-wait-active > :is(#skip, #header, #nav, #content, #toast) { visibility: hidden; }
+.outing-wait {
+  --wait-height: 100vh;
+  --wait-top: max(.35rem, env(safe-area-inset-top, 0px));
+  --wait-bottom: max(.35rem, env(safe-area-inset-bottom, 0px));
+  position: fixed; inset: 0; z-index: 20; width: 100%; height: var(--wait-height);
+  display: grid; place-items: center; overflow: hidden; overscroll-behavior: none; touch-action: none;
+  padding: var(--wait-top) var(--safe-right) var(--wait-bottom) var(--safe-left);
+  background: radial-gradient(ellipse at center, #292017, #12100e 72%);
+}
+@supports (height: 100dvh) { .outing-wait { --wait-height: 100dvh; } }
+.outing-wait:focus { outline: none; }
+.outing-wait.is-leaving { pointer-events: none; animation: leave-outing-wait 150ms ease-out forwards; }
+@keyframes leave-outing-wait { to { opacity: 0; } }
+.outing-wait-stage {
+  position: relative; isolation: isolate; aspect-ratio: 512 / 910;
+  width: min(100%, calc((var(--wait-height) - var(--wait-top) - var(--wait-bottom)) * .562637));
+  background: #17130f; overflow: hidden;
+}
+.outing-wait-stage > :is(img, video) {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: -1;
+}
+.outing-wait-stage video { z-index: -2; pointer-events: none; }
+.outing-wait-stage video.is-playing { z-index: -1; }
+.outing-wait-stage h2 {
+  position: absolute; top: 4%; inset-inline: .5rem; margin: 0;
+  color: #f3d7ad; text-align: center; font: 600 clamp(1.25rem, 6.8vmin, 2.5rem)/1.05 var(--display);
+}
+.outing-wait-stage p {
+  position: absolute; inset: 75% 7% 9%; display: grid; align-content: center;
+  margin: 0; color: #f7e7d3; text-align: center; text-wrap: balance;
+  text-shadow: 0 1px 5px #110c08; font-size: clamp(1rem, 4.4vmin, 1.45rem);
+  font-weight: 620; line-height: 1.26;
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }

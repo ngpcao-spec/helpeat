@@ -65,7 +65,10 @@ export default defineConfig({
       const digest = createHash('sha256').update(template)
       for (const file of files) digest.update(await readFile(resolve(outDir, file)))
       const worker = template.replace("const release = 'source'", "const release = '" + digest.digest('hex').slice(0, 16) + "'")
-        .replace(/const assetFiles = \[[\s\S]*?\]\n/, 'const assetFiles = ' + JSON.stringify(files) + '\n')
+        .replace(/const assetFiles = \[[\s\S]*?\]\r?\n/,
+          'const assetFiles = ' + JSON.stringify(files.filter(file => !file.endsWith('.mp4'))) + '\n')
+        .replace(/const mediaFiles = \[[\s\S]*?\]\r?\n/,
+          'const mediaFiles = ' + JSON.stringify(files.filter(file => file.endsWith('.mp4'))) + '\n')
       await writeFile(resolve(outDir, 'sw.js'), worker)
     },
   }],
