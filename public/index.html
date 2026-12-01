@@ -41,8 +41,8 @@
         } catch {}
         const showRetry = () => {
           if (!status.isConnected) return
-          status.textContent = french ? 'Helpeat met du temps à s’ouvrir. Vérifiez votre connexion.'
-            : 'Helpeat đang mất nhiều thời gian để mở. Hãy kiểm tra kết nối.'
+          status.textContent = french ? 'Helpeat met du temps à s’ouvrir. Réessayez dans un instant.'
+            : 'Helpeat đang mất nhiều thời gian để mở. Vui lòng thử lại.'
           retry.textContent = french ? 'Réessayer' : 'Thử lại'
           retry.hidden = false
         }

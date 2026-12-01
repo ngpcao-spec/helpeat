@@ -189,6 +189,33 @@ test('the restaurant pilot checks server access and uses its own OAuth callback'
     ['restaurant-light-v12', { action: 'access', client: 'helpeat' }]))
 })
 
+test('a validated session opens while the optional catalogue is pending and a failed catalogue can be retried', async () => {
+  let completeCatalogue
+  let catalogueReads = 0
+  const pending = new Promise(resolve => { completeCatalogue = resolve })
+  const builder = { select: () => builder, eq: () => builder, maybeSingle: async () => ({ data: null }) }
+  const client = {
+    from: () => builder,
+    auth: {
+      getSession: async () => ({ data: { session: { user: { id: userA } } } }),
+      getClaims: async () => ({ data: { claims: claims(userA) } }),
+    },
+    rpc: () => {
+      catalogueReads++
+      return catalogueReads === 1 ? pending : Promise.resolve({
+        data: { source: 'HOME Reviews', version: 1, restaurants: [] },
+      })
+    },
+  }
+  const { api } = createRealApi({}, 'https://example.test', client)
+  const catalogue = api('catalog-status')
+  assert.equal((await api('session')).account.id, userA)
+  assert.equal(catalogueReads, 1)
+  completeCatalogue({ error: { code: '57014' } })
+  assert.deepEqual(await catalogue, { catalog: 'unavailable', zones: [] })
+  assert.deepEqual(await api('catalog-status'), { catalog: 'ready', zones: [] })
+})
+
 test('Postgres denies anonymous and cross-account access to meals, items and preferences', async () => {
   try {
     await session(claims(userA))

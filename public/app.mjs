@@ -127,8 +127,8 @@ function renderChrome() {
   header.innerHTML = '<div class="header-inner"><a class="brand" href="#today"><span class="brand-icon">'
     + icon('bowl') + '</span><span>Helpeat</span></a><div class="header-actions">'
     + (outingPilot ? '<span class="preview-label">Light V12</span>'
-      : state.session.demo ? '<span class="demo-mode">' + t('demoMode') + '</span>'
-      : state.session.preview ? '<span class="preview-label">' + t('preview') + '</span>' : '')
+      : state.session?.demo ? '<span class="demo-mode">' + t('demoMode') + '</span>'
+      : state.session?.preview ? '<span class="preview-label">' + t('preview') + '</span>' : '')
     + (signedIn() && !outingPilot ? button('area', state.preferences.zone || (state.coordinates ? t('near') : t('chooseArea')), 'pin', 'location-button')
       : button('language', state.locale === 'fr' ? 'Tiếng Việt' : 'Français', 'language', 'location-button'))
     + '</div></div>'
@@ -226,8 +226,9 @@ main.addEventListener('error', ({ target: image }) => {
 function dailySuggestions() {
   const data = state.daily
   if (state.loading === 'today' && !data) return empty('clock', t('loading'), '')
-  if (data?.error) return empty('bowl', t(data.error), '', button('refresh', t('retry'), 'redo'))
-  if (!data || data.status !== 'ready') return empty('bowl', t('catalogTitle'), t(data?.status || state.session.catalog))
+  if (data?.error) return empty('bowl', t(data.error), '', button('daily-retry', t('retry'), 'redo'))
+  if (!data || data.status !== 'ready') return empty('bowl', t('catalogTitle'), t(data?.status || state.session.catalog),
+    data?.status === 'unavailable' ? button('daily-retry', t('retry'), 'redo') : '')
   if (data.hasCatalog === false) return empty('bowl', t('catalogTitle'), t('catalogEmpty'))
   if (!data.hasArea) return empty('pin', t('noAreaTitle'), t('noArea'), button('area', t('chooseArea'), 'pin'))
   if (!data.suggestions.length) return empty('bowl', t('catalogTitle'), t('empty'),
@@ -1227,6 +1228,7 @@ async function action(element) {
       if (realMode && route().screen === 'today') void daily()
     },
     'select-language': () => savePreferences({ locale }),
+    'daily-retry': () => daily(),
     refresh: () => daily(true),
     add: () => openEditor(),
     'add-current': () => openEditor(),
@@ -1524,20 +1526,32 @@ async function initialize() {
         return
       }
       void syncPush()
+      if (realMode) void loadAreaCatalogue()
       if (['today', 'dish', 'addresses'].includes(route().screen)) void daily()
       if (route().screen === 'journal') void loadJournal()
       if (route().screen === 'account') void loadHabits()
       if (route().screen === 'outing') void loadOutingZones()
-      if (!state.session.demo && !state.preferences.zone && state.session.catalog === 'ready'
+      if (!realMode && !state.session.demo && !state.preferences.zone && state.session.catalog === 'ready'
         && state.session.zones.length) void geolocate()
     }
   } catch (error) {
-    if (callback) history.replaceState(history.state, '', callback.href)
+    if (callback && !['serverUnavailable', 'offline'].includes(error.message)) history.replaceState(history.state, '', callback.href)
+    renderChrome()
     const url = new URL(location.href)
     url.searchParams.set('helpeat-retry', String(Date.now()))
     main.innerHTML = empty('bowl', t(error.message), '')
       + '<a class="button secondary" href="' + esc(url.href) + '">' + t('retry') + '</a>'
   }
+}
+
+async function loadAreaCatalogue() {
+  const account = state.session.account.id
+  const metadata = await api('catalog-status')
+  if (state.session?.account?.id !== account) return
+  Object.assign(state.session, metadata)
+  const choices = dialog.querySelector('#known-zones')
+  if (choices) choices.innerHTML = zoneOptions()
+  if (!state.preferences.zone && !state.coordinates && metadata.zones.length) void geolocate()
 }
 
 async function syncVisibleApp() {
@@ -1554,7 +1568,12 @@ async function syncVisibleApp() {
       return
     }
     const changedDay = fresh.today !== state.session.today
+    if (realMode) {
+      fresh.catalog = state.session.catalog
+      fresh.zones = state.session.zones
+    }
     state.session = fresh
+    if (realMode && fresh.catalog !== 'ready') void loadAreaCatalogue()
     const notified = notificationMeal(state.notificationLink, fresh.account.preferences.times)
     state.notificationTarget = Boolean(notified)
     const upcoming = notified ?? fresh.upcoming

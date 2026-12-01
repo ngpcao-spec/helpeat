@@ -7,11 +7,30 @@ const moveDate = (date, shift) => new Date(Date.parse(date) + shift * 86_400_000
 const columns = 'meal_date,meal_slot,status,helpeat_meal_items(position,name)'
 const publicErrors = new Set(['alreadyConfirmed', 'invalid', 'signInRequired'])
 
+async function bounded(operation) {
+  const controller = new AbortController()
+  let timer
+  const timeout = new Promise((_, fail) => {
+    timer = setTimeout(() => {
+      fail(new Error('serverUnavailable'))
+      controller.abort()
+    }, 8000)
+  })
+  try {
+    return await Promise.race([operation(controller.signal), timeout])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+const withSignal = (query, signal) => query.abortSignal?.(signal) ?? query
+
 function unwrap(result) {
   if (!result.error) return result.data
   const { message, code, status } = result.error
   if (publicErrors.has(message)) throw new Error(message)
   if (code === '42501' || status === 401 || status === 403) throw new Error('signInRequired')
+  if (status >= 500 || /^PGRST00[0-3]$/.test(code ?? '') || code === '57014') throw new Error('serverUnavailable')
   if (message?.includes('Failed to fetch')) throw new Error('offline')
   throw new Error('unexpected')
 }
@@ -91,7 +110,7 @@ export function createRealApi(config, base, client = createClient(config.url, co
     // Share concurrent reads without keeping withdrawn restaurants in a client cache.
     catalogRequest ??= (async () => {
       try {
-        const { data, error } = await client.rpc('helpeat_catalog')
+        const { data, error } = await bounded(signal => withSignal(client.rpc('helpeat_catalog'), signal))
         if (error) return { status: error.code === 'PGRST202' ? 'unconnected' : 'unavailable', restaurants: [] }
         const restaurants = homeCatalog(data).map(place => ({ ...place, maps: googleDirections(place) }))
         return { status: 'ready', restaurants }
@@ -102,14 +121,16 @@ export function createRealApi(config, base, client = createClient(config.url, co
     return catalogRequest
   }
 
-  async function session() {
+  async function session(signal) {
     const { session } = unwrap(await client.auth.getSession())
+    signal.throwIfAborted()
     const common = {
       real: true, demo: false, preview: false, google: true, photo: false, pushKey: '',
       zones: [], catalog: 'unconnected', upcoming: nextMeal(), today: vietnamTime().date,
     }
     if (!session) return { ...common, account: null }
     const { claims } = unwrap(await client.auth.getClaims())
+    signal.throwIfAborted()
     if (!googleClaims(claims) || claims.sub !== session.user.id) {
       unwrap(await client.auth.signOut({ scope: 'local' }))
       return { ...common, account: null, authenticationError: 'signInRequired' }
@@ -122,17 +143,16 @@ export function createRealApi(config, base, client = createClient(config.url, co
       }
       return { ...common, account: { id: claims.sub, preferences: { zone: '', locale: 'vi' } } }
     }
-    const [profileResult, settingsResult, catalog] = await Promise.all([
-      client.from('helpeat_profiles').select('locale,zone').eq('user_id', claims.sub).maybeSingle(),
-      client.from('helpeat_notification_settings').select('breakfast,lunch,dinner').eq('user_id', claims.sub).maybeSingle(),
-      getCatalog(),
+    const [profileResult, settingsResult] = await Promise.all([
+      withSignal(client.from('helpeat_profiles').select('locale,zone').eq('user_id', claims.sub).maybeSingle(), signal),
+      withSignal(client.from('helpeat_notification_settings').select('breakfast,lunch,dinner').eq('user_id', claims.sub).maybeSingle(), signal),
     ])
     const profile = unwrap(profileResult)
     const settings = unwrap(settingsResult)
     const name = session.user.user_metadata?.full_name || session.user.user_metadata?.name || ''
     const times = settings ? Object.fromEntries(Object.keys(initialTimes).map(meal => [meal, settings[meal].slice(0, 5)])) : initialTimes
     return {
-      ...common, catalog: catalog.status, zones: [...new Set(catalog.restaurants.map(place => place.zone).filter(Boolean))].sort(),
+      ...common,
       account: { id: claims.sub, name, preferences: {
         locale: profile?.locale || 'vi', zone: profile?.zone || '', times, notify: false,
       } },
@@ -140,7 +160,11 @@ export function createRealApi(config, base, client = createClient(config.url, co
   }
 
   async function api(path, method, body = {}) {
-    if (path === 'session') return session()
+    if (path === 'session') return bounded(session)
+    if (path === 'catalog-status') {
+      const { status, restaurants } = await getCatalog()
+      return { catalog: status, zones: [...new Set(restaurants.map(place => place.zone).filter(Boolean))].sort() }
+    }
     if (path === 'outing-v12' && method === 'POST') {
       const { data, error } = await client.functions.invoke('restaurant-light-v12', {
         body: { ...body, client: 'helpeat' }, timeout: 115000,
@@ -190,7 +214,8 @@ export function createRealApi(config, base, client = createClient(config.url, co
     }
     if (path === 'today') {
       const [meal, { status, restaurants }] = await Promise.all([
-        client.from('helpeat_meals').select(columns).eq('meal_date', body.date).eq('meal_slot', body.meal).maybeSingle(),
+        bounded(signal => withSignal(client.from('helpeat_meals').select(columns).eq('meal_date', body.date)
+          .eq('meal_slot', body.meal).maybeSingle(), signal)),
         getCatalog(),
       ])
       const row = unwrap(meal)
