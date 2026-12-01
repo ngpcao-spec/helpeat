@@ -234,7 +234,7 @@ function dailySuggestions() {
     realMode ? button('area', t('changeArea'), 'pin') : '')
   return (data.exhausted ? '<p role="status">' + t('noMoreDishes') + '</p>' : '')
     + (data.source === 'fallback' && realMode ? '<p role="status">' + t('classicSuggestions') + '</p>' : '')
-    + '<div class="suggestions" role="region" aria-label="' + esc(t('recommendations')) + '">' + data.suggestions.map(dish => {
+    + '<div class="suggestions">' + data.suggestions.map(dish => {
     const first = dish.restaurants[0]
     const target = data.recommendationTarget
     const tracking = target ? ' data-recommendation="' + esc(JSON.stringify({
