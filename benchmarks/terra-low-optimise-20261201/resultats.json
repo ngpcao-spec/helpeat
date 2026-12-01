@@ -1,0 +1,789 @@
+{
+  "manifest": {
+    "model": "gpt-6.1-terra",
+    "format": "compact_v1",
+    "date": "2026-12-01",
+    "zone": "Khánh Hòa",
+    "restaurants": 37,
+    "catalogueHash": "060a04e19f3571e695fbb17fffde93d881689cc3e7d9fc0f2ff7a785dd9425c6",
+    "cases": [
+      {
+        "meal": "breakfast",
+        "attempts": [
+          "low"
+        ],
+        "candidates": 120,
+        "recommendations": 10,
+        "payloadSha256": "9451973df664952fb658049518548bb653e41f2ac7c8820e3eed9ce0bfcd8a12",
+        "inputBytes": 14934
+      },
+      {
+        "meal": "lunch",
+        "attempts": [
+          "low"
+        ],
+        "candidates": 120,
+        "recommendations": 10,
+        "payloadSha256": "d105928ae067b808db80896ea7fd5a2958b58b440b7f21758015dce31a48952e",
+        "inputBytes": 16363
+      },
+      {
+        "meal": "dinner",
+        "attempts": [
+          "low"
+        ],
+        "candidates": 120,
+        "recommendations": 10,
+        "payloadSha256": "9b0714e0983dfd36279c4c6d2f8e9a33854105d5adc9461f18ec414998651759",
+        "inputBytes": 16593
+      }
+    ]
+  },
+  "startedAt": "2026-12-01T08:27:42.056Z",
+  "completedAt": "2026-12-01T08:28:07.504Z",
+  "dispatched": 3,
+  "records": [
+    {
+      "id": "breakfast-low",
+      "meal": "breakfast",
+      "effort": "low",
+      "candidates": 120,
+      "payloadSha256": "9451973df664952fb658049518548bb653e41f2ac7c8820e3eed9ce0bfcd8a12",
+      "preparationMs": 8.119,
+      "firstTextMs": 5372.42,
+      "providerMs": 9157.156,
+      "totalMs": 9167.215,
+      "usage": {
+        "input": 5644,
+        "cached": 0,
+        "output": 310,
+        "reasoning": 0,
+        "estimatedUsd": 0.00860425,
+        "actualUsd": null
+      },
+      "inputTokenDetails": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 5641,
+        "cache_write_tokens_details": {
+          "ttl_30m_tokens": 5641,
+          "ttl_12h_tokens": 0
+        }
+      },
+      "results": [
+        {
+          "dish_id": "03cd6987-da97-44b3-9ef4-e1506d24dd2a",
+          "reason": "Một tô bún cá giúp bạn đổi vị sau hai bữa sáng ăn phở bò.",
+          "name": "BÚN CÁ",
+          "restaurants": [
+            {
+              "name": "Bún Cá Nguyên Loan",
+              "specialty": "BÚN CÁ",
+              "distance_km": 1,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "30c24673-e1ac-45fa-acf4-affc783d1e6c",
+          "reason": "Bạn đã ăn bánh mì vào bữa sáng, có thể thử phiên bản xíu mại hôm nay.",
+          "name": "Bánh mì xíu mại",
+          "restaurants": [
+            {
+              "name": "Bún Cá Nguyên Loan",
+              "specialty": "BÚN CÁ",
+              "distance_km": 1,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "5a8a3e08-6061-476c-8ad5-a4d7ba8d2390",
+          "reason": "Bánh ướt thịt nướng là lựa chọn đổi vị cho bữa sáng, từ quán có HOME Reviews đánh giá tốt.",
+          "name": "BÁNH ƯỚT THỊT NƯỚNG",
+          "restaurants": [
+            {
+              "name": "Bánh cuốn Quỳnh Hoa",
+              "specialty": "",
+              "distance_km": 1,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": {
+                "value": 5.332525171960459,
+                "scale_max": 6
+              }
+            }
+          ]
+        },
+        {
+          "dish_id": "53a9631d-a92f-4599-bbee-1f0819718672",
+          "reason": "Phở bò là món bạn đã dùng trong hai bữa sáng gần đây nếu muốn ăn món quen.",
+          "name": "Phở bò",
+          "restaurants": [
+            {
+              "name": "Phở bò Hà Nội - D'Linh",
+              "specialty": "Phở bò",
+              "distance_km": 4,
+              "price_vnd": 60000,
+              "max_price_vnd": 60000,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "60bd81bf-1744-4d8d-9572-91f9698c3127",
+          "reason": "Bánh canh ghẹ là một lựa chọn món nước khác cho sáng nay.",
+          "name": "Bánh Canh Ghẹ",
+          "restaurants": [
+            {
+              "name": "Bánh Canh Ghẹ Cô Ba Miền Biển - CN2 Thái Nguyên",
+              "specialty": "Bánh Canh Ghẹ",
+              "distance_km": 1,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "5ca94dd6-308f-4e41-870b-d2e1e5e5b55b",
+          "reason": "Bánh cuốn là gợi ý đổi vị nếu sáng nay bạn muốn thử món khác phở.",
+          "name": "Bánh cuốn",
+          "restaurants": [
+            {
+              "name": "Bánh cuốn Tuý Phong-Nha Trang",
+              "specialty": "Bánh cuốn",
+              "distance_km": 1,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": {
+                "value": 4.498376181864427,
+                "scale_max": 6
+              }
+            }
+          ]
+        },
+        {
+          "dish_id": "4cb9a555-7d67-4e61-8361-d0e66a6f8b89",
+          "reason": "Bún bò là một cách đổi món nước sau những bữa phở gần đây.",
+          "name": "Bún bò",
+          "restaurants": [
+            {
+              "name": "Bún Bò Hương Giang",
+              "specialty": "Bún bò",
+              "distance_km": 1,
+              "price_vnd": 45000,
+              "max_price_vnd": 65000,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "f222fd8b-65cf-4ef6-beb6-4386aa4265fa",
+          "reason": "Bạn có thể thử bánh canh tôm tít để đổi vị bữa sáng.",
+          "name": "Bánh canh tôm tít",
+          "restaurants": [
+            {
+              "name": "Bánh Canh Tôm Tít Thiên Ân",
+              "specialty": "Bánh canh tôm tít",
+              "distance_km": 1,
+              "price_vnd": 55000,
+              "max_price_vnd": 65000,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "f8d2fbe2-9d8a-49c4-987d-62885459846f",
+          "reason": "Bạn từng ăn bánh mì buổi sáng, hôm nay có thể thử loại ốp la và pate.",
+          "name": "Bánh mì ốp la - pate",
+          "restaurants": [
+            {
+              "name": "Bún Chả Cô Chang",
+              "specialty": "Bún chả",
+              "distance_km": 2,
+              "price_vnd": 50000,
+              "max_price_vnd": 50000,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "4a797120-f491-4057-861f-ff49416abb60",
+          "reason": "Bánh canh cá lóc là một lựa chọn khác nếu bạn muốn ăn món nước.",
+          "name": "Bánh canh cá lóc",
+          "restaurants": [
+            {
+              "name": "Bánh Canh Cá Lóc Trịnh Cường",
+              "specialty": "Bánh canh cá lóc",
+              "distance_km": 1,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": null
+            }
+          ]
+        }
+      ],
+      "error": null,
+      "providerAttempts": 1,
+      "relayRoundTripMs": 9389
+    },
+    {
+      "id": "lunch-low",
+      "meal": "lunch",
+      "effort": "low",
+      "candidates": 120,
+      "payloadSha256": "d105928ae067b808db80896ea7fd5a2958b58b440b7f21758015dce31a48952e",
+      "preparationMs": 10.78,
+      "firstTextMs": 3738.495,
+      "providerMs": 8452.864,
+      "totalMs": 8463.984,
+      "usage": {
+        "input": 6223,
+        "cached": 0,
+        "output": 335,
+        "reasoning": 0,
+        "estimatedUsd": 0.009453,
+        "actualUsd": null
+      },
+      "inputTokenDetails": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 6220,
+        "cache_write_tokens_details": {
+          "ttl_30m_tokens": 6220,
+          "ttl_12h_tokens": 0
+        }
+      },
+      "results": [
+        {
+          "dish_id": "9ed1c648-a1e7-4c63-832a-c6bfc4a3ca58",
+          "reason": "Một lựa chọn cơm khác cho bữa trưa, hợp với thói quen ăn cơm gần đây của bạn.",
+          "name": "Cơm sườn",
+          "restaurants": [
+            {
+              "name": "Cơm Sườn Chú - Grilled Pork Rice",
+              "specialty": "Cơm sườn",
+              "distance_km": 1,
+              "price_vnd": 90000,
+              "max_price_vnd": 180000,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "f37369c0-9a36-4c17-bfde-f70665e3e176",
+          "reason": "Bạn đã ăn cơm gà vào bữa trưa trước đây, có thể chọn lại món quen này.",
+          "name": "CƠM GÀ",
+          "restaurants": [
+            {
+              "name": "Cơm Sườn Chú - Grilled Pork Rice",
+              "specialty": "Cơm sườn",
+              "distance_km": 1,
+              "price_vnd": 90000,
+              "max_price_vnd": 90000,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "36c669b8-5c50-4b51-b7a0-66c8def1d77c",
+          "reason": "Cơm tấm là món bạn đã ăn hai bữa trưa gần đây nếu muốn giữ lựa chọn quen thuộc.",
+          "name": "cơm tấm",
+          "restaurants": [
+            {
+              "name": "Cơm tấm 82 Trịnh Phong",
+              "specialty": "cơm tấm",
+              "distance_km": 1,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "5a8a3e08-6061-476c-8ad5-a4d7ba8d2390",
+          "reason": "Đổi vị với bánh ướt thịt nướng từ quán có đánh giá HOME Reviews tốt.",
+          "name": "BÁNH ƯỚT THỊT NƯỚNG",
+          "restaurants": [
+            {
+              "name": "Bánh cuốn Quỳnh Hoa",
+              "specialty": "",
+              "distance_km": 1,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": {
+                "value": 5.332525171960459,
+                "scale_max": 6
+              }
+            }
+          ]
+        },
+        {
+          "dish_id": "60bd81bf-1744-4d8d-9572-91f9698c3127",
+          "reason": "Bánh canh ghẹ là một lựa chọn đổi vị cho bữa trưa sau món bún cá sáng nay.",
+          "name": "Bánh Canh Ghẹ",
+          "restaurants": [
+            {
+              "name": "Bánh Canh Ghẹ Cô Ba Miền Biển - CN2 Thái Nguyên",
+              "specialty": "Bánh Canh Ghẹ",
+              "distance_km": 1,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "f8b2ae0c-7740-4ecf-8308-2d0981e12e1c",
+          "reason": "Bún thịt nướng gợi ý một bữa trưa khác món cơm bạn thường ăn gần đây.",
+          "name": "Bún thịt nướng",
+          "restaurants": [
+            {
+              "name": "Cơm Sườn Trứng - Bún Thịt Nướng Tú",
+              "specialty": "",
+              "distance_km": 3,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "33f81a59-9ded-42a6-b44b-8c0cd259f822",
+          "reason": "Cơm chiên dưa bò vẫn là món cơm nhưng mang đến lựa chọn khác cho bạn.",
+          "name": "111. Cơm Chiên Dưa Bò",
+          "restaurants": [
+            {
+              "name": "Phở Thìn",
+              "specialty": "Phở",
+              "distance_km": 1,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "8c65f90d-e95e-47f3-81ad-832796def03c",
+          "reason": "Bạn có thể thử bánh căn để đổi món trong bữa trưa ở Khánh Hòa.",
+          "name": "Bánh căn",
+          "restaurants": [
+            {
+              "name": "Tiệm Bánh Căn Tháng Năm",
+              "specialty": "Bánh căn",
+              "distance_km": 2,
+              "price_vnd": 25000,
+              "max_price_vnd": 75000,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "4a797120-f491-4057-861f-ff49416abb60",
+          "reason": "Bánh canh cá lóc là một lựa chọn món nước khác với bún cá sáng nay.",
+          "name": "Bánh canh cá lóc",
+          "restaurants": [
+            {
+              "name": "Bánh Canh Cá Lóc Trịnh Cường",
+              "specialty": "Bánh canh cá lóc",
+              "distance_km": 1,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "ace1891e-fc15-40b0-a895-e9d9ed227bee",
+          "reason": "Bún chả là một gợi ý đổi vị sau những bữa trưa với cơm gần đây.",
+          "name": "Bún chả",
+          "restaurants": [
+            {
+              "name": "Bún Chả Hà Nội",
+              "specialty": "Bún chả",
+              "distance_km": 0,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": null
+            }
+          ]
+        }
+      ],
+      "error": null,
+      "providerAttempts": 1,
+      "relayRoundTripMs": 8605
+    },
+    {
+      "id": "dinner-low",
+      "meal": "dinner",
+      "effort": "low",
+      "candidates": 120,
+      "payloadSha256": "9b0714e0983dfd36279c4c6d2f8e9a33854105d5adc9461f18ec414998651759",
+      "preparationMs": 12.111,
+      "firstTextMs": 2823.361,
+      "providerMs": 6949.02,
+      "totalMs": 6961.541,
+      "usage": {
+        "input": 6296,
+        "cached": 0,
+        "output": 312,
+        "reasoning": 0,
+        "estimatedUsd": 0.00942925,
+        "actualUsd": null
+      },
+      "inputTokenDetails": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 6293,
+        "cache_write_tokens_details": {
+          "ttl_30m_tokens": 6293,
+          "ttl_12h_tokens": 0
+        }
+      },
+      "results": [
+        {
+          "dish_id": "03cd6987-da97-44b3-9ef4-e1506d24dd2a",
+          "reason": "Bún cá là lựa chọn đổi vị từ các món bún bạn đã dùng gần đây.",
+          "name": "BÚN CÁ",
+          "restaurants": [
+            {
+              "name": "Bún Cá Nguyên Loan",
+              "specialty": "BÚN CÁ",
+              "distance_km": 1,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "60bd81bf-1744-4d8d-9572-91f9698c3127",
+          "reason": "Bánh Canh Ghẹ là gợi ý món nước khác cho bữa tối nay.",
+          "name": "Bánh Canh Ghẹ",
+          "restaurants": [
+            {
+              "name": "Bánh Canh Ghẹ Cô Ba Miền Biển - CN2 Thái Nguyên",
+              "specialty": "Bánh Canh Ghẹ",
+              "distance_km": 1,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "5a8a3e08-6061-476c-8ad5-a4d7ba8d2390",
+          "reason": "Bánh ướt thịt nướng gợi lại bữa bánh cuốn sáng nay, với một cách đổi vị.",
+          "name": "BÁNH ƯỚT THỊT NƯỚNG",
+          "restaurants": [
+            {
+              "name": "Bánh cuốn Quỳnh Hoa",
+              "specialty": "",
+              "distance_km": 1,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": {
+                "value": 5.332525171960459,
+                "scale_max": 6
+              }
+            }
+          ]
+        },
+        {
+          "dish_id": "8c65f90d-e95e-47f3-81ad-832796def03c",
+          "reason": "Bạn đã dùng bánh căn trong hai bữa tối gần đây, nên đây là lựa chọn quen thuộc.",
+          "name": "Bánh căn",
+          "restaurants": [
+            {
+              "name": "Bánh căn Thủy 34 B6 VCN Phước Hải",
+              "specialty": "Bánh căn",
+              "distance_km": 2,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": {
+                "value": 3.6994462557573877,
+                "scale_max": 6
+              }
+            }
+          ]
+        },
+        {
+          "dish_id": "4cb9a555-7d67-4e61-8361-d0e66a6f8b89",
+          "reason": "Bún bò là món bạn đã dùng cho bữa tối hôm 29/11.",
+          "name": "Bún bò",
+          "restaurants": [
+            {
+              "name": "Bún Bò Hương Giang",
+              "specialty": "Bún bò",
+              "distance_km": 1,
+              "price_vnd": 45000,
+              "max_price_vnd": 65000,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "21931c00-e40b-47de-a7f6-4881d7a80986",
+          "reason": "Mì Quảng Nha Trang là một gợi ý khác nếu bạn muốn đổi món bún quen thuộc.",
+          "name": "MÌ QUẢNG NHA TRANG",
+          "restaurants": [
+            {
+              "name": "Cơm Sườn Trứng - Bún Thịt Nướng Tú",
+              "specialty": "",
+              "distance_km": 3,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "36c669b8-5c50-4b51-b7a0-66c8def1d77c",
+          "reason": "Cơm tấm giúp bữa tối khác với bữa bún chả trưa nay.",
+          "name": "cơm tấm",
+          "restaurants": [
+            {
+              "name": "Cơm tấm 82 Trịnh Phong",
+              "specialty": "cơm tấm",
+              "distance_km": 1,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "557778bb-bc2f-4afa-b94b-647023fd8f34",
+          "reason": "Bánh xèo là một lựa chọn khác trong nhóm bánh bạn đã dùng gần đây.",
+          "name": "BANH XEO",
+          "restaurants": [
+            {
+              "name": "Bánh xèo cô Xuyên",
+              "specialty": "BANH XEO",
+              "distance_km": 1,
+              "price_vnd": null,
+              "max_price_vnd": null,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "f222fd8b-65cf-4ef6-beb6-4386aa4265fa",
+          "reason": "Bánh canh tôm tít là thêm một gợi ý món nước cho tối nay.",
+          "name": "Bánh canh tôm tít",
+          "restaurants": [
+            {
+              "name": "Bánh Canh Tôm Tít Thiên Ân",
+              "specialty": "Bánh canh tôm tít",
+              "distance_km": 1,
+              "price_vnd": 55000,
+              "max_price_vnd": 65000,
+              "home_reviews_score": null
+            }
+          ]
+        },
+        {
+          "dish_id": "2a9c2d7a-66ca-43e8-95aa-5e12c0ff6773",
+          "reason": "Gỏi gà là lựa chọn để đổi vị sau bữa tối có gỏi cuốn hôm qua.",
+          "name": "GỎI GÀ (NHỎ)",
+          "restaurants": [
+            {
+              "name": "Cơm Gà Đài",
+              "specialty": "",
+              "distance_km": 1,
+              "price_vnd": 55000,
+              "max_price_vnd": 55000,
+              "home_reviews_score": null
+            }
+          ]
+        }
+      ],
+      "error": null,
+      "providerAttempts": 1,
+      "relayRoundTripMs": 7446
+    }
+  ],
+  "comparison": {
+    "referenceUrl": "https://raw.githubusercontent.com/ngpcao-spec/helpeat/694f8a94c0db205ce5da7ba15b36c7ce103d609b/benchmarks/terra-latence-20261201/resultats.json",
+    "reductionFormula": "100 * (before - after) / before, null when before is zero",
+    "meals": [
+      {
+        "meal": "breakfast",
+        "baselineCallId": "breakfast-low",
+        "optimizedCallId": "breakfast-low",
+        "metrics": {
+          "candidates": {
+            "before": 120,
+            "after": 120,
+            "reductionPercent": 0
+          },
+          "inputTokens": {
+            "before": 10815,
+            "after": 5644,
+            "reductionPercent": 47.81322237632917
+          },
+          "outputTokens": {
+            "before": 411,
+            "after": 310,
+            "reductionPercent": 24.574209245742093
+          },
+          "reasoningTokens": {
+            "before": 0,
+            "after": 0,
+            "reductionPercent": null
+          },
+          "providerMs": {
+            "before": 9861.625,
+            "after": 9157.156,
+            "reductionPercent": 7.143538716996429
+          },
+          "totalMs": {
+            "before": 9871.775,
+            "after": 9167.215,
+            "reductionPercent": 7.137115665622438
+          },
+          "estimatedUsd": {
+            "before": 0.015573,
+            "after": 0.00860425,
+            "reductionPercent": 44.748924420471326
+          }
+        }
+      },
+      {
+        "meal": "lunch",
+        "baselineCallId": "lunch-low",
+        "optimizedCallId": "lunch-low",
+        "metrics": {
+          "candidates": {
+            "before": 120,
+            "after": 120,
+            "reductionPercent": 0
+          },
+          "inputTokens": {
+            "before": 10937,
+            "after": 6223,
+            "reductionPercent": 43.10139892109353
+          },
+          "outputTokens": {
+            "before": 382,
+            "after": 335,
+            "reductionPercent": 12.303664921465968
+          },
+          "reasoningTokens": {
+            "before": 0,
+            "after": 0,
+            "reductionPercent": null
+          },
+          "providerMs": {
+            "before": 9650.821,
+            "after": 8452.864,
+            "reductionPercent": 12.413006105905398
+          },
+          "totalMs": {
+            "before": 9661.621,
+            "after": 8463.984,
+            "reductionPercent": 12.395818465659115
+          },
+          "estimatedUsd": {
+            "before": 0.0155805,
+            "after": 0.009453,
+            "reductionPercent": 39.328006161548096
+          }
+        }
+      },
+      {
+        "meal": "dinner",
+        "baselineCallId": "dinner-low",
+        "optimizedCallId": "dinner-low",
+        "metrics": {
+          "candidates": {
+            "before": 120,
+            "after": 120,
+            "reductionPercent": 0
+          },
+          "inputTokens": {
+            "before": 10975,
+            "after": 6296,
+            "reductionPercent": 42.63325740318906
+          },
+          "outputTokens": {
+            "before": 367,
+            "after": 312,
+            "reductionPercent": 14.986376021798366
+          },
+          "reasoningTokens": {
+            "before": 0,
+            "after": 0,
+            "reductionPercent": null
+          },
+          "providerMs": {
+            "before": 9097.053,
+            "after": 6949.02,
+            "reductionPercent": 23.61240502830971
+          },
+          "totalMs": {
+            "before": 9109.042,
+            "after": 6961.541,
+            "reductionPercent": 23.575486862394524
+          },
+          "estimatedUsd": {
+            "before": 0.015553,
+            "after": 0.00942925,
+            "reductionPercent": 39.37343277824215
+          }
+        }
+      }
+    ],
+    "aggregate": {
+      "candidates": {
+        "aggregation": "mean",
+        "before": 120,
+        "after": 120,
+        "reductionPercent": 0
+      },
+      "inputTokens": {
+        "aggregation": "sum",
+        "before": 32727,
+        "after": 18163,
+        "reductionPercent": 44.50148195679409
+      },
+      "outputTokens": {
+        "aggregation": "sum",
+        "before": 1160,
+        "after": 957,
+        "reductionPercent": 17.5
+      },
+      "reasoningTokens": {
+        "aggregation": "sum",
+        "before": 0,
+        "after": 0,
+        "reductionPercent": null
+      },
+      "providerMs": {
+        "aggregation": "mean",
+        "before": 9536.499666666667,
+        "after": 8186.346666666667,
+        "reductionPercent": 14.15774180456637
+      },
+      "totalMs": {
+        "aggregation": "mean",
+        "before": 9547.479333333335,
+        "after": 8197.58,
+        "reductionPercent": 14.138803407726687
+      },
+      "estimatedUsd": {
+        "aggregation": "mean",
+        "before": 0.015568833333333332,
+        "after": 0.009162166666666667,
+        "reductionPercent": 41.15058931840321
+      }
+    },
+    "estimatedCampaignUsd": {
+      "before": 0.0467065,
+      "after": 0.0274865,
+      "reductionPercent": 41.15058931840321
+    }
+  }
+}
