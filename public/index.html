@@ -23,6 +23,7 @@
     <nav id="nav" hidden></nav>
     <dialog id="dialog"></dialog>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <button type="button" class="button secondary app-update" id="app-update" hidden>Cập nhật Helpeat</button>
     <script>
       // Keep recovery available even if a cached page cannot load its JavaScript bundle.
       (() => {
@@ -52,10 +53,32 @@
           else location.replace(retryUrl.href)
         }, true)
         if ('serviceWorker' in navigator) {
-          const controlled = Boolean(navigator.serviceWorker.controller)
-          navigator.serviceWorker.register(new URL('./sw.js', document.baseURI), { updateViaCache: 'none' })
-            .then(registration => { if (controlled) return registration.update() })
-            .catch(() => {})
+          const worker = navigator.serviceWorker
+          let previouslyControlled = Boolean(worker.controller)
+          const update = document.getElementById('app-update')
+          update.addEventListener('click', () => location.reload())
+          worker.addEventListener('controllerchange', () => {
+            if (!worker.controller) return
+            if (previouslyControlled) {
+              update.textContent = document.documentElement.lang === 'fr' || (status.isConnected && french)
+                ? 'Mettre à jour Helpeat' : 'Cập nhật Helpeat'
+              update.hidden = false
+            }
+            previouslyControlled = true
+          })
+          const registration = worker.register(new URL('./sw.js', document.baseURI), { updateViaCache: 'none' })
+            .catch(() => null)
+          let checkedAt = -Infinity
+          const checkUpdate = async () => {
+            if (!worker.controller || Date.now() - checkedAt < 60_000) return
+            checkedAt = Date.now()
+            const active = await registration
+            await active?.update().catch(() => {})
+          }
+          void checkUpdate()
+          document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) void checkUpdate()
+          })
         }
       })()
     </script>

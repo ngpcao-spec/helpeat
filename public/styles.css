@@ -225,6 +225,11 @@ dialog form { margin-top: .7rem; }
 .toast.error { border-color: #9b635b; background: #432a23; }
 dialog:modal ~ .toast.visible { position: fixed; }
 .initial { padding-top: 1.5rem; }
+.app-update {
+  position: fixed; z-index: 8; inset-inline: 0; top: calc(env(safe-area-inset-top, 0px) + .6rem);
+  width: fit-content; max-width: calc(100% - 2rem); margin-inline: auto;
+  color: var(--accent-light); background: var(--panel); box-shadow: 0 4px 16px #0b0908a6;
+}
 @media (max-width: 760px) {
   #header { height: calc(66px + env(safe-area-inset-top, 0px)); }
   .header-inner, main { width: min(100% - 1.75rem - var(--safe-left) - var(--safe-right), 1120px); }
