@@ -4,8 +4,7 @@ import { after, before, test } from 'node:test'
 import { PGlite } from '@electric-sql/pglite'
 import { dailyCandidates, homeCatalog, inArea } from '../public/catalog.mjs'
 import { createRealApi } from '../public/supabase.mjs'
-import { prepareRecommendationContext, recommendationContext } from '../supabase/functions/helpeat-daily/recommendation.mjs'
-import { compactProviderRequest } from '../supabase/functions/helpeat-daily/compact-request.mjs'
+import { recommendationContext } from '../supabase/functions/helpeat-daily/recommendation.mjs'
 import { translations } from '../public/copy.mjs'
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8')
@@ -303,7 +302,7 @@ test('catalog access needs a verified Google claim and readers cannot read or ed
   })
 })
 
-test('HOME name proposals without a menu are eligible in their zone and respect manual decisions', async () => {
+test('HOME name proposals are retained in the catalogue and excluded from verified daily suggestions', async () => {
   await db.exec('begin')
   try {
     const scope = 'establishment:' + places[0]
@@ -322,20 +321,9 @@ test('HOME name proposals without a menu are eligible in their zone and respect 
     assert.equal(place.specialty, null)
     assert.match(place.nameSpecialty.id, /^name-[a-f0-9]{64}$/)
     assert.deepEqual([place.nameSpecialty.name, place.nameSpecialty.source], ['Bánh Xèo','restaurant_name'])
-    const input = { catalog: payload, target: {meal: 'lunch'}, today: '2026-11-28', zone: 'Da Nang', meals: [], locale: 'fr' }
-    const [candidate] = recommendationContext(input).candidates
-    assert.equal(candidate.dish_id, place.nameSpecialty.id)
-    assert.deepEqual(candidate.restaurants.map(row => [row.dish_source,row.availability_verified,row.price_vnd,row.max_price_vnd]),
-      [['restaurant_name',false,null,null]])
-    const prepared = prepareRecommendationContext(input)
-    const compact = compactProviderRequest(prepared.context, prepared.restaurantIdsByDish, {
-      model: 'gpt-6.1-terra', effort: 'high',
-    })
-    const sent = JSON.parse(compact.body.input).candidates[0].restaurants[0]
-    assert.equal(sent.dish_source, 'restaurant_name')
-    assert.equal(sent.availability_verified, false)
-    assert.equal(sent.price_vnd, undefined)
-    assert.ok(recommendationContext({...input,zone:'Hà Nội'}).candidates.every(row => row.dish_id !== candidate.dish_id))
+    const date = '2026-11-28'
+    const input = { catalog: payload, target: { date, meal: 'lunch' }, today: date, zone: 'Da Nang', meals: [], locale: 'fr' }
+    assert.ok(recommendationContext(input).candidates.every(row => row.dish_id !== place.nameSpecialty.id))
     assert.equal(translations.fr.namedSpecialtyAvailability, 'Spécialité indiquée par le nom du restaurant — disponibilité non vérifiée')
     assert.match(translations.vi.namedSpecialtyAvailability, /chưa xác minh/)
     const entry = { meal_date: '2026-11-28', meal_slot: 'lunch', status: 'planned', helpeat_meal_items: [] }
@@ -343,8 +331,7 @@ test('HOME name proposals without a menu are eligible in their zone and respect 
     const rpc = async name => ({data: name === 'helpeat_catalog' ? await asRole('authenticated', googleClaims(googleA), readCatalog) : null})
     const { api } = createRealApi({}, 'https://example.test/helpeat/', { rpc, from: () => builder })
     const daily = await api('today','POST',{ date: entry.meal_date, meal: 'lunch', zone: 'Da Nang' })
-    assert.equal(daily.suggestions[0].restaurants[0].dishSource, 'restaurant_name')
-    assert.equal(daily.suggestions[0].restaurants[0].specialtySource, 'restaurant_name')
+    assert.ok(daily.suggestions.every(row => row.id !== place.nameSpecialty.id))
     const outing = await api('outing','POST',{ zone: 'Da Nang', party: 2, budget: 120000 })
     assert.deepEqual(outing.suggestions[0].menu, [])
     await query("update private.restaurant_dishes set enabled=true,origin='manual' where scope=$1 and dish_id=$2", [scope,phoDish])
@@ -386,9 +373,9 @@ test('the real frontend API filters by meal and zone, ranks confirmed habits and
   assert.equal(first.suggestions.length, 5)
   assert.equal(first.suggestions[0].id, 'soup')
   const detail = await api('today', 'POST', { ...body, detailId: 'pho' })
-  assert.deepEqual(detail.suggestions[0].restaurants.map(place => place.id), ['b','a'])
+  assert.deepEqual(detail.suggestions[0].restaurants.map(place => place.id), ['a','b'])
   assert.ok(detail.suggestions[0].restaurants.every(place => place.distanceKm > 0))
-  const [mapB, mapA] = detail.suggestions[0].restaurants.map(place => new URL(place.maps))
+  const [mapA, mapB] = detail.suggestions[0].restaurants.map(place => new URL(place.maps))
   assert.deepEqual([mapB, mapA].map(url => [url.origin, url.pathname]), Array(2).fill(['https://www.google.com', '/maps/dir/']))
   assert.deepEqual(Object.fromEntries(mapB.searchParams), { api: '1', destination: '16.024,108.23' })
   assert.deepEqual(Object.fromEntries(mapA.searchParams),

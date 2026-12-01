@@ -801,9 +801,12 @@ async function daily(exclude = false) {
     })
     if (request === state.dailyRequest) {
       if (data.preserveAI && last?.source === 'ai') {
-        data.source = 'ai'
-        data.aiId = last.aiId
-        data.suggestions = data.suggestions.map(dish => ({ ...dish, reason: previous.find(item => item.id === dish.id)?.reason }))
+        data.suggestions = data.suggestions.map(dish => ({ ...dish, reason: previous.find(item =>
+          item.id === dish.id && item.restaurants[0].id === dish.restaurants[0].id)?.reason }))
+        if (data.suggestions.length && data.suggestions.every(dish => dish.reason)) {
+          data.source = 'ai'
+          data.aiId = last.aiId
+        }
       }
       if (realMode && !detailId) data.recommendationTarget = target
       state.daily = data

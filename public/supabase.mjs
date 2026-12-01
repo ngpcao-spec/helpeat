@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
-import { dailyCandidates, dailyRecommendationLimit, groupCandidates, homeCatalog, inArea, label, normalize } from './catalog.mjs'
-import { initialTimes, nextMeal, vietnamTime } from './time.mjs'
+import { dailyCandidates, dailyRecommendationLimit, dailyRecommendationVersion, groupCandidates, homeCatalog, inArea, label, normalize } from './catalog.mjs'
+import { initialTimes, mealServiceTime, nextMeal, vietnamTime } from './time.mjs'
 
 const storageKey = 'helpeat-supabase-auth-v1'
 const moveDate = (date, shift) => new Date(Date.parse(date) + shift * 86_400_000).toISOString().slice(0, 10)
@@ -77,7 +77,8 @@ export function createRealApi(config, base, client = createClient(config.url, co
 
   function getDailySelection({ date, meal, zone, coordinates, locale, refreshFrom, notification }) {
     if (!client.functions) return null
-    const body = { date, meal, zone, coordinates, locale, refreshFrom, ...(notification ? { notification } : {}) }
+    const body = { date, meal, zone, coordinates, locale, refreshFrom, recommendationVersion: dailyRecommendationVersion,
+      ...(notification ? { notification } : {}) }
     const key = JSON.stringify(body)
     if (!dailyRequests.has(key)) {
       dailyRequests.set(key, client.functions.invoke('helpeat-daily', { body, timeout: 115000 })
@@ -199,19 +200,20 @@ export function createRealApi(config, base, client = createClient(config.url, co
       if (!area.length) return response
       if (body.detailId) {
         const places = area.map(place => ({ ...place, dishes: place.dishes.filter(dish => dish.id === body.detailId) }))
-        return { ...response, suggestions: dailyCandidates(places, body.meal, [], body.coordinates) }
+        return { ...response, suggestions: dailyCandidates(places, body.meal, [], body.coordinates, [], Infinity, mealServiceTime(body)) }
       }
       const [habits, selection] = await Promise.all([
         client.rpc('helpeat_habits'),
         getDailySelection(body),
       ])
-      const eligible = dailyCandidates(area, body.meal, habits.data ?? [], body.coordinates, [], Infinity)
+      const eligible = dailyCandidates(area, body.meal, habits.data ?? [], body.coordinates, [], Infinity, mealServiceTime(body))
       const byId = new Map(eligible.map(dish => [dish.id, dish]))
       const result = selection?.data
       if (!selection?.error && result?.state === 'ai' && Array.isArray(result.recommendations)) {
         const picks = result.recommendations
         if (picks.length > 0 && picks.length <= dailyRecommendationLimit && new Set(picks.map(item => item?.dish_id)).size === picks.length
-          && picks.every(item => byId.has(item?.dish_id) && typeof item.reason === 'string')) {
+          && picks.every(item => byId.get(item?.dish_id)?.restaurants[0]?.id === item?.restaurant_id
+            && typeof item?.restaurant_id === 'string' && typeof item.reason === 'string')) {
           return { ...response, source: 'ai', aiId: result.id,
             suggestions: picks.map(item => ({ ...byId.get(item.dish_id), reason: item.reason })) }
         }

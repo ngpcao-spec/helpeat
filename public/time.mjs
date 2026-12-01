@@ -17,6 +17,23 @@ export function nextMeal(now = new Date()) {
   return { date: vietnamTime(new Date(+now + 12 * 3_600_000)).date, meal: 'breakfast' }
 }
 
+export function mealServiceTime(target, now = new Date()) {
+  const scheduled = initialTimes[target.meal]
+  const local = vietnamTime(now)
+  return { date: target.date, time: target.date === local.date && local.time > scheduled ? local.time : scheduled }
+}
+
+export function restaurantHoursAt(hours, { date, time }) {
+  const day = new Date(date + 'T00:00:00Z').getUTCDay()
+  const minutes = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+  const today = hours.find(entry => entry.day === day)
+  const previous = hours.find(entry => entry.day === (day + 6) % 7)
+  const includes = (entry, at) => entry?.status === 'parsed'
+    && entry.intervals.some(slot => slot.start <= at && at < slot.end)
+  if (includes(today, minutes) || includes(previous, minutes + 1440)) return 'open'
+  return today ? 'closed' : 'unknown'
+}
+
 export function notificationMeal(target, times, now = new Date()) {
   const { date, time } = vietnamTime(now)
   const meal = target?.meal

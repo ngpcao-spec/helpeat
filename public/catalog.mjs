@@ -1,8 +1,11 @@
+import { restaurantHoursAt } from './time.mjs'
+
 const meals = new Set(['breakfast', 'lunch', 'dinner'])
 const key = /^[a-zA-Z0-9_-]{1,96}$/
 
 export const dailyRecommendationLimit = 10
 export const dailyCandidateLimit = 120
+export const dailyRecommendationVersion = 'daily-primary-address-v1'
 
 export function label(value, locale = 'vi') {
   return value[locale] || value.vi || value.fr
@@ -191,21 +194,25 @@ function historyWeight(history, dish, meal) {
   return weight
 }
 
-export function dailyCandidates(restaurants, meal, history, coordinates, excluded = [], limit = 12) {
+export function dailyCandidates(restaurants, meal, history, coordinates, excluded = [], limit = 12, serviceTime) {
   const groups = new Map()
   for (const restaurant of restaurants) {
+    if (serviceTime && restaurantHoursAt(restaurant.hours, serviceTime) === 'closed') continue
+    const distanceKm = distance(coordinates, restaurant)
     for (const dish of restaurant.dishes) {
+      if (serviceTime && dish.source === 'restaurant_name') continue
       if (dish.meals.length && !dish.meals.includes(meal)) continue
       const group = groups.get(dish.id) ?? { dish, places: [] }
-      const distanceKm = distance(coordinates, restaurant)
       const quality = (restaurant.score ?? 0) / restaurant.scoreMax * 12.5 - restaurant.issues.length * 1.3
       const score = quality - (Number.isFinite(distanceKm) ? distanceKm * 0.35 : 0)
-      group.places.push({ restaurant, dish, score })
+      group.places.push({ restaurant, dish, score, distanceKm })
       groups.set(dish.id, group)
     }
   }
   const candidates = [...groups.values()].map(({ dish, places }) => {
-    places.sort((a, b) => b.score - a.score)
+    places.sort(serviceTime ? (a, b) => Number(a.restaurant.score == null) - Number(b.restaurant.score == null)
+      || (b.restaurant.score ?? 0) / b.restaurant.scoreMax - (a.restaurant.score ?? 0) / a.restaurant.scoreMax
+      || a.distanceKm - b.distanceKm || a.restaurant.id.localeCompare(b.restaurant.id) : (a, b) => b.score - a.score)
     const habit = historyWeight(history, dish, meal)
     const { restaurant, dish: recommendedDish, score } = places[0]
     return {

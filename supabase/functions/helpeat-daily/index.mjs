@@ -1,5 +1,5 @@
-import { nextMeal, notificationMeal, vietnamTime } from '../../../public/time.mjs'
-import { dailyRecommendationLimit } from '../../../public/catalog.mjs'
+import { mealServiceTime, nextMeal, notificationMeal, restaurantHoursAt, vietnamTime } from '../../../public/time.mjs'
+import { dailyRecommendationLimit, dailyRecommendationVersion } from '../../../public/catalog.mjs'
 import { compactProviderRequest, resolveCompactRecommendations } from './compact-request.mjs'
 import { checkedRecommendations, prepareRecommendationContext, prompt, providerRequest, usageMetrics } from './recommendation.mjs'
 
@@ -89,7 +89,7 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
       if (!uuid.test(account.id) || account.is_anonymous || await rpc('helpeat_google_user', {}) !== account.id) {
         return reply({ error: 'unauthorized' }, 401)
       }
-      if (!zone && !coordinates) return reply({ state: 'fallback' })
+      if (body.recommendationVersion !== dailyRecommendationVersion || !zone && !coordinates) return reply({ state: 'fallback' })
       if (body.date !== target.date || body.meal !== target.meal) {
         if (body.notification !== true) return reply({ state: 'fallback' })
         const timeQuery = new URLSearchParams({ select: 'breakfast,lunch,dinner', user_id: 'eq.' + account.id, limit: '1' })
@@ -113,18 +113,32 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
         supabase('/rest/v1/helpeat_meals?' + query, anon, auth),
       ])
       if (!mealsResponse.ok) return reply({ state: 'fallback' })
-      const { context, restaurantIdsByDish } = prepareRecommendationContext({
+      const { context, restaurantIdsByDish, restaurantHoursByDish } = prepareRecommendationContext({
         catalog, habits, meals: await mealsResponse.json(), target, today, zone, coordinates, locale: body.locale,
+        serviceTime: mealServiceTime(target, current),
       })
       if (!context.candidates.length) return reply({ state: 'exhausted' })
+      const selectedAddressesAreEligible = recommendations => {
+        const serviceTime = mealServiceTime(target, clock())
+        return Array.isArray(recommendations) && recommendations.length > 0
+          && recommendations.length <= dailyRecommendationLimit
+          && new Set(recommendations.map(pick => pick?.dish_id)).size === recommendations.length
+          && recommendations.every(pick => {
+            const id = restaurantIdsByDish.get(pick?.dish_id)?.[0]
+            return id && pick.restaurant_id === id && typeof pick.reason === 'string'
+              && restaurantHoursAt(restaurantHoursByDish.get(pick.dish_id), serviceTime) !== 'closed'
+          })
+      }
       // Keep the historical GPT-5.5 key so a model switch reuses already-generated recommendations.
       const cacheSettings = { model: 'gpt-5.5', effort: settings.effort }
       const reservation = await rpc('helpeat_daily_ai_reserve_for_format', {
-        p_user: account.id, p_hash: await hash({ prompt, settings: cacheSettings, context, recommendationLimit: dailyRecommendationLimit }),
+        p_user: account.id, p_hash: await hash({ cacheVersion: dailyRecommendationVersion, prompt, settings: cacheSettings, context,
+          primaryRestaurants: [...restaurantIdsByDish], recommendationLimit: dailyRecommendationLimit }),
         p_refresh: uuid.test(body.refreshFrom) ? body.refreshFrom : null,
         p_meal: target.meal, p_model: settings.model, p_effort: settings.effort, p_candidates: context.candidates.length,
       }, true)
-      if (reservation.state === 'success') return reply({ state: 'ai', id: reservation.id, recommendations: reservation.result })
+      if (reservation.state === 'success') return selectedAddressesAreEligible(reservation.result)
+        ? reply({ state: 'ai', id: reservation.id, recommendations: reservation.result }) : reply({ state: 'fallback' })
       if (reservation.state === 'exhausted') return reply({ state: 'exhausted' })
       if (reservation.state !== 'reserved') return reply({ state: 'fallback' })
 
@@ -155,6 +169,13 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
             recommendations = compact
               ? resolveCompactRecommendations(result, compact, available.candidates)
               : checkedRecommendations(result, available.candidates)
+            recommendations = recommendations?.map(pick => ({
+              ...pick, restaurant_id: restaurantIdsByDish.get(pick.dish_id)[0],
+            })) ?? null
+            if (recommendations && !selectedAddressesAreEligible(recommendations)) {
+              recommendations = null
+              errorCode = 'address_closed_before_response'
+            }
           }
         } else {
           errorCode = 'provider_http_' + upstream.status

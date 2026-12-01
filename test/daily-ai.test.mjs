@@ -7,6 +7,8 @@ import { compactProviderRequest, resolveCompactRecommendations } from '../supaba
 import { createHandler } from '../supabase/functions/helpeat-daily/index.mjs'
 import { checkedRecommendations, prepareRecommendationContext, prompt, providerRequest, recommendationContext, usageMetrics } from '../supabase/functions/helpeat-daily/recommendation.mjs'
 import { createRealApi } from '../public/supabase.mjs'
+import { dailyRecommendationVersion } from '../public/catalog.mjs'
+import { mealServiceTime, restaurantHoursAt } from '../public/time.mjs'
 
 const A = 'aaaaaaaa-0000-4000-8000-000000000001'
 const B = 'aaaaaaaa-0000-4000-8000-000000000002'
@@ -87,14 +89,14 @@ test('compact requests keep same-name addresses separate and retain dish-specifi
   assert.deepEqual(input.candidates[0].journal_exact_match, { count: 1, last_date: date, last_meal: 'breakfast' })
   assert.ok(!('journal_exact_match' in input.candidates[1]))
 
-  const [sharedPriceRange, alternatePriceRange] = [...input.candidates[0].restaurants].sort((a, b) => a.price_vnd - b.price_vnd)
+  const [selectedPriceRange] = input.candidates[0].restaurants
   const [bunLink] = input.candidates[1].restaurants
-  assert.deepEqual(sharedPriceRange, { restaurant_id: bunLink.restaurant_id, price_vnd: 25_000, max_price_vnd: 40_000 })
+  assert.equal(input.candidates[0].restaurants.length, 1)
   assert.equal(bunLink.price_vnd, 55_000)
-  assert.notEqual(alternatePriceRange.restaurant_id, bunLink.restaurant_id)
-  assert.deepEqual([alternatePriceRange.price_vnd, alternatePriceRange.max_price_vnd], [90_000, 120_000])
-  assert.equal(input.restaurants[bunLink.restaurant_id].name, input.restaurants[alternatePriceRange.restaurant_id].name)
-  assert.deepEqual(input.restaurants[bunLink.restaurant_id].weekly_hours, days)
+  assert.notEqual(selectedPriceRange.restaurant_id, bunLink.restaurant_id)
+  assert.deepEqual([selectedPriceRange.price_vnd, selectedPriceRange.max_price_vnd], [90_000, 120_000])
+  assert.equal(input.restaurants[bunLink.restaurant_id].name, input.restaurants[selectedPriceRange.restaurant_id].name)
+  assert.doesNotMatch(compact.body.input, /weekly_hours/)
   assert.equal(input.restaurants[bunLink.restaurant_id].home_reviews_score.value, 0)
   assert.equal(input.candidates[0].restaurants[0].price_vnd, context.candidates[0].restaurants[0].price_vnd)
   assert.ok(!('price_vnd' in input.restaurants[bunLink.restaurant_id]))
@@ -120,6 +122,7 @@ function harness(initialFormat = 'compact_v1') {
   let disabled = false
   let verifiedGoogle = true
   let fail = false
+  let clock = now
   const calls = []
   const scopes = new Map()
   const runs = new Map()
@@ -179,14 +182,16 @@ function harness(initialFormat = 'compact_v1') {
   const handler = createHandler(name => ({
     SUPABASE_URL: 'https://supabase.example', SUPABASE_ANON_KEY: 'anon-test', SUPABASE_SERVICE_ROLE_KEY: 'service-test',
     OPENAI_API_KEY: 'mock-test-only',
-  })[name], network, now)
+  })[name], network, () => clock())
   const call = (overrides = {}, account = 'accountA') => handler(new Request('https://edge.example', {
     method: 'POST', headers: { authorization: 'Bearer ' + account },
-    body: JSON.stringify({ ...target, zone: 'Khánh Hòa', locale: 'fr', ...overrides }),
+    body: JSON.stringify({ ...target, zone: 'Khánh Hòa', locale: 'fr',
+      recommendationVersion: dailyRecommendationVersion, ...overrides }),
   })).then(response => response.json())
   return { call, calls, finishes, scopes, menu: value => { menus = value }, history: value => { meals = value },
     format: value => { format = value }, model: value => { model = value },
-    disabled: () => { disabled = true }, rejectGoogle: () => { verifiedGoogle = false }, fail: () => { fail = true } }
+    disabled: () => { disabled = true }, rejectGoogle: () => { verifiedGoogle = false }, fail: () => { fail = true },
+    clock: value => { clock = () => new Date(value) } }
 }
 
 test('switching models keeps the GPT-5.5 cache key and only sends new requests to the chosen model', async () => {
@@ -293,6 +298,7 @@ test('requests exactly the eligible dish count up to ten and never includes over
   otherProvider.rejectGoogle()
   assert.deepEqual(await otherProvider.call(), { error: 'unauthorized' })
   assert.equal(otherProvider.calls.length, 0)
+  assert.equal((await h.call({ recommendationVersion: undefined })).state, 'fallback')
   assert.equal((await h.call({ zone: 'Hà Nội' })).state, 'exhausted')
   assert.equal(h.calls.length, 0)
   for (const count of [1, 2, 3, 9, 10, 27, 120, 130]) {
@@ -359,20 +365,77 @@ test('an unavailable provider degrades safely and invalid model identifiers or d
     input_tokens_details: { cached_tokens: 500 }, output_tokens_details: { reasoning_tokens: 800 } } }, 'gpt-5.5').estimatedUsd, 0.03275)
 })
 
-test('browser selection preserves the order of all ten legitimate model results and labels fallback separately', async () => {
-  const recommendations = Array.from({ length: 10 }, (_, i) => ({ dish_id: 'dish' + (12 - i), reason: 'Une idée.' }))
+test('browser selection preserves the order of ten results and rejects an explanation tied to a different address', async () => {
+  const recommendations = Array.from({ length: 10 }, (_, i) => ({
+    dish_id: 'dish' + (12 - i), restaurant_id: 'street', reason: 'Une idée.',
+  }))
   let response = { state: 'ai', id: A, recommendations }
   const builder = { select: () => builder, eq: () => builder, maybeSingle: async () => ({ data: null }) }
   const client = { from: () => builder, rpc: async name => ({ data: name === 'helpeat_catalog' ? catalog(13) : habits }),
     functions: { invoke: async () => ({ data: response }) } }
   const { api } = createRealApi({}, 'https://example.test', client)
   const body = { ...target, zone: 'Khánh Hòa' }
-  assert.deepEqual((await api('today', 'POST', body)).suggestions.map(dish => ({ dish_id: dish.id, reason: dish.reason })), recommendations)
-  response = { state: 'ai', id: A, recommendations: [{ dish_id: 'missing', reason: 'Inventé' }] }
+  assert.deepEqual((await api('today', 'POST', body)).suggestions
+    .map(dish => ({ dish_id: dish.id, restaurant_id: dish.restaurants[0].id, reason: dish.reason })), recommendations)
+  response = { state: 'ai', id: A, recommendations: [{ ...recommendations[0], restaurant_id: 'closed' }] }
   const fallback = await api('today', 'POST', body)
   assert.equal(fallback.source, 'fallback')
   assert.equal(fallback.suggestions.length, 10)
   assert.ok(fallback.suggestions.every(dish => !dish.reason))
+})
+
+test('opening boundaries, overnight hours and unknown schedules use the meal date in Vietnam', () => {
+  const date = '2026-12-01'
+  const at = time => ({ date, time })
+  const hours = [{ day: 1, status: 'parsed', intervals: [{ start: 1320, end: 1560 }] },
+    { day: 2, status: 'parsed', intervals: [{ start: 930, end: 1230 }] }]
+  assert.equal(restaurantHoursAt(hours, at('01:59')), 'open')
+  assert.equal(restaurantHoursAt(hours, at('02:00')), 'closed')
+  assert.equal(restaurantHoursAt(hours, at('07:30')), 'closed')
+  assert.equal(restaurantHoursAt(hours, at('15:30')), 'open')
+  assert.equal(restaurantHoursAt(hours, at('20:30')), 'closed')
+  assert.equal(restaurantHoursAt([{ day: 2, status: 'closed' }], at('07:30')), 'closed')
+  assert.equal(restaurantHoursAt([], at('07:30')), 'unknown')
+  assert.deepEqual(mealServiceTime({ date, meal: 'lunch' }, new Date(date + 'T02:45:00Z')), at('10:00'))
+  assert.deepEqual(mealServiceTime({ date, meal: 'breakfast' }, new Date(date + 'T00:30:00Z')), at('07:30'))
+})
+
+test('Bánh căn needs an eligible address before it can reach Terra', () => {
+  const date = '2026-12-01'
+  const source = catalog(1)
+  const place = source.restaurants[0]
+  place.dishes[0].name = 'Bánh căn'
+  const hours = start => [{ day: 2, status: 'parsed', intervals: [{ start, end: 1260 }] }]
+  place.hours = hours(930)
+  source.restaurants.push({ ...place, id: 'opens-at-eight', hours: hours(480), homeScore: 3 })
+  const options = { catalog: source, meals: [], today: date, target: { date, meal: 'breakfast' },
+    zone: place.zone, locale: 'vi' }
+  assert.equal(prepareRecommendationContext({ ...options, serviceTime: { date, time: '07:30' } }).context.candidates.length, 0)
+  const opened = prepareRecommendationContext({ ...options, serviceTime: { date, time: '08:00' } })
+  assert.deepEqual(opened.restaurantIdsByDish.get('dish0'), ['opens-at-eight'])
+  source.restaurants.push({ ...place, id: 'unknown-schedule', hours: [], homeScore: null })
+  const unknown = prepareRecommendationContext({ ...options, serviceTime: { date, time: '07:30' } })
+  assert.deepEqual(unknown.restaurantIdsByDish.get('dish0'), ['unknown-schedule'])
+})
+
+test('changing the eligible address invalidates cached explanations even when names and scores match', async () => {
+  const h = harness()
+  const source = catalog(13)
+  const primary = source.restaurants[0]
+  primary.hours = [{ day: 5, status: 'parsed', intervals: [{ start: 600, end: 690 }] }]
+  source.restaurants.push({ ...primary, id: 'street-alternate', hours: [] })
+  h.menu(source)
+  const first = await h.call()
+  assert.equal(first.recommendations.length, 10)
+  assert.ok(first.recommendations.every(pick => pick.restaurant_id === 'street'))
+  h.clock(date + 'T04:10:00Z')
+  assert.deepEqual(await h.call(), first)
+  h.clock(date + 'T04:31:00Z')
+  const second = await h.call()
+  assert.notEqual(second.id, first.id)
+  assert.ok(second.recommendations.every(pick => pick.restaurant_id === 'street-alternate'))
+  assert.ok(JSON.parse(h.calls[1].input).candidates.every(dish => dish.restaurants.length === 1))
+  assert.equal(h.calls.length, 2)
 })
 
 test('Postgres reserves once and keeps the cache and metrics inaccessible to readers', async () => {
