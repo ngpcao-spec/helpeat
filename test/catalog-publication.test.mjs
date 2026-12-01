@@ -383,7 +383,7 @@ test('the real frontend API filters by meal and zone, ranks confirmed habits and
   const body = { date: entry.meal_date, meal: 'lunch', zone: 'Da Nang', coordinates: { lat: 16.025, lng: 108.23 } }
   const first = await api('today', 'POST', body)
   assert.equal(first.entry.status, 'planned')
-  assert.equal(first.suggestions.length, 3)
+  assert.equal(first.suggestions.length, 5)
   assert.equal(first.suggestions[0].id, 'soup')
   const detail = await api('today', 'POST', { ...body, detailId: 'pho' })
   assert.deepEqual(detail.suggestions[0].restaurants.map(place => place.id), ['b','a'])

@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { catalogClient, dailyCandidates, groupCandidates, inArea, label, normalize } from '../public/catalog.mjs'
+import { catalogClient, dailyCandidateLimit, dailyCandidates, groupCandidates, inArea, label, normalize } from '../public/catalog.mjs'
 import { homeAi, rank } from './home-ai.mjs'
 import { configurePush, pushSubscription } from './push.mjs'
 import { createStore, token } from './store.mjs'
@@ -244,7 +244,7 @@ export function buildApp(env = process.env, preview = false) {
         const { meal, date } = mealKey(body)
         const { coordinates, zone } = context(body)
         const { status, restaurants } = await getCatalog()
-        const excluded = Array.isArray(body.exclude) ? body.exclude.filter(id => typeof id === 'string').slice(-60) : []
+        const excluded = Array.isArray(body.exclude) ? body.exclude.filter(id => typeof id === 'string').slice(-dailyCandidateLimit) : []
         const history = store.meals(account.id, difference(datePart(), -180), 540)
         const candidates = dailyCandidates(inArea(restaurants, zone, coordinates), meal, history, coordinates, excluded)
         const detailId = text(body.detailId, 96)

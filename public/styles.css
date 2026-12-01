@@ -163,11 +163,16 @@ select {
 .back { display: inline-flex; gap: .35rem; align-items: center; color: var(--accent); margin-bottom: 1rem; }
 .recommendation-panel:has(.suggestions) { border: 0; background: transparent; }
 .recommendation-panel > p[role="status"] { margin-bottom: .65rem; }
-.suggestions { display: grid; gap: .75rem; }
+.suggestions {
+  display: grid; grid-auto-flow: column; grid-auto-columns: min(calc(100% - 1rem), 29rem);
+  gap: .75rem; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.suggestions:has(> .suggestion:only-child) { grid-auto-columns: 100%; }
 .suggestion {
   display: grid; grid-template-columns: clamp(5rem, 33%, 11rem) minmax(0, 1fr);
   min-height: clamp(8.75rem, 39vw, 10.5rem); overflow: hidden;
-  border: 1px solid var(--line); border-radius: 21px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 21px; background: var(--panel); scroll-snap-align: start;
 }
 .suggestion:hover { background: #342b22; }
 .suggestion-info { padding: .75rem .82rem .8rem; overflow-wrap: anywhere; }

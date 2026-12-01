@@ -1,3 +1,4 @@
+import { dailyCandidateLimit } from './catalog.mjs'
 import { icon } from './icons.mjs'
 import { outingSpecialties, outingWaitMessages, slots, translations } from './copy.mjs'
 import { createDemoApi, samplePhoto, staticDemo } from './demo.mjs'
@@ -233,7 +234,7 @@ function dailySuggestions() {
     realMode ? button('area', t('changeArea'), 'pin') : '')
   return (data.exhausted ? '<p role="status">' + t('noMoreDishes') + '</p>' : '')
     + (data.source === 'fallback' && realMode ? '<p role="status">' + t('classicSuggestions') + '</p>' : '')
-    + '<div class="suggestions">' + data.suggestions.map(dish => {
+    + '<div class="suggestions" role="region" aria-label="' + esc(t('recommendations')) + '">' + data.suggestions.map(dish => {
     const first = dish.restaurants[0]
     const target = data.recommendationTarget
     const tracking = target ? ' data-recommendation="' + esc(JSON.stringify({
@@ -786,7 +787,7 @@ async function daily(exclude = false) {
   const request = ++state.dailyRequest
   const last = state.daily
   const previous = state.daily?.suggestions ?? []
-  if (exclude) state.exclude = [...new Set([...state.exclude, ...previous.map(item => item.id)])].slice(-60)
+  if (exclude) state.exclude = [...new Set([...state.exclude, ...previous.map(item => item.id)])].slice(-dailyCandidateLimit)
   state.loading = 'today'
   render()
   try {

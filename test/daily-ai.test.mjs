@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { PGlite } from '@electric-sql/pglite'
@@ -112,7 +113,7 @@ test('compact requests keep same-name addresses separate and retain dish-specifi
 })
 
 function harness(initialFormat = 'compact_v1') {
-  let menus = catalog()
+  let menus = catalog(13)
   let meals = profiles[1]
   let format = initialFormat
   let model = 'gpt-5.5'
@@ -183,7 +184,7 @@ function harness(initialFormat = 'compact_v1') {
     method: 'POST', headers: { authorization: 'Bearer ' + account },
     body: JSON.stringify({ ...target, zone: 'Khánh Hòa', locale: 'fr', ...overrides }),
   })).then(response => response.json())
-  return { call, calls, finishes, menu: value => { menus = value }, history: value => { meals = value },
+  return { call, calls, finishes, scopes, menu: value => { menus = value }, history: value => { meals = value },
     format: value => { format = value }, model: value => { model = value },
     disabled: () => { disabled = true }, rejectGoogle: () => { verifiedGoogle = false }, fail: () => { fail = true } }
 }
@@ -248,7 +249,7 @@ test('switching formats reuses existing results and can return to the original p
   const h = harness('legacy')
   const initial = await h.call()
   const settings = { model: 'gpt-5.5', effort: 'high' }
-  const original = recommendationContext({ catalog: catalog(), habits, meals: profiles[1], target, today: date,
+  const original = recommendationContext({ catalog: catalog(13), habits, meals: profiles[1], target, today: date,
     zone: 'Khánh Hòa', locale: 'fr' })
   assert.deepEqual(h.calls[0], providerRequest(original, settings))
 
@@ -269,7 +270,23 @@ test('switching formats reuses existing results and can return to the original p
   assert.deepEqual(JSON.parse(h.calls[2].input).candidates, original.candidates)
 })
 
-test('four sizes including an empty zone, no calls when disabled or unauthenticated', async () => {
+test('the old three-dish cache remains separate from the ten-dish request', async () => {
+  const h = harness()
+  const originalPrompt = prompt.replace('jusqu’à 10, avec des identifiants distincts de la liste fournie. Classe-les par pertinence et varie les propositions lorsque c’est pertinent.', 'jusqu’à trois, avec des identifiants distincts de la liste fournie.')
+  const settings = { model: 'gpt-5.5', effort: 'high' }
+  const context = recommendationContext({ catalog: catalog(13), habits, meals: profiles[1], target, today: date,
+    zone: 'Khánh Hòa', locale: 'fr' })
+  const legacy = A + createHash('sha256').update(JSON.stringify({ prompt: originalPrompt, settings, context })).digest('hex')
+  h.scopes.set(legacy, [{ id: A, state: 'success', result: context.candidates.slice(0, 3)
+    .map(({ dish_id }) => ({ dish_id, reason: 'Ancienne recommandation.' })) }])
+  const first = await h.call()
+  assert.equal(first.recommendations.length, 10)
+  assert.deepEqual(await h.call(), first)
+  assert.equal(h.calls.length, 1)
+  assert.equal(h.scopes.get(legacy)[0].result.length, 3)
+})
+
+test('requests exactly the eligible dish count up to ten and never includes over 120 candidates', async () => {
   const h = harness()
   assert.deepEqual(await h.call({}, 'bad-token'), { error: 'unauthorized' })
   const otherProvider = harness()
@@ -278,16 +295,23 @@ test('four sizes including an empty zone, no calls when disabled or unauthentica
   assert.equal(otherProvider.calls.length, 0)
   assert.equal((await h.call({ zone: 'Hà Nội' })).state, 'exhausted')
   assert.equal(h.calls.length, 0)
-  for (const count of [1, 2, 3, 27, 120]) {
+  for (const count of [1, 2, 3, 9, 10, 27, 120, 130]) {
     h.menu(catalog(count))
     const response = await h.call()
-    assert.equal(response.recommendations.length, Math.min(count, 3))
-    assert.equal(JSON.parse(h.calls.at(-1).input).candidates.length, count)
+    const expected = Math.min(count, 10)
+    const request = h.calls.at(-1)
+    const input = JSON.parse(request.input)
+    assert.equal(response.recommendations.length, expected)
+    assert.equal(input.requested_count, expected)
+    assert.equal(input.candidates.length, Math.min(count, 120))
+    const items = request.text.format.schema.properties.recommendations
+    assert.equal(items.minItems, expected)
+    assert.equal(items.maxItems, expected)
     assert.ok(response.recommendations.every(dish => /^dish\d+$/.test(dish.dish_id)))
   }
   h.disabled()
   assert.equal((await h.call()).state, 'fallback')
-  assert.equal(h.calls.length, 5)
+  assert.equal(h.calls.length, 8)
 })
 
 test('profile H refreshes, concurrent opens, reopen, actual history edits and account isolation', async () => {
@@ -295,9 +319,11 @@ test('profile H refreshes, concurrent opens, reopen, actual history edits and ac
   const responses = await Promise.all([h.call(), h.call()])
   const first = responses.find(r => r.state === 'ai')
   assert.ok(first)
+  assert.equal(first.recommendations.length, 10)
   assert.equal(h.calls.length, 1)
   assert.deepEqual(await h.call(), first)
   const next = await h.call({ refreshFrom: first.id })
+  assert.equal(next.recommendations.length, 3)
   assert.ok(h.finishes.every(call => call.p_result.every(pick => /^dish\d+$/.test(pick.dish_id))))
   assert.ok(next.recommendations.every(rec => !first.recommendations.some(item => item.dish_id === rec.dish_id)))
   assert.equal((await h.call({ refreshFrom: next.id })).state, 'exhausted')
@@ -333,18 +359,19 @@ test('an unavailable provider degrades safely and invalid model identifiers or d
     input_tokens_details: { cached_tokens: 500 }, output_tokens_details: { reasoning_tokens: 800 } } }, 'gpt-5.5').estimatedUsd, 0.03275)
 })
 
-test('browser selection uses valid model order and labels the existing fallback separately', async () => {
-  let response = { state: 'ai', id: A, recommendations: [{ dish_id: 'dish2', reason: 'Une idée.' }] }
+test('browser selection preserves the order of all ten legitimate model results and labels fallback separately', async () => {
+  const recommendations = Array.from({ length: 10 }, (_, i) => ({ dish_id: 'dish' + (12 - i), reason: 'Une idée.' }))
+  let response = { state: 'ai', id: A, recommendations }
   const builder = { select: () => builder, eq: () => builder, maybeSingle: async () => ({ data: null }) }
-  const client = { from: () => builder, rpc: async name => ({ data: name === 'helpeat_catalog' ? catalog(3) : habits }),
+  const client = { from: () => builder, rpc: async name => ({ data: name === 'helpeat_catalog' ? catalog(13) : habits }),
     functions: { invoke: async () => ({ data: response }) } }
   const { api } = createRealApi({}, 'https://example.test', client)
   const body = { ...target, zone: 'Khánh Hòa' }
-  assert.deepEqual((await api('today', 'POST', body)).suggestions.map(dish => [dish.id, dish.reason]), [['dish2', 'Une idée.']])
+  assert.deepEqual((await api('today', 'POST', body)).suggestions.map(dish => ({ dish_id: dish.id, reason: dish.reason })), recommendations)
   response = { state: 'ai', id: A, recommendations: [{ dish_id: 'missing', reason: 'Inventé' }] }
   const fallback = await api('today', 'POST', body)
   assert.equal(fallback.source, 'fallback')
-  assert.equal(fallback.suggestions.length, 3)
+  assert.equal(fallback.suggestions.length, 10)
   assert.ok(fallback.suggestions.every(dish => !dish.reason))
 })
 

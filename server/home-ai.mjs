@@ -1,3 +1,5 @@
+import { dailyRecommendationLimit } from '../public/catalog.mjs'
+
 export function homeAi(env) {
   const url = env.HOME_AI_BRIDGE_URL
   const secret = env.HELPEAT_BRIDGE_SECRET
@@ -16,7 +18,8 @@ export function homeAi(env) {
 }
 
 export async function rank(ai, kind, candidates, context) {
-  const fallback = candidates.slice(0, 3)
+  const limit = kind === 'daily' ? dailyRecommendationLimit : 3
+  const fallback = candidates.slice(0, limit)
   if (!ai || candidates.length < 2) return fallback
   const byId = new Map(candidates.map(item => [item.id, item]))
   try {
@@ -28,7 +31,7 @@ export async function rank(ai, kind, candidates, context) {
       })),
     })
     if (!Array.isArray(ids)) return fallback
-    const approved = [...new Set(ids)].map(id => byId.get(id)).filter(Boolean).slice(0, 3)
+    const approved = [...new Set(ids)].map(id => byId.get(id)).filter(Boolean).slice(0, limit)
     return approved.length ? approved : fallback
   } catch {
     return fallback

@@ -1,4 +1,5 @@
 import { nextMeal, notificationMeal, vietnamTime } from '../../../public/time.mjs'
+import { dailyRecommendationLimit } from '../../../public/catalog.mjs'
 import { compactProviderRequest, resolveCompactRecommendations } from './compact-request.mjs'
 import { checkedRecommendations, prepareRecommendationContext, prompt, providerRequest, usageMetrics } from './recommendation.mjs'
 
@@ -119,7 +120,7 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
       // Keep the historical GPT-5.5 key so a model switch reuses already-generated recommendations.
       const cacheSettings = { model: 'gpt-5.5', effort: settings.effort }
       const reservation = await rpc('helpeat_daily_ai_reserve_for_format', {
-        p_user: account.id, p_hash: await hash({ prompt, settings: cacheSettings, context }),
+        p_user: account.id, p_hash: await hash({ prompt, settings: cacheSettings, context, recommendationLimit: dailyRecommendationLimit }),
         p_refresh: uuid.test(body.refreshFrom) ? body.refreshFrom : null,
         p_meal: target.meal, p_model: settings.model, p_effort: settings.effort, p_candidates: context.candidates.length,
       }, true)

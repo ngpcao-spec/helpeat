@@ -1,6 +1,9 @@
 const meals = new Set(['breakfast', 'lunch', 'dinner'])
 const key = /^[a-zA-Z0-9_-]{1,96}$/
 
+export const dailyRecommendationLimit = 10
+export const dailyCandidateLimit = 120
+
 export function label(value, locale = 'vi') {
   return value[locale] || value.vi || value.fr
 }

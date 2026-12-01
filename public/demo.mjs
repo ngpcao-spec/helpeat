@@ -1,4 +1,4 @@
-import { dailyCandidates, demoCatalog, groupCandidates, inArea, label, normalize } from './catalog.mjs'
+import { dailyCandidates, dailyRecommendationLimit, demoCatalog, groupCandidates, inArea, label, normalize } from './catalog.mjs'
 import { initialTimes, nextMeal, vietnamTime } from './time.mjs'
 
 export const staticDemo = typeof __HELPEAT_STATIC_DEMO__ !== 'undefined' && __HELPEAT_STATIC_DEMO__
@@ -81,11 +81,15 @@ export function createDemoApi(storage) {
     }
     if (path === 'today') {
       const area = inArea(restaurants, body.zone)
-      const candidates = dailyCandidates(area, body.meal, entries, null, body.exclude)
-      return {
-        status: 'ready', hasArea: Boolean(body.zone), entry: matching ?? null,
-        suggestions: body.detailId ? candidates.filter(candidate => candidate.id === body.detailId) : candidates.slice(0, 3),
+      const candidates = dailyCandidates(area, body.meal, entries, null, [], Infinity)
+      const response = { status: 'ready', hasArea: Boolean(body.zone), entry: matching ?? null }
+      if (body.detailId) return { ...response, suggestions: candidates.filter(candidate => candidate.id === body.detailId) }
+      const fresh = candidates.filter(candidate => !body.exclude?.includes(candidate.id))
+      if (body.refresh && !fresh.length && candidates.length) {
+        return { ...response, exhausted: true, suggestions: candidates.filter(candidate => body.previousIds?.includes(candidate.id))
+          .slice(0, dailyRecommendationLimit) }
       }
+      return { ...response, suggestions: fresh.slice(0, dailyRecommendationLimit) }
     }
     if (path === 'outing') return {
       status: 'ready', suggestions: groupCandidates(inArea(restaurants, body.zone), body.party, body.budget, body.wish).slice(0, 3),
