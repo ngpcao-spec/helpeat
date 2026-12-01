@@ -7,14 +7,14 @@ const moveDate = (date, shift) => new Date(Date.parse(date) + shift * 86_400_000
 const columns = 'meal_date,meal_slot,status,helpeat_meal_items(position,name)'
 const publicErrors = new Set(['alreadyConfirmed', 'invalid', 'signInRequired'])
 
-async function bounded(operation) {
+async function bounded(operation, timeoutMs = 8000) {
   const controller = new AbortController()
   let timer
   const timeout = new Promise((_, fail) => {
     timer = setTimeout(() => {
       fail(new Error('serverUnavailable'))
       controller.abort()
-    }, 8000)
+    }, timeoutMs)
   })
   try {
     return await Promise.race([operation(controller.signal), timeout])
@@ -160,7 +160,7 @@ export function createRealApi(config, base, client = createClient(config.url, co
   }
 
   async function api(path, method, body = {}) {
-    if (path === 'session') return bounded(session)
+    if (path === 'session') return bounded(session, 30_000)
     if (path === 'catalog-status') {
       const { status, restaurants } = await getCatalog()
       return { catalog: status, zones: [...new Set(restaurants.map(place => place.zone).filter(Boolean))].sort() }

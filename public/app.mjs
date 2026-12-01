@@ -1475,17 +1475,28 @@ window.addEventListener('hashchange', () => {
   if (screen === 'outing') void loadOutingZones()
 })
 
+function showStartupRetry(message, role) {
+  renderChrome()
+  const url = new URL(location.href)
+  url.searchParams.set('helpeat-retry', String(Date.now()))
+  main.innerHTML = '<div role="' + role + '">' + empty('bowl', t(message), '') + '</div>'
+    + '<a class="button secondary" href="' + esc(url.href) + '">' + t('retry') + '</a>'
+}
+
 async function initialize() {
   if (realMode && !outingPilot && search.get('mode') === 'pilot') document.querySelector('link[rel="manifest"]').href = './manifest-pilot.webmanifest'
   let callback
+  let waiting
   try {
     if (outingPilot && !realMode) throw new Error('outingUnavailable')
     if (realMode) {
       const { createRealApi, googleReturn } = await import('./supabase.mjs')
       callback = googleReturn(location.href)
       realClient = createRealApi(realConfig, new URL(location.pathname, location.origin))
+      waiting = setTimeout(() => showStartupRetry('serverSlow', 'status'), 8000)
     }
     state.session = await api('session')
+    clearTimeout(waiting)
     if (callback) {
       history.replaceState(history.state, '', callback.href)
       if (!state.session.account && !state.session.authenticationError) {
@@ -1535,12 +1546,9 @@ async function initialize() {
         && state.session.zones.length) void geolocate()
     }
   } catch (error) {
+    clearTimeout(waiting)
     if (callback && !['serverUnavailable', 'offline'].includes(error.message)) history.replaceState(history.state, '', callback.href)
-    renderChrome()
-    const url = new URL(location.href)
-    url.searchParams.set('helpeat-retry', String(Date.now()))
-    main.innerHTML = empty('bowl', t(error.message), '')
-      + '<a class="button secondary" href="' + esc(url.href) + '">' + t('retry') + '</a>'
+    showStartupRetry(error.message, 'alert')
   }
 }
 

@@ -156,6 +156,44 @@ test('public sign-in accepts new and existing Google accounts and signs out only
   assert.equal((await real.api('session')).authenticationError, 'signInRequired')
 })
 
+test('a slow startup can still restore a verified Google session after eight seconds', async context => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  const profileRequested = Promise.withResolvers()
+  const profile = Promise.withResolvers()
+  const client = {
+    from: table => ({
+      select() { return this },
+      eq() { return this },
+      async maybeSingle() {
+        if (table !== 'helpeat_profiles') return { data: null }
+        profileRequested.resolve()
+        return profile.promise
+      },
+    }),
+    auth: {
+      getSession: async () => ({ data: { session: { user: { id: userA } } } }),
+      getClaims: async () => ({ data: { claims: claims(userA) } }),
+    },
+  }
+  const real = createRealApi({}, 'https://ngpcao-spec.github.io/helpeat/', client)
+  const opening = real.api('session')
+  await profileRequested.promise
+  context.mock.timers.tick(15_000)
+  profile.resolve({ data: { locale: 'fr', zone: 'Nha Trang' } })
+  const { account } = await opening
+  assert.equal(account.id, userA)
+  assert.equal(account.preferences.zone, 'Nha Trang')
+})
+
+test('startup stops waiting when Supabase has not answered after thirty seconds', async context => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  const client = { auth: { getSession: () => new Promise(() => {}) } }
+  const real = createRealApi({}, 'https://ngpcao-spec.github.io/helpeat/', client)
+  const failure = assert.rejects(real.api('session'), { message: 'serverUnavailable' })
+  context.mock.timers.tick(30_000)
+  await failure
+})
+
 test('the restaurant pilot checks server access and uses its own OAuth callback', async () => {
   const base = 'https://ngpcao-spec.github.io/helpeat/pilot-v12/'
   let id = userB
