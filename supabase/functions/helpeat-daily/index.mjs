@@ -1,7 +1,8 @@
 import { mealServiceTime, nextMeal, notificationMeal, restaurantHoursAt, vietnamTime } from '../../../public/time.mjs'
 import { dailyRecommendationLimit, dailyRecommendationVersion } from '../../../public/catalog.mjs'
 import { compactProviderRequest, resolveCompactRecommendations } from './compact-request.mjs'
-import { checkedRecommendations, prepareRecommendationContext, prompt, providerRequest, usageMetrics } from './recommendation.mjs'
+import { dailyCacheKey, serviceMinute } from './preparation.mjs'
+import { checkedRecommendations, prepareRecommendationContext, providerRequest, usageMetrics } from './recommendation.mjs'
 
 const origin = 'https://ngpcao-spec.github.io'
 const providerUrl = 'https://api.openai.com/v1/responses'
@@ -42,17 +43,20 @@ async function requestBody(request) {
 
 function validCoordinates(value) {
   return Number.isFinite(value?.lat) && Math.abs(value.lat) <= 90
-    && Number.isFinite(value.lng) && Math.abs(value.lng) <= 180 ? { lat: value.lat, lng: value.lng } : null
-}
-
-async function hash(value) {
-  const bytes = new TextEncoder().encode(JSON.stringify(value))
-  const digest = await crypto.subtle.digest('SHA-256', bytes)
-  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+    && Number.isFinite(value.lng) && Math.abs(value.lng) <= 180
+    ? { lat: Math.round(value.lat * 1000) / 1000, lng: Math.round(value.lng * 1000) / 1000 } : null
 }
 
 export function createHandler(env, network = fetch, clock = () => new Date()) {
   return async function handle(request) {
+    const startedAt = performance.now()
+    const ms = from => Math.round((performance.now() - from) * 1000) / 1000
+    const timings = { authMs: 0, catalogueMs: 0, historyMs: 0, habitsMs: 0, selectionMs: 0,
+      preparedLookupMs: 0, preparedValidationMs: 0, reservationMs: 0, aiMs: 0, saveMs: 0, preparedUsed: false }
+    const measure = async (field, action) => {
+      const start = performance.now()
+      try { return await action() } finally { timings[field] += ms(start) }
+    }
     if (request.headers.has('origin') && request.headers.get('origin') !== origin) return reply({ error: 'origin' }, 403)
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers })
     if (request.method !== 'POST') return reply({ error: 'method' }, 405)
@@ -62,6 +66,7 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return reply({ error: 'invalid' }, 400)
     const zone = typeof body.zone === 'string' ? body.zone.trim().slice(0, 150) : ''
     const coordinates = validCoordinates(body.coordinates)
+    const locale = body.locale === 'fr' ? 'fr' : 'vi'
     const current = clock()
     let target = nextMeal(current)
     const today = vietnamTime(current).date
@@ -79,14 +84,15 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
     const rpc = async (name, data, admin = false) => {
       const response = await supabase('/rest/v1/rpc/' + name, admin ? service : anon, admin ? 'Bearer ' + service : auth, data)
       if (!response.ok) throw new Error('database')
-      return response.json()
+      return response.status === 204 ? null : response.json()
     }
 
     try {
-      const identity = await supabase('/auth/v1/user', anon, auth)
-      if (!identity.ok) return reply({ error: 'unauthorized' }, 401)
-      const account = await identity.json()
-      if (!uuid.test(account.id) || account.is_anonymous || await rpc('helpeat_google_user', {}) !== account.id) {
+      const [account, googleUser] = await measure('authMs', () => Promise.all([
+        supabase('/auth/v1/user', anon, auth).then(identity => identity.ok ? identity.json() : null),
+        rpc('helpeat_google_user', {}).catch(() => null),
+      ]))
+      if (!uuid.test(account?.id) || account.is_anonymous || googleUser !== account.id) {
         return reply({ error: 'unauthorized' }, 401)
       }
       if (body.recommendationVersion !== dailyRecommendationVersion || !zone && !coordinates) return reply({ state: 'fallback' })
@@ -99,25 +105,60 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
         target = times && notificationMeal({ date: body.date, meal: body.meal }, times, current)
         if (!target) return reply({ state: 'fallback' })
       }
-      const settings = await rpc('helpeat_daily_ai_config', { p_user: account.id }, true)
       const key = env('OPENAI_API_KEY')?.trim()
-      if (!settings || !key) return reply({ state: 'fallback' })
-      const query = new URLSearchParams({
-        select: 'meal_date,meal_slot,status,helpeat_meal_items(position,name)',
-        user_id: 'eq.' + account.id, status: 'eq.confirmed', order: 'meal_date.desc,meal_slot.asc',
-      })
-      query.append('meal_date', 'gte.' + dateBefore(today, 179))
-      query.append('meal_date', 'lte.' + today)
-      const [catalog, habits, mealsResponse] = await Promise.all([
-        rpc('helpeat_catalog', {}), rpc('helpeat_habits', {}),
-        supabase('/rest/v1/helpeat_meals?' + query, anon, auth),
+      if (!key) return reply({ state: 'fallback' })
+      const serviceTime = mealServiceTime(target, current)
+      const refresh = uuid.test(body.refreshFrom) ? body.refreshFrom : null
+      const [settings, savedPreparation] = await Promise.all([
+        rpc('helpeat_daily_ai_config', { p_user: account.id }, true),
+        measure('preparedLookupMs', () => rpc('helpeat_daily_prepared', {
+          p_user: account.id, p_date: target.date, p_meal: target.meal, p_location: { zone, coordinates },
+          p_locale: locale, p_minute: serviceMinute(serviceTime.time), p_version: dailyRecommendationVersion,
+          p_refresh: Boolean(refresh),
+        }, true)).catch(() => null),
       ])
-      if (!mealsResponse.ok) return reply({ state: 'fallback' })
-      const { context, restaurantIdsByDish, restaurantHoursByDish } = prepareRecommendationContext({
-        catalog, habits, meals: await mealsResponse.json(), target, today, zone, coordinates, locale: body.locale,
-        serviceTime: mealServiceTime(target, current),
-      })
-      if (!context.candidates.length) return reply({ state: 'exhausted' })
+      if (!settings) return reply({ state: 'fallback' })
+      timings.catalogueMs += savedPreparation?.catalogueMs ?? 0
+      timings.historyMs += savedPreparation?.historyMs ?? 0
+      timings.preparedValidationMs += savedPreparation?.validationMs ?? 0
+      const prepared = savedPreparation?.prepared
+      const checkedMinute = serviceMinute(mealServiceTime(target, clock()).time)
+      const warm = !refresh && prepared?.model === settings.model && prepared.effort === settings.effort
+        && prepared.validFrom <= checkedMinute && checkedMinute < prepared.validUntil
+      let context, restaurantIdsByDish, restaurantHoursByDish, contextHash
+      if (warm) {
+        context = { candidates: prepared.candidates }
+        restaurantIdsByDish = new Map(prepared.restaurantIds)
+        restaurantHoursByDish = new Map(prepared.restaurantHours)
+        contextHash = prepared.hash
+      }
+      const readSelection = async () => {
+        const query = new URLSearchParams({
+          select: 'meal_date,meal_slot,status,helpeat_meal_items(position,name)',
+          user_id: 'eq.' + account.id, status: 'eq.confirmed', order: 'meal_date.desc,meal_slot.asc',
+        })
+        query.append('meal_date', 'gte.' + dateBefore(today, 179))
+        query.append('meal_date', 'lte.' + today)
+        const [catalog, habits, meals] = await Promise.all([
+          savedPreparation?.catalog ?? measure('catalogueMs', () => rpc('helpeat_catalog', {})),
+          measure('habitsMs', () => rpc('helpeat_habits', {})),
+          savedPreparation?.meals ?? measure('historyMs', async () => {
+            const response = await supabase('/rest/v1/helpeat_meals?' + query, anon, auth)
+            if (!response.ok) throw Error('history')
+            return response.json()
+          }),
+        ])
+        return measure('selectionMs', async () => {
+          const selection = prepareRecommendationContext({ catalog, habits, meals, target, today, zone, coordinates,
+            locale, serviceTime: mealServiceTime(target, clock()) })
+          return {
+            ...selection, contextHash: selection.context.candidates.length
+              ? await dailyCacheKey(selection.context, selection.restaurantIdsByDish, settings.effort) : null,
+          }
+        })
+      }
+      if (!warm) ({ context, restaurantIdsByDish, restaurantHoursByDish, contextHash } = await readSelection())
+      if (!contextHash) return reply({ state: 'exhausted' })
       const selectedAddressesAreEligible = recommendations => {
         const serviceTime = mealServiceTime(target, clock())
         return Array.isArray(recommendations) && recommendations.length > 0
@@ -129,38 +170,43 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
               && restaurantHoursAt(restaurantHoursByDish.get(pick.dish_id), serviceTime) !== 'closed'
           })
       }
-      // Keep the historical GPT-5.5 key so a model switch reuses already-generated recommendations.
-      const cacheSettings = { model: 'gpt-5.5', effort: settings.effort }
-      const reservation = await rpc('helpeat_daily_ai_reserve_for_format', {
-        p_user: account.id, p_hash: await hash({ cacheVersion: dailyRecommendationVersion, prompt, settings: cacheSettings, context,
-          primaryRestaurants: [...restaurantIdsByDish], recommendationLimit: dailyRecommendationLimit }),
-        p_refresh: uuid.test(body.refreshFrom) ? body.refreshFrom : null,
+      const reservation = await measure('reservationMs', () => rpc('helpeat_daily_ai_reserve_for_format', {
+        p_user: account.id, p_hash: contextHash, p_refresh: refresh,
         p_meal: target.meal, p_model: settings.model, p_effort: settings.effort, p_candidates: context.candidates.length,
-      }, true)
+      }, true))
       if (reservation.state === 'success') return selectedAddressesAreEligible(reservation.result)
         ? reply({ state: 'ai', id: reservation.id, recommendations: reservation.result }) : reply({ state: 'fallback' })
       if (reservation.state === 'exhausted') return reply({ state: 'exhausted' })
       if (reservation.state !== 'reserved') return reply({ state: 'fallback' })
 
       const excluded = new Set(reservation.excluded)
-      const available = { ...context, candidates: context.candidates.filter(dish => !excluded.has(dish.dish_id)) }
       const started = performance.now()
       let recommendations = null
       let usage = null
       let errorCode = 'invalid_request_context'
       try {
-        const compact = reservation.format_version === 'compact_v1'
-          ? compactProviderRequest(available, restaurantIdsByDish, settings)
-          : null
+        const reuse = warm && reservation.format_version === 'compact_v1' && !excluded.size
+        if (warm && !reuse) {
+          const live = await readSelection()
+          if (live.contextHash !== contextHash) throw Error('prepared_reservation_mismatch')
+          ;({ context, restaurantIdsByDish, restaurantHoursByDish } = live)
+        }
+        timings.preparedUsed = reuse
+        const available = { ...context, candidates: context.candidates.filter(dish => !excluded.has(dish.dish_id)) }
+        const compact = reuse ? { ...prepared.compact, dishIds: new Map(prepared.compact.dishIds) }
+          : reservation.format_version === 'compact_v1'
+            ? await measure('selectionMs', () => compactProviderRequest(available, restaurantIdsByDish, settings)) : null
         const providerBody = compact?.body ?? providerRequest(available, settings)
         errorCode = 'provider_unavailable'
-        const upstream = await network(providerUrl, {
-          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(95000),
-          headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-          body: JSON.stringify(providerBody),
+        const { upstream, answer } = await measure('aiMs', async () => {
+          const upstream = await network(providerUrl, {
+            method: 'POST', redirect: 'error', signal: AbortSignal.timeout(95000),
+            headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+            body: JSON.stringify(providerBody),
+          })
+          return { upstream, answer: upstream.ok ? await upstream.json() : null }
         })
         if (upstream.ok) {
-          const answer = await upstream.json()
           usage = usageMetrics(answer, settings.model)
           const output = answer.output?.flatMap(item => item.content ?? []).find(item => item.type === 'output_text')?.text
           errorCode = 'invalid_response'
@@ -184,10 +230,17 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
       } catch {
         // The technical log records only the outcome code and usage supplied by the provider.
       }
-      const saved = await rpc('helpeat_daily_ai_finish', {
+      const saved = await measure('saveMs', () => rpc('helpeat_daily_ai_finish', {
         p_run: reservation.id, p_result: recommendations, p_usage: usage,
         p_duration: Math.round(performance.now() - started), p_error: recommendations ? null : errorCode,
-      }, true)
+      }, true))
+      if (saved) {
+        const metrics = rpc('helpeat_daily_record_timings', {
+          p_run: reservation.id, p_timings: { ...timings, totalMs: ms(startedAt) },
+        }, true).catch(() => null)
+        if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(metrics)
+        else await metrics
+      }
       return recommendations && saved
         ? reply({ state: 'ai', id: reservation.id, recommendations })
         : reply({ state: 'fallback' })

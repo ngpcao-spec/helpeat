@@ -27,6 +27,14 @@ Explique chaque choix en une phrase courte, naturelle et personnalisée, dans la
 
 Le second message contient le JSON du contexte de l’utilisateur. En mode compact, chaque restaurant est décrit une fois. Les candidats référencent les restaurants par des identifiants courts et les prix restent sur chaque association plat–restaurant. Le serveur traduit les identifiants courts des plats en UUID avant de mettre le résultat en cache. [Générateur du prompt et du schéma](functions/helpeat-daily/recommendation.mjs) · [Sérialisation compacte](functions/helpeat-daily/compact-request.mjs)
 
+## Préparation avant les repas
+
+Le travail Cron `helpeat-daily-preparation` est indépendant des notifications. Il repère les consultations récentes de la recommandation quotidienne et prépare le JSON compact cinq minutes avant l’heure par défaut ou personnalisée. Un passage tardif peut rattraper l’échéance à quatre minutes. Le worker signé n’appelle que Supabase. La préparation expire deux heures après le rappel et les données d’activité expirent après sept jours. L’effacement des données personnelles supprime les deux.
+
+À l’ouverture, la préparation n’est réutilisée que si la date, la plage horaire, le rappel configuré, la zone, la langue, le journal confirmé et le catalogue correspondent. La réservation habituelle sert d’abord une recommandation IA déjà mise en cache. Pour un nouveau calcul, elle réutilise le JSON préparé ou reconstruit la présélection si nécessaire. Le renouvellement recalcule le contexte sans les recommandations déjà proposées.
+
+Les nouveaux appels enregistrent dans `private.helpeat_daily_ai_runs.server_timings` les durées d’authentification, de lecture du catalogue, du journal et des habitudes, de présélection, de récupération et de validation, de réservation, d’IA, d’enregistrement et le total serveur. `preparedUsed` indique l’utilisation du précalcul. Les validations du catalogue et du journal sont comprises dans le temps de récupération lorsque la lecture se fait dans la même requête SQL.
+
 ## Activation après validation
 
 Préparer le frontend et la fonction `helpeat-daily` pour la même fenêtre de déploiement. L’identifiant de version empêche un ancien client de recevoir une justification de la nouvelle fonction avec son ancien choix d’adresse. Appliquer la configuration Terra Low à la ligne existante pendant cette fenêtre. Cette opération concerne uniquement les recommandations quotidiennes. Aucun changement de schéma n’est requis.
