@@ -169,6 +169,8 @@ select {
 .suggestion:hover { background: #342b22; }
 .suggestion-info { overflow-wrap: anywhere; }
 .suggestion-info small { display: block; margin-top: .25rem; }
+.suggestion-rating .google-rating { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .4rem; margin-block: .2rem; }
+.suggestion-rating .google-rating small { margin: 0; }
 .suggestion-price { display: block; margin-top: .15rem; color: var(--accent); font-size: .875rem; }
 .suggestion-reason { margin-top: .3rem; }
 .suggestion-thumbnail { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 9px; }
@@ -300,15 +302,15 @@ body:has(.outing-result-group) #nav { background: #24211d; }
 }
 .outing-global-score small { display: block; margin-top: .25rem; font-size: .68rem; letter-spacing: .045em; }
 .outing-global-score > .icon { width: 1.45rem; height: 1.45rem; fill: #e8b980; stroke: #e8b980; }
-.outing-google-rating { color: #ead3b0; font-size: .75rem; line-height: 1.35; }
-.outing-global-score + .outing-google-rating { margin-top: .4rem; padding-top: .35rem; border-top: 1px solid var(--outing-border); }
-.outing-google-rating small { display: block; color: #d1c2b2; font-size: .7rem; }
-.outing-google-rating > div, .outing-google-stars { display: flex; align-items: center; }
-.outing-google-rating > div { gap: .25rem; white-space: nowrap; }
-.outing-google-stars { gap: .02rem; }
-.outing-google-star { position: relative; display: inline-flex; color: #827669; }
-.outing-google-star .icon { width: .86rem; height: .86rem; fill: currentColor; stroke: none; }
-.outing-google-star > span {
+.google-rating { color: #ead3b0; font-size: .75rem; line-height: 1.35; }
+.outing-global-score + .google-rating { margin-top: .4rem; padding-top: .35rem; border-top: 1px solid var(--outing-border); }
+.google-rating small { display: block; color: #d1c2b2; font-size: .7rem; }
+.google-rating > div, .google-stars { display: flex; align-items: center; }
+.google-rating > div { gap: .25rem; white-space: nowrap; }
+.google-stars { gap: .02rem; }
+.google-star { position: relative; display: inline-flex; color: #827669; }
+.google-star .icon { width: .86rem; height: .86rem; fill: currentColor; stroke: none; }
+.google-star > span {
   position: absolute; inset: 0; display: flex; color: #f5bf50;
   clip-path: inset(0 calc(100% - var(--star-fill)) 0 0);
 }

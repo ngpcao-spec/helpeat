@@ -148,7 +148,7 @@ export function createRealApi(config, base, client = createClient(config.url, co
       const response = await error.context?.json?.().catch(() => null)
       throw new Error(response?.error ?? 'outingUnavailable')
     }
-    if (path === 'outing-google-ratings' && method === 'POST') {
+    if (path === 'google-ratings' && method === 'POST') {
       return unwrap(await client.rpc('helpeat_outing_google_ratings', { p_establishment_ids: body.ids }))
     }
     if (path === 'push' && method === 'POST') {

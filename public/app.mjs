@@ -237,6 +237,7 @@ function dailySuggestions() {
     return '<a class="suggestion" href="#dish/' + esc(dish.id) + '"' + tracking + '>'
       + suggestionMedia(dish, first)
       + '<div class="suggestion-info"><h3>' + esc(name(dish.name)) + '</h3><p>' + esc(name(first.name)) + '</p>'
+      + '<div class="suggestion-rating" data-google-rating="' + esc(first.id) + '">' + googleRating(first.googleRating) + '</div>'
       + (first.dishSource === 'restaurant_name' ? '<small>' + t('namedSpecialtyAvailability') + '</small>' : '')
       + (first.price == null ? '' : '<strong class="suggestion-price">' + esc(priceRange(first)) + '</strong>')
       + (dish.reason ? '<p class="suggestion-reason">' + esc(dish.reason) + '</p>' : '')
@@ -423,16 +424,16 @@ function openOutingReport(id) {
     + outingReportPoints('outingNegative', report.negative, true) + '</div>')
 }
 
-function outingGoogleRating(rating) {
+function googleRating(rating) {
   if (!Number.isFinite(rating) || rating < 1 || rating > 5) return ''
   const number = new Intl.NumberFormat(lang(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(rating)
   const star = icon('star')
   const stars = Array.from({ length: 5 }, (_, index) => {
     const fill = Math.round(100 * Math.max(0, Math.min(1, rating - index)))
-    return '<span class="outing-google-star" style="--star-fill:' + fill + '%">' + star + '<span>' + star + '</span></span>'
+    return '<span class="google-star" style="--star-fill:' + fill + '%">' + star + '<span>' + star + '</span></span>'
   }).join('')
-  return '<div class="outing-google-rating"><small>Google Maps</small><div><b>' + esc(number) + '/5</b>'
-    + '<span class="outing-google-stars" aria-hidden="true">' + stars + '</span></div></div>'
+  return '<div class="google-rating"><small>Google Maps</small><div><b>' + esc(number) + '/5</b>'
+    + '<span class="google-stars" aria-hidden="true">' + stars + '</span></div></div>'
 }
 
 function outingV12Card(place) {
@@ -457,10 +458,10 @@ function outingV12Card(place) {
     + (place.photo ? '<img class="outing-photo" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'
       + esc(place.photo) + '" alt="">' : '') + '<h3>' + esc(place.name) + '</h3></div>'
     + '<div class="outing-card-body"><div class="outing-overview"><div class="outing-overview-top">'
-    + '<div class="outing-ratings" data-outing-rating="' + esc(place.id) + '">'
+    + '<div class="outing-ratings" data-google-rating="' + esc(place.id) + '">'
     + (place.score == null ? '' : '<div class="outing-global-score">' + icon('star') + '<div><strong>'
       + esc(formatOutingScore(place.score)) + '</strong><small>HOME Reviews</small></div></div>')
-    + outingGoogleRating(place.googleRating) + '</div>'
+    + googleRating(place.googleRating) + '</div>'
     + '<div class="outing-location">'
     + (distance ? '<p>' + icon('pin') + '<strong>' + esc(distance) + '</strong></p>' : '')
     + (place.address ? '<p>' + icon('map') + '<span>' + esc(place.address) + '</span></p>' : '')
@@ -538,24 +539,22 @@ async function requestOuting(body) {
   return data
 }
 
-async function loadOutingGoogleRatings({ main: primary = [], alternatives = [] }) {
-  const places = [...primary, ...alternatives]
-  if (!productionOuting || !places.length) return
+async function loadGoogleRatings(places, currentPlaces) {
+  if (!places.length) return
+  const requested = new Map(places.map(place => [place.id, place]))
   let rows
   try {
-    rows = await api('outing-google-ratings', 'POST', { ids: places.map(place => place.id) })
+    rows = await api('google-ratings', 'POST', { ids: [...requested.keys()] })
   } catch {
     return
   }
   const scores = new Map(rows.map(row => [row.establishment_id, row.rating]))
-  const requested = new Map(places.map(place => [place.id, place]))
   for (const place of places) place.googleRating = scores.get(place.id)
-  if (route().screen !== 'outing') return
-  const current = new Set([...(state.outing?.main ?? []), ...(state.outing?.alternatives ?? [])])
-  for (const group of main.querySelectorAll('[data-outing-rating]')) {
-    const place = requested.get(group.dataset.outingRating)
-    if (current.has(place) && !group.querySelector('.outing-google-rating')) {
-      group.insertAdjacentHTML('beforeend', outingGoogleRating(place.googleRating))
+  const current = new Set(currentPlaces())
+  for (const group of main.querySelectorAll('[data-google-rating]')) {
+    const place = requested.get(group.dataset.googleRating)
+    if (current.has(place) && !group.querySelector('.google-rating')) {
+      group.insertAdjacentHTML('beforeend', googleRating(place.googleRating))
     }
   }
 }
@@ -600,7 +599,8 @@ async function searchOutingV12(values, more = false, trigger) {
     state.outingPosition = origin
     state.outing = previous ? { ...data, source: previous.source === data.source ? data.source : 'mixed',
       main: [...previous.main,...data.main], alternatives: [...previous.alternatives,...data.alternatives] } : data
-    void loadOutingGoogleRatings(data)
+    if (productionOuting) void loadGoogleRatings([...(data.main ?? []), ...(data.alternatives ?? [])],
+      () => route().screen === 'outing' ? [...(state.outing?.main ?? []), ...(state.outing?.alternatives ?? [])] : [])
   } catch (error) {
     if (previous) announce(t(error.message), true)
     else state.outing = { error: error.message }
@@ -768,6 +768,10 @@ async function daily(exclude = false) {
       }
       if (realMode && !detailId) data.recommendationTarget = target
       state.daily = data
+      if (realMode && !detailId && data.suggestions?.length) {
+        void loadGoogleRatings(data.suggestions.map(dish => dish.restaurants[0]),
+          () => route().screen === 'today' ? state.daily?.suggestions?.map(dish => dish.restaurants[0]) ?? [] : [])
+      }
     }
   } catch (error) {
     if (request === state.dailyRequest) state.daily = { error: error.message }
