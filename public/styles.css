@@ -286,16 +286,27 @@ body:has(.outing-result-group) #nav { background: #24211d; }
 .outing-overview-bottom {
   margin-top: .65rem; border-top: 1px solid var(--outing-border); padding-top: .55rem;
 }
-.outing-global-score {
-  display: flex; align-items: center; gap: .45rem; border-right: 1px solid var(--outing-border);
-  padding-right: .75rem; color: #f7dab1;
-}
+.outing-ratings { border-inline-end: 1px solid var(--outing-border); padding-inline-end: .75rem; }
+.outing-ratings:empty { display: none; }
+.outing-global-score { display: flex; align-items: center; gap: .45rem; color: #f7dab1; }
 .outing-global-score strong {
   display: block; font: 600 clamp(1.55rem, 5vw, 2.25rem)/1 var(--display);
   white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 .outing-global-score small { display: block; margin-top: .25rem; font-size: .68rem; letter-spacing: .045em; }
 .outing-global-score > .icon { width: 1.45rem; height: 1.45rem; fill: #e8b980; stroke: #e8b980; }
+.outing-google-rating { color: #ead3b0; font-size: .75rem; line-height: 1.35; }
+.outing-global-score + .outing-google-rating { margin-top: .4rem; padding-top: .35rem; border-top: 1px solid var(--outing-border); }
+.outing-google-rating small { display: block; color: #d1c2b2; font-size: .7rem; }
+.outing-google-rating > div, .outing-google-stars { display: flex; align-items: center; }
+.outing-google-rating > div { gap: .25rem; white-space: nowrap; }
+.outing-google-stars { gap: .02rem; }
+.outing-google-star { position: relative; display: inline-flex; color: #827669; }
+.outing-google-star .icon { width: .86rem; height: .86rem; fill: currentColor; stroke: none; }
+.outing-google-star > span {
+  position: absolute; inset: 0; display: flex; color: #f5bf50;
+  clip-path: inset(0 calc(100% - var(--star-fill)) 0 0);
+}
 .outing-location { display: grid; gap: .22rem; flex: 1 1 8rem; min-width: 0; }
 .outing-location p, .outing-overview-bottom > p, .outing-hours p, .outing-hours summary, .outing-practical p {
   display: flex; align-items: flex-start; gap: .45rem; min-width: 0;

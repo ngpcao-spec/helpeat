@@ -5,7 +5,20 @@ alter table public.establishments
   add column google_maps_url text,
   add column photo_url text,
   add column address text,
+  add column rating numeric,
+  add column total_reviews integer,
   add column active boolean not null default true;
+
+create table public.establishment_snapshots (
+  id uuid primary key default gen_random_uuid(),
+  establishment_id uuid not null references public.establishments(id),
+  organization_id uuid not null,
+  captured_at timestamptz not null,
+  rating numeric,
+  total_reviews integer
+);
+alter table public.establishment_snapshots enable row level security;
+revoke all on public.establishment_snapshots from public, anon, authenticated;
 
 create function private.dish_key(p text) returns text language sql immutable set search_path='' as $$
  select btrim(regexp_replace(lower(translate(regexp_replace(pg_catalog.normalize(coalesce(p,''),'NFD'),U&'[\0300-\036f]','','g'),'Đđ','Dd')),'[^[:alnum:]]+',' ','g'))

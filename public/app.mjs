@@ -423,6 +423,18 @@ function openOutingReport(id) {
     + outingReportPoints('outingNegative', report.negative, true) + '</div>')
 }
 
+function outingGoogleRating(rating) {
+  if (!Number.isFinite(rating) || rating < 1 || rating > 5) return ''
+  const number = new Intl.NumberFormat(lang(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(rating)
+  const star = icon('star')
+  const stars = Array.from({ length: 5 }, (_, index) => {
+    const fill = Math.round(100 * Math.max(0, Math.min(1, rating - index)))
+    return '<span class="outing-google-star" style="--star-fill:' + fill + '%">' + star + '<span>' + star + '</span></span>'
+  }).join('')
+  return '<div class="outing-google-rating"><small>Google Maps</small><div><b>' + esc(number) + '/5</b>'
+    + '<span class="outing-google-stars" aria-hidden="true">' + stars + '</span></div></div>'
+}
+
 function outingV12Card(place) {
   const distance = place.distanceKm == null ? '' : new Intl.NumberFormat(lang(), {
     style: 'unit', unit: 'kilometer', maximumFractionDigits: 1,
@@ -445,8 +457,10 @@ function outingV12Card(place) {
     + (place.photo ? '<img class="outing-photo" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'
       + esc(place.photo) + '" alt="">' : '') + '<h3>' + esc(place.name) + '</h3></div>'
     + '<div class="outing-card-body"><div class="outing-overview"><div class="outing-overview-top">'
+    + '<div class="outing-ratings" data-outing-rating="' + esc(place.id) + '">'
     + (place.score == null ? '' : '<div class="outing-global-score">' + icon('star') + '<div><strong>'
       + esc(formatOutingScore(place.score)) + '</strong><small>HOME Reviews</small></div></div>')
+    + outingGoogleRating(place.googleRating) + '</div>'
     + '<div class="outing-location">'
     + (distance ? '<p>' + icon('pin') + '<strong>' + esc(distance) + '</strong></p>' : '')
     + (place.address ? '<p>' + icon('map') + '<span>' + esc(place.address) + '</span></p>' : '')
@@ -524,6 +538,28 @@ async function requestOuting(body) {
   return data
 }
 
+async function loadOutingGoogleRatings({ main: primary = [], alternatives = [] }) {
+  const places = [...primary, ...alternatives]
+  if (!productionOuting || !places.length) return
+  let rows
+  try {
+    rows = await api('outing-google-ratings', 'POST', { ids: places.map(place => place.id) })
+  } catch {
+    return
+  }
+  const scores = new Map(rows.map(row => [row.establishment_id, row.rating]))
+  const requested = new Map(places.map(place => [place.id, place]))
+  for (const place of places) place.googleRating = scores.get(place.id)
+  if (route().screen !== 'outing') return
+  const current = new Set([...(state.outing?.main ?? []), ...(state.outing?.alternatives ?? [])])
+  for (const group of main.querySelectorAll('[data-outing-rating]')) {
+    const place = requested.get(group.dataset.outingRating)
+    if (current.has(place) && !group.querySelector('.outing-google-rating')) {
+      group.insertAdjacentHTML('beforeend', outingGoogleRating(place.googleRating))
+    }
+  }
+}
+
 async function loadOutingZones() {
   if (!productionOuting && !localOuting && !outingPilot || state.outingZones || state.outingAccess === 'loading'
     || state.outingAccess === 'denied') return
@@ -564,6 +600,7 @@ async function searchOutingV12(values, more = false, trigger) {
     state.outingPosition = origin
     state.outing = previous ? { ...data, source: previous.source === data.source ? data.source : 'mixed',
       main: [...previous.main,...data.main], alternatives: [...previous.alternatives,...data.alternatives] } : data
+    void loadOutingGoogleRatings(data)
   } catch (error) {
     if (previous) announce(t(error.message), true)
     else state.outing = { error: error.message }

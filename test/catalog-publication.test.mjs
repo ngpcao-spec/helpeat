@@ -51,6 +51,7 @@ before(async () => {
   await db.exec(await read('../supabase/migrations/20261127020246_helpeat_daily_ai.sql'))
   await db.exec(await read('../supabase/migrations/20261129005603_helpeat_public_release.sql'))
   await db.exec(await read('../supabase/migrations/20261130004606_helpeat_recommendation_statistics.sql'))
+  await db.exec(await read('../supabase/migrations/20261201003139_helpeat_outing_google_ratings.sql'))
   await query('insert into auth.users (id) values ($1),($2),($3)', [owner, googleA, googleB])
   const [{ id: org }] = (await query('select id from public.organizations where created_by=$1', [owner])).rows
   await query("insert into private.dish_names values ($1,'Phở'),($2,'Bún'),($3,'Cơm')", [phoDish, bunDish, disabledDish])
@@ -86,6 +87,41 @@ before(async () => {
   await query(`insert into public.restaurant_recommendation_sheets
     values ($1,$2,5.421,'{"scale":[0,6],"private":"NEVER-EXPORT"}','2026-02-01','vi',false),
     ($3,$2,6,'{"scale":[0,6]}','2026-02-01','vi',true)`, [places[0], org, places[1]])
+})
+
+test('serves the latest known Google rating to Google users without exposing HOME Reviews snapshots', async () => {
+  const readRatings = async (ids = places) => (await query(
+    'select * from public.helpeat_outing_google_ratings($1::uuid[]) order by establishment_id', [ids],
+  )).rows
+  await query('update public.establishments set rating=4.1,total_reviews=12 where id=any($1::uuid[])', [places.slice(0, 2)])
+  await query(`insert into public.establishment_snapshots (establishment_id,organization_id,captured_at,rating,total_reviews)
+    select e.id,e.organization_id,s.date::timestamptz,s.rating,s.reviews
+    from public.establishments e cross join (values
+      ('2026-11-01',4.4,30), ('2026-11-02',4.7,42), ('2026-11-03',0,0)
+    ) s(date,rating,reviews) where e.id=$1`, [places[0]])
+  try {
+    await asRole('anon', {}, () => assert.rejects(() => readRatings(), /permission denied/))
+    await asRole('authenticated', { sub: googleA, app_metadata: { provider: 'github' },
+      amr: [{ method: 'oauth' }] }, () => assert.rejects(() => readRatings(), /signInRequired/))
+    for (const user of [googleA, googleB]) {
+      await asRole('authenticated', googleClaims(user), async () => {
+        assert.deepEqual(await readRatings(), [
+          { establishment_id: places[0], rating: '4.7' }, { establishment_id: places[1], rating: '4.1' },
+        ])
+        assert.deepEqual(await readRatings([places[1]]), [{ establishment_id: places[1], rating: '4.1' }])
+        assert.deepEqual(await readRatings(Array(21).fill(places[0])), [])
+        await assert.rejects(() => query('select * from public.establishment_snapshots'), /permission denied/)
+      })
+    }
+    await query('update public.establishments set active=false where id=$1', [places[0]])
+    await asRole('authenticated', googleClaims(googleA), async () => {
+      assert.deepEqual(await readRatings([places[0]]), [])
+    })
+  } finally {
+    await query('delete from public.establishment_snapshots where establishment_id=$1', [places[0]])
+    await query('update public.establishments set active=true,rating=null,total_reviews=null where id=any($1::uuid[])',
+      [places.slice(0, 2)])
+  }
 })
 
 test('only an explicitly allowlisted platform administrator can read aggregate activity', async () => {
