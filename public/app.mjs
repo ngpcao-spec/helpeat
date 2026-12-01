@@ -191,7 +191,8 @@ function suggestionMedia(dish, restaurant, detail = false) {
   const [image, ...backups] = sources
   return '<div class="suggestion-media' + (detail ? ' detail-dish-media' : '') + '"><div class="suggestion-thumbnail">'
     + '<span class="dish-placeholder" aria-hidden="true">' + icon('bowl') + '</span>'
-    + (image ? '<img class="suggestion-image" src="' + esc(image.url) + '" alt="" loading="lazy" decoding="async"'
+    + (image ? '<img class="suggestion-image" src="' + esc(image.url) + '" alt="" decoding="async"'
+      + (detail ? ' fetchpriority="high"' : ' loading="lazy"')
       + ' referrerpolicy="no-referrer"' + (backups.length ? ' data-backup="' + esc(JSON.stringify(backups)) + '"' : '') + '>' : '')
     + '</div>' + (sources.some(source => source.caption)
       ? '<small class="suggestion-photo-label"' + (image.caption ? '' : ' hidden') + '>'
@@ -200,6 +201,10 @@ function suggestionMedia(dish, restaurant, detail = false) {
 }
 
 main.addEventListener('error', ({ target: image }) => {
+  if (image.matches?.('.dish-detail-restaurant-photo')) {
+    image.remove()
+    return
+  }
   if (!image.matches?.('.suggestion-image')) return
   const label = image.closest('.suggestion-media').querySelector('.suggestion-photo-label')
   const [backup, ...remaining] = JSON.parse(image.dataset.backup ?? '[]')
@@ -279,9 +284,12 @@ function restaurantDirections(maps) {
   return directionsLink(directions.href, t('directions'), false)
 }
 
-function restaurantCard(place, isGroup = false) {
-  const issues = place.issues?.length ? '<details><summary>' + t('issues') + '</summary><ul>'
+function restaurantIssues(place) {
+  return place.issues?.length ? '<details><summary>' + t('issues') + '</summary><ul>'
     + place.issues.map(issue => '<li>' + esc(name(issue)) + '</li>').join('') + '</ul></details>' : ''
+}
+
+function restaurantCard(place, isGroup = false) {
   const distance = place.distanceKm == null ? '' : new Intl.NumberFormat(lang(), {
     style: 'unit', unit: 'kilometer', maximumFractionDigits: 1,
   }).format(place.distanceKm)
@@ -306,7 +314,30 @@ function restaurantCard(place, isGroup = false) {
       + (place.capacity == null ? '<p>' + t('capacityUnknown') + '</p>' : '<p>' + t('capacity') + ' · ' + esc(place.capacity) + '</p>')
       + '<details><summary>' + t('menu') + '</summary><ul>'
       + place.menu.map(item => '<li>' + esc(name(item)) + '</li>').join('') + '</ul></details>' : '')
-    + issues + (place.maps ? restaurantDirections(place.maps) : '') + '</article>'
+    + restaurantIssues(place) + (place.maps ? restaurantDirections(place.maps) : '') + '</article>'
+}
+
+function dishDetailRestaurant(place) {
+  const address = place.address || place.zone
+  const distance = Number.isFinite(place.distanceKm) ? new Intl.NumberFormat(lang(), {
+    style: 'unit', unit: 'kilometer', maximumFractionDigits: 1,
+  }).format(place.distanceKm) : ''
+  const specialty = name(place.specialty)
+  const row = (symbol, value) => value ? '<p>' + icon(symbol) + '<span>' + esc(value) + '</span></p>' : ''
+  return '<section class="dish-detail-restaurant">'
+    + '<div class="dish-detail-restaurant-media"><span class="dish-placeholder">' + icon('pin') + '</span>'
+    + (place.photo ? '<img class="dish-detail-restaurant-photo" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'
+      + esc(place.photo) + '" alt="">' : '') + '</div>'
+    + '<div class="dish-detail-restaurant-info"><h2>' + esc(name(place.name)) + '</h2>'
+    + (Number.isFinite(place.score) ? '<span class="dish-detail-score" title="' + t(state.session.demo ? 'demoScore' : 'score')
+      + '">' + icon('star') + esc(formatHomeScore(place.score, place.scoreMax ?? 100)) + '</span>' : '') + demoTag()
+    + '<div class="dish-detail-facts">' + row('pin', address) + row('near', distance)
+    + row('cloche', specialty ? t('specialty') + ' · ' + specialty : '')
+    + (place.hours?.length ? weeklyHours(place.hours, icon('clock') + '<span>' + t('dishHours') + '</span>' + icon('chevron'))
+      : realMode && place.mealSlotsKnown === false ? row('clock', t('serviceUnknown')) : '')
+    + (place.price == null ? '' : row('wallet', priceRange(place))) + '</div>'
+    + (place.specialtySource === 'restaurant_name' ? '<small>' + t('namedSpecialtyAvailability') + '</small>' : '')
+    + restaurantIssues(place) + '</div></section>'
 }
 
 function dishPage(id, addresses) {
@@ -314,15 +345,21 @@ function dishPage(id, addresses) {
   if (state.loading === 'today' && (realMode || !dish)) return empty('clock', t('loading'), '')
   if (!dish) return '<a class="back" href="#today">' + icon('back') + t('back') + '</a>'
     + empty('bowl', t('dishUnavailable'), '')
-  const alternatives = dish.restaurants.slice(1)
-  return '<a class="back" href="#' + (addresses ? 'dish/' + esc(id) : 'today') + '">' + icon('back') + t('back') + '</a>'
-    + heading(addresses ? t('other') : name(dish.name), addresses ? name(dish.name) : t('best'), addresses ? 'pin' : 'bowl')
-    + (addresses ? (alternatives.length ? alternatives.map(place => restaurantCard(place)).join('') : empty('pin', t('otherEmpty'), ''))
-      : suggestionMedia(dish, dish.restaurants[0], true) + restaurantCard(dish.restaurants[0])
-        + '<div class="action-row">' + button('confirm-dish', t('confirm'), 'check', 'primary',
-          'data-id="' + esc(id) + '"')
-        + button('plan-dish', t('plan'), 'clock', 'secondary', 'data-id="' + esc(id) + '"')
-        + '<a class="button secondary" href="#addresses/' + esc(id) + '">' + icon('pin') + t('other') + '</a></div>')
+  const [restaurant, ...alternatives] = dish.restaurants
+  const back = '<a class="back" href="#' + (addresses ? 'dish/' + esc(id) : 'today') + '">' + icon('back') + t('back') + '</a>'
+  if (addresses) return back + heading(t('other'), name(dish.name), 'pin')
+    + (alternatives.length ? alternatives.map(place => restaurantCard(place)).join('') : empty('pin', t('otherEmpty'), ''))
+
+  const dishAction = 'data-id="' + esc(id) + '"'
+  return '<article class="dish-detail">' + back
+    + '<div class="dish-detail-heading"><span class="heading-icon">' + icon('bowl') + '</span><div><h1>'
+    + esc(name(dish.name)) + '</h1><p>' + t('best') + '</p></div></div>'
+    + suggestionMedia(dish, restaurant, true) + dishDetailRestaurant(restaurant)
+    + '<div class="dish-detail-actions">' + button('confirm-dish', t('confirm'), 'check', 'primary', dishAction)
+    + '<div class="dish-detail-secondary">' + (restaurant.maps ? restaurantDirections(restaurant.maps) : '')
+    + button('plan-dish', t('plan'), 'clock', 'secondary', dishAction) + '</div>'
+    + '<a class="dish-detail-alternatives" href="#addresses/' + esc(id) + '">' + icon('pin')
+    + '<span>' + t('other') + '</span>' + icon('chevron') + '</a></div></article>'
 }
 
 function journal() {
@@ -381,8 +418,8 @@ function outing() {
             : data.suggestions.map(place => restaurantCard(place, true)).join('')) + '</section>' : '')
 }
 
-function formatOutingScore(score) {
-  return new Intl.NumberFormat(lang(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(score) + '/6'
+function formatHomeScore(score, scale = 6) {
+  return new Intl.NumberFormat(lang(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(score) + '/' + scale
 }
 
 function outingReportDate(report) {
@@ -398,7 +435,7 @@ function outingScores(report) {
   return '<ul class="outing-scores" aria-label="' + t('score') + '">'
     + [['quality', 'chef'], ['service', 'cloche'], ['ambiance', 'chair']].map(([key, symbol]) =>
       '<li>' + icon(symbol) + '<div><span>' + t('outingReport_' + key) + '</span>'
-      + '<strong>' + esc(formatOutingScore(report.scores[key])) + '</strong></div></li>').join('') + '</ul>'
+      + '<strong>' + esc(formatHomeScore(report.scores[key])) + '</strong></div></li>').join('') + '</ul>'
 }
 
 function outingReportPoints(title, points, full = false) {
@@ -461,7 +498,7 @@ function outingV12Card(place) {
     + '<div class="outing-card-body"><div class="outing-overview"><div class="outing-overview-top">'
     + '<div class="outing-ratings" data-google-rating="' + esc(place.id) + '">'
     + (place.score == null ? '' : '<div class="outing-global-score">' + icon('star') + '<div><strong>'
-      + esc(formatOutingScore(place.score)) + '</strong><small>HOME Reviews</small></div></div>')
+      + esc(formatHomeScore(place.score)) + '</strong><small>HOME Reviews</small></div></div>')
     + googleRating(place.googleRating) + '</div>'
     + '<div class="outing-location">'
     + (distance ? '<p>' + icon('pin') + '<strong>' + esc(distance) + '</strong></p>' : '')

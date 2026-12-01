@@ -24,6 +24,7 @@ const paths = {
   external: '<path d="M13 4h7v7m0-7-9 9m7 0v7H4V6h7"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
   map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/>',
+  wallet: '<path d="M20 8V6a2 2 0 0 0-2-2H6a3 3 0 0 0 0 6h13a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a3 3 0 0 1-3-3V7m18 7h-5m.2 0h.1"/>',
   utensils: '<path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18m12 0V3a4 4 0 0 0-4 4v6h4"/>',
   chef: '<path d="M7 18v-5a4 4 0 1 1 1.4-7.7 4 4 0 0 1 7.2 0A4 4 0 1 1 17 13v5M7 16h10m-10 2v2h10v-2"/>',
   cloche: '<path d="M3 17h18M5 16a7 7 0 0 1 14 0M12 6V4m-1 0h2M2 20h20"/>',
