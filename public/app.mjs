@@ -236,7 +236,8 @@ function dailySuggestions() {
     })) + '"' : ''
     return '<a class="suggestion" href="#dish/' + esc(dish.id) + '"' + tracking + '>'
       + suggestionMedia(dish, first)
-      + '<div class="suggestion-info"><h3>' + esc(name(dish.name)) + '</h3><p>' + esc(name(first.name)) + '</p>'
+      + '<div class="suggestion-info"><h3>' + esc(name(dish.name)) + '</h3>'
+      + '<p class="suggestion-restaurant">' + esc(name(first.name)) + '</p>'
       + '<div class="suggestion-rating" data-google-rating="' + esc(first.id) + '">' + googleRating(first.googleRating) + '</div>'
       + (first.dishSource === 'restaurant_name' ? '<small>' + t('namedSpecialtyAvailability') + '</small>' : '')
       + (first.price == null ? '' : '<strong class="suggestion-price">' + esc(priceRange(first)) + '</strong>')
