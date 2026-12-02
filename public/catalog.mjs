@@ -200,7 +200,6 @@ export function dailyCandidates(restaurants, meal, history, coordinates, exclude
     if (serviceTime && restaurantHoursAt(restaurant.hours, serviceTime) === 'closed') continue
     const distanceKm = distance(coordinates, restaurant)
     for (const dish of restaurant.dishes) {
-      if (serviceTime && dish.source === 'restaurant_name') continue
       if (dish.meals.length && !dish.meals.includes(meal)) continue
       const group = groups.get(dish.id) ?? { dish, places: [] }
       const quality = (restaurant.score ?? 0) / restaurant.scoreMax * 12.5 - restaurant.issues.length * 1.3

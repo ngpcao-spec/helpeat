@@ -114,6 +114,27 @@ test('old publication fields and unknown service slots do not gate active dishes
   }
 })
 
+test('a name-derived specialty follows restaurant hours and keeps its unverified source', () => {
+  const place = {
+    ...address,
+    nameSpecialty: { id: 'banh-mi', name: 'Bánh mì', source: 'restaurant_name' },
+    dishes: [pho, { ...rice, enabled: false }],
+    hours: [{ day: 3, status: 'parsed', intervals: [{ start: 480, end: 720 }] }],
+  }
+  const candidatesAt = (restaurant, time, zone = address.zone) => {
+    const catalog = homeCatalog({ ...payload, restaurants: [restaurant] })
+    return dailyCandidates(inArea(catalog, zone), 'lunch', [], null, [], Infinity, { date: '2026-12-02', time })
+  }
+  const open = candidatesAt(place, '11:00')
+  assert.deepEqual(open.map(dish => dish.id).sort(), ['banh-mi', 'pho'])
+  assert.equal(open.find(dish => dish.id === 'pho').restaurants[0].dishSource, 'menu')
+  const inferred = open.find(dish => dish.id === 'banh-mi').restaurants[0]
+  assert.deepEqual([inferred.dishSource, inferred.price, inferred.maxPrice], ['restaurant_name', null, null])
+  assert.deepEqual(candidatesAt(place, '12:00'), [])
+  assert.deepEqual(candidatesAt(place, '11:00', 'Khánh Hòa'), [])
+  assert.deepEqual(candidatesAt({ ...place, hours: [] }, '12:00').map(dish => dish.id).sort(), ['banh-mi', 'pho'])
+})
+
 test('AI may reorder the shortlist but cannot add to it', async () => {
   const candidates = dailyCandidates(homeCatalog(payload), 'lunch', [])
   const ai = async () => ({ ids: ['fabricated', 'rice', 'rice', 'pho'] })

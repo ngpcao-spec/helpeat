@@ -302,7 +302,7 @@ test('catalog access needs a verified Google claim and readers cannot read or ed
   })
 })
 
-test('HOME name proposals are retained in the catalogue and excluded from verified daily suggestions', async () => {
+test('HOME name proposals can enter daily suggestions with unverified availability', async () => {
   await db.exec('begin')
   try {
     const scope = 'establishment:' + places[0]
@@ -321,17 +321,20 @@ test('HOME name proposals are retained in the catalogue and excluded from verifi
     assert.equal(place.specialty, null)
     assert.match(place.nameSpecialty.id, /^name-[a-f0-9]{64}$/)
     assert.deepEqual([place.nameSpecialty.name, place.nameSpecialty.source], ['Bánh Xèo','restaurant_name'])
-    const date = '2026-11-28'
+    const date = '2026-11-30'
     const input = { catalog: payload, target: { date, meal: 'lunch' }, today: date, zone: 'Da Nang', meals: [], locale: 'fr' }
-    assert.ok(recommendationContext(input).candidates.every(row => row.dish_id !== place.nameSpecialty.id))
+    const candidate = recommendationContext(input).candidates.find(row => row.dish_id === place.nameSpecialty.id)
+    const address = candidate.restaurants[0]
+    assert.deepEqual([address.specialty_source, address.price_vnd, address.max_price_vnd], ['restaurant_name', null, null])
     assert.equal(translations.fr.namedSpecialtyAvailability, 'Spécialité indiquée par le nom du restaurant — disponibilité non vérifiée')
     assert.match(translations.vi.namedSpecialtyAvailability, /chưa xác minh/)
-    const entry = { meal_date: '2026-11-28', meal_slot: 'lunch', status: 'planned', helpeat_meal_items: [] }
+    const entry = { meal_date: date, meal_slot: 'lunch', status: 'planned', helpeat_meal_items: [] }
     const builder = { eq: () => builder, select: () => builder, maybeSingle: async () => ({data: entry}) }
     const rpc = async name => ({data: name === 'helpeat_catalog' ? await asRole('authenticated', googleClaims(googleA), readCatalog) : null})
     const { api } = createRealApi({}, 'https://example.test/helpeat/', { rpc, from: () => builder })
     const daily = await api('today','POST',{ date: entry.meal_date, meal: 'lunch', zone: 'Da Nang' })
-    assert.ok(daily.suggestions.every(row => row.id !== place.nameSpecialty.id))
+    const suggested = daily.suggestions.find(row => row.id === place.nameSpecialty.id).restaurants[0]
+    assert.deepEqual([suggested.dishSource, suggested.price, suggested.maxPrice], ['restaurant_name', null, null])
     const outing = await api('outing','POST',{ zone: 'Da Nang', party: 2, budget: 120000 })
     assert.deepEqual(outing.suggestions[0].menu, [])
     await query("update private.restaurant_dishes set enabled=true,origin='manual' where scope=$1 and dish_id=$2", [scope,phoDish])
