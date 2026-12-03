@@ -64,6 +64,7 @@ function readRestaurants(items, useMainDishImage = false) {
       if (typeof dish.id !== 'string' || !key.test(dish.id) || !label(dishName) || seen.has(dish.id)) continue
       seen.add(dish.id)
       const price = number(dish.priceVnd, Number.MIN_VALUE, Infinity)
+      const variantOf = useMainDishImage && text(dish.variantOf, 100)
       dishes.push({
         id: dish.id,
         name: dishName,
@@ -73,17 +74,31 @@ function readRestaurants(items, useMainDishImage = false) {
         image: httpsUrl(dish.imageUrl),
         imageSource: dish.imageSource === 'ai_generated' ? 'ai_generated' : null,
         source: dish.source === 'manual' ? 'manual' : 'menu',
+        ...(variantOf ? { variantOf } : {}),
       })
     }
     let specialty = localized(item.specialty)
     let specialtySource = label(specialty) ? (item.specialtySource === 'manual' ? 'manual' : 'menu') : null
+    const first = dishes[0]
+    // Keep the restaurant's main illustration even if its catalogue entry is a synthetic fallback.
+    let mainDishImage = useMainDishImage && first && publishedDishes[0]?.enabled === true && publishedDishes[0].id === first.id
+      && label(first.name) === label(specialty) && first.imageSource === 'ai_generated' ? first.image : ''
+    const represents = base => dishes.some(dish => dish.variantOf && normalize(dish.variantOf) === normalize(base))
+    if (label(specialty) && represents(label(specialty))) {
+      const fallback = publishedDishes.find(dish => dish?.enabled === true && dish.specialtyFallback === true
+        && normalize(label(localized(dish.name))) === normalize(label(specialty)))
+      const fallbackIndex = fallback ? dishes.findIndex(dish => dish.id === fallback.id) : -1
+      if (fallbackIndex >= 0) dishes.splice(fallbackIndex, 1)
+    }
     const inferred = useMainDishImage && !label(specialty) ? item.nameSpecialty : null
     if (inferred?.source === 'restaurant_name' && typeof inferred.id === 'string' && key.test(inferred.id)) {
       const inferredName = localized(inferred.name)
       if (label(inferredName)) {
         specialty = inferredName
         specialtySource = 'restaurant_name'
-        if (!seen.has(inferred.id) && !dishes.some(dish => normalize(label(dish.name)) === normalize(label(inferredName)))) {
+        if (represents(label(inferredName))) {
+          if (inferred.imageSource === 'ai_generated') mainDishImage = httpsUrl(inferred.imageUrl)
+        } else if (!seen.has(inferred.id) && !dishes.some(dish => normalize(label(dish.name)) === normalize(label(inferredName)))) {
           dishes.push({
             id: inferred.id, name: inferredName, source: specialtySource,
             family: '', meals: [], price: null, maxPrice: null, image: '', imageSource: null,
@@ -92,10 +107,6 @@ function readRestaurants(items, useMainDishImage = false) {
       }
     }
     if (!dishes.length) continue
-    // HOME Reviews publishes the active specialty first when it provides its name.
-    const first = dishes[0]
-    const mainDishImage = useMainDishImage && publishedDishes[0]?.enabled === true && publishedDishes[0].id === first.id
-      && label(first.name) === label(specialty) && first.imageSource === 'ai_generated' ? first.image : ''
     const scoreMax = number(item.homeScoreMax, 1, Infinity) ?? 100
     restaurants.set(item.id, {
       id: item.id, name, zone, address: text(item.address), maps: httpsUrl(item.mapsUrl),

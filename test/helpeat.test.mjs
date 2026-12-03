@@ -135,6 +135,27 @@ test('a name-derived specialty follows restaurant hours and keeps its unverified
   assert.deepEqual(candidatesAt({ ...place, hours: [] }, '12:00').map(dish => dish.id).sort(), ['banh-mi', 'pho'])
 })
 
+test('documented variants replace only an inferred or synthetic candidate while sharing the parent illustration', () => {
+  const imageUrl = 'https://fixture.supabase.co/storage/v1/object/public/dish-images/pho.webp'
+  const image = { imageUrl, imageSource: 'ai_generated' }
+  const variant = { id: 'pho-chicken', name: 'Phở gà', variantOf: 'Phở', enabled: true, priceVnd: 45_000 }
+  const candidateList = place => dailyCandidates(homeCatalog({ ...payload, restaurants: [{ ...address, ...place }] }), 'lunch', [])
+  const inferred = candidateList({ nameSpecialty: { id: pho.id, name: pho.name, source: 'restaurant_name', ...image }, dishes: [variant, rice] })
+  assert.deepEqual(inferred.map(dish => dish.id).sort(), [variant.id, rice.id].sort())
+  const inferredVariant = inferred.find(dish => dish.id === variant.id)
+  assert.equal(inferredVariant.mainDishImage, imageUrl)
+  assert.equal(inferredVariant.restaurants[0].dishSource, 'menu')
+  assert.equal(inferredVariant.restaurants[0].price, 45_000)
+
+  const documented = candidateList({ specialty: pho.name, dishes: [{ ...pho, ...image, specialtyFallback: true }, variant] })
+  assert.deepEqual(documented.map(dish => [dish.id, dish.mainDishImage]), [[variant.id, imageUrl]])
+  const explicit = candidateList({ specialty: pho.name, dishes: [{ ...pho, ...image }, variant] })
+  assert.deepEqual(explicit.map(dish => dish.id).sort(), [pho.id, variant.id].sort())
+  const unrelated = candidateList({ specialty: pho.name, dishes: [{ ...pho, ...image, specialtyFallback: true },
+    { ...variant, variantOf: 'Bún bò' }] })
+  assert.deepEqual(unrelated.map(dish => dish.id).sort(), [pho.id, variant.id].sort())
+})
+
 test('AI may reorder the shortlist but cannot add to it', async () => {
   const candidates = dailyCandidates(homeCatalog(payload), 'lunch', [])
   const ai = async () => ({ ids: ['fabricated', 'rice', 'rice', 'pho'] })
