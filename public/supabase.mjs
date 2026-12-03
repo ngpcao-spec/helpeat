@@ -67,7 +67,8 @@ export function googleReturn(href) {
 function mapMeal(row) {
   return {
     date: row.meal_date, meal: row.meal_slot, status: row.status,
-    dishes: [...row.helpeat_meal_items].sort((a, b) => a.position - b.position).map(item => ({ name: item.name })),
+    dishes: [...row.helpeat_meal_items].sort((a, b) => a.position - b.position)
+      .map(item => ({ name: item.name, ...(item.dish_id ? { id: item.dish_id, restaurantId: item.venue_id } : {}) })),
   }
 }
 
@@ -92,6 +93,7 @@ export function createRealApi(config, base, client = createClient(config.url, co
     storageKey: config.outingPilot ? 'helpeat-light-v12-pilot-auth-v1' : storageKey },
 })) {
   let catalogRequest
+  let lastCatalogue
   const dailyRequests = new Map()
 
   function getDailySelection({ date, meal, zone, coordinates, locale, refreshFrom, notification }) {
@@ -113,7 +115,9 @@ export function createRealApi(config, base, client = createClient(config.url, co
         const { data, error } = await bounded(signal => withSignal(client.rpc('helpeat_catalog'), signal))
         if (error) return { status: error.code === 'PGRST202' ? 'unconnected' : 'unavailable', restaurants: [] }
         const restaurants = homeCatalog(data).map(place => ({ ...place, maps: googleDirections(place) }))
-        return { status: 'ready', restaurants }
+        const result = { status: 'ready', restaurants }
+        lastCatalogue = { result, at: Date.now() }
+        return result
       } catch {
         return { status: 'unavailable', restaurants: [] }
       }
@@ -153,7 +157,7 @@ export function createRealApi(config, base, client = createClient(config.url, co
     const times = settings ? Object.fromEntries(Object.keys(initialTimes).map(meal => [meal, settings[meal].slice(0, 5)])) : initialTimes
     return {
       ...common,
-      account: { id: claims.sub, name, preferences: {
+      journalPhoto: true, account: { id: claims.sub, name, preferences: {
         locale: profile?.locale || 'vi', zone: profile?.zone || '', times, notify: false,
       } },
     }
@@ -164,6 +168,21 @@ export function createRealApi(config, base, client = createClient(config.url, co
     if (path === 'catalog-status') {
       const { status, restaurants } = await getCatalog()
       return { catalog: status, zones: [...new Set(restaurants.map(place => place.zone).filter(Boolean))].sort() }
+    }
+    if (path === 'journal-catalog') {
+      return lastCatalogue && Date.now() - lastCatalogue.at < 60_000 ? lastCatalogue.result : getCatalog()
+    }
+    if (path === 'photo' && method === 'POST') {
+      const { data, error } = await client.functions.invoke('helpeat-ai/photo', {
+        body: { images: body.images, language: body.language }, timeout: 40_000,
+      })
+      if (error) {
+        const response = await error.context?.json?.().catch(() => null)
+        throw new Error(['rateLimit', 'signInRequired', 'invalid'].includes(response?.error)
+          ? response.error : 'photoUnavailable')
+      }
+      if (!Array.isArray(data?.dishes)) throw new Error('photoUnavailable')
+      return data
     }
     if (path === 'outing-v12' && method === 'POST') {
       const { data, error } = await client.functions.invoke('restaurant-light-v12', {
@@ -261,8 +280,12 @@ export function createRealApi(config, base, client = createClient(config.url, co
       const today = vietnamTime().date
       const before = new URLSearchParams(path.split('?')[1]).get('before') ?? moveDate(today, 2)
       const from = moveDate(before, -16)
-      const rows = unwrap(await client.from('helpeat_meals').select(columns)
-        .gte('meal_date', from).lt('meal_date', before).order('meal_date', { ascending: false }).limit(48))
+      const result = await bounded(signal => withSignal(client.rpc('helpeat_journal_entries',
+        { p_from: from, p_before: before }), signal))
+      const rows = unwrap(result.error?.code === 'PGRST202'
+        ? await bounded(signal => withSignal(client.from('helpeat_meals').select(columns)
+          .gte('meal_date', from).lt('meal_date', before).order('meal_date', { ascending: false }).limit(48), signal))
+        : result)
       return { from, before, entries: rows.map(mapMeal) }
     }
     if (path === 'meal' && method === 'PUT') {

@@ -2,6 +2,7 @@ import { dailyCandidateLimit } from './catalog.mjs'
 import { icon } from './icons.mjs'
 import { outingSpecialties, outingWaitMessages, slots, translations } from './copy.mjs'
 import { createDemoApi, samplePhoto, staticDemo } from './demo.mjs'
+import { journalCatalogue } from './journal.mjs'
 import { preloadOutingVideo, revealOutingCards, startOutingWait } from './outing-wait.mjs'
 import { nextMeal, notificationMeal } from './time.mjs'
 
@@ -28,6 +29,7 @@ const pushOwnerKey = 'helpeat-push-owner'
 const demoApi = staticDemo && !realMode ? createDemoApi(localStorage) : null
 let realClient
 const slotIcons = { breakfast: 'sun', lunch: 'sun', dinner: 'moon' }
+const journalIcons = { ...slotIcons, lunch: 'cloche' }
 const pages = { today: 'navToday', outing: 'navOuting', journal: 'navJournal', account: 'navAccount' }
 const state = {
   locale: localStorage.getItem(locationPreference) === 'fr' ? 'fr' : 'vi',
@@ -37,6 +39,7 @@ const state = {
   loading: '', toastTimer: 0, dailyRequest: 0, notificationLink: null, notificationTarget: false, checkedAt: 0, habits: null,
   push: null, pushSync: null, pushInviteShown: false,
   recommendationOrigin: null,
+  journalCatalogue: null, journalCatalogueRequest: null, journalAddress: null, journalReturn: null,
 }
 const recordedViews = new Map()
 let viewObserver
@@ -55,8 +58,9 @@ const shiftDay = (day, shift) => new Date(Date.parse(day) + shift * 86_400_000).
 
 function route() {
   if (outingPilot) return { screen: 'outing' }
-  const [screen, id] = location.hash.slice(1).split('/')
-  return { screen: among(screen, [...Object.keys(pages), 'dish', 'addresses']) ? screen : 'today', id }
+  const [screen, id, slot, position] = location.hash.slice(1).split('/')
+  return { screen: among(screen, [...Object.keys(pages), 'dish', 'addresses', 'journal-restaurants'])
+    ? screen : 'today', id, slot, position }
 }
 
 function formatDate(date) {
@@ -138,6 +142,7 @@ function renderChrome() {
   nav.setAttribute('aria-label', 'Helpeat')
   nav.innerHTML = Object.entries(pages).map(([key, symbol]) => {
     const chosen = key === active || (key === 'today' && among(active, ['dish', 'addresses']))
+      || (key === 'journal' && active === 'journal-restaurants')
     return '<a href="#' + key + '"' + (chosen ? ' aria-current="page"' : '') + '>'
       + '<span class="tab-icon">' + icon(symbol) + '</span><span>' + t(key) + '</span></a>'
   }).join('')
@@ -202,6 +207,14 @@ function suggestionMedia(dish, restaurant, detail = false) {
 }
 
 main.addEventListener('error', ({ target: image }) => {
+  if (image.matches?.('.journal-dish-image')) {
+    const [next, ...rest] = JSON.parse(image.dataset.images ?? '[]')
+    if (next) {
+      image.dataset.images = JSON.stringify(rest)
+      image.src = next
+    } else image.remove()
+    return
+  }
   if (image.matches?.('.dish-detail-restaurant-photo')) {
     image.remove()
     return
@@ -366,29 +379,67 @@ function dishPage(id, addresses) {
 
 function journal() {
   const data = state.journal
-  const days = []
-  if (data?.from) {
-    for (let day = shiftDay(data.before, -1); day >= data.from; day = shiftDay(day, -1)) days.push(day)
+  const entriesByDate = new Map()
+  if (data?.entries) {
+    entriesByDate.set(state.session.today, new Map())
+    for (const entry of data.entries) {
+      if (!entriesByDate.has(entry.date)) entriesByDate.set(entry.date, new Map())
+      entriesByDate.get(entry.date).set(entry.meal, entry)
+    }
   }
-  return heading(t('journal'), t(state.session.demo ? 'demoJournal' : 'journalIntro'), 'book')
-    + '<div class="action-row">' + button('add', t('add'), 'plus', 'primary')
-    + button('photo', t('photo'), 'camera', 'secondary', state.session.photo ? '' : 'disabled title="' + t('photoUnavailable') + '"')
+  const lookup = journalCatalogue(state.journalCatalogue?.restaurants ?? [], state.preferences.zone, state.coordinates)
+  return '<div class="journal-screen">' + heading(t('journal'), state.session.demo ? t('demoJournal') : '', 'book')
+    + '<div class="journal-actions">' + button('photo', t('photo'), 'camera', 'primary',
+      state.session.journalPhoto || state.session.photo ? '' : 'disabled title="' + t('photoUnavailable') + '"')
     + '</div>'
     + (data?.error ? empty('book', t(data.error), '', button('journal-retry', t('retry'), 'redo')) : '')
     + (!data ? '<p role="status">' + t('loading') + '</p>' : '')
-    + days.map(date => {
-      const entries = data.entries.filter(entry => entry.date === date)
-      if (date > state.session.today && !entries.length) return ''
-      return '<section class="panel journal-day"><h2>' + esc(formatDate(date)) + '</h2>'
-        + slots.map(meal => {
-          const entry = entries.find(item => item.meal === meal)
-          if (!entry && date > state.session.today) return ''
-          return '<button type="button" class="journal-row" data-action="edit-meal" data-date="' + date + '" data-meal="' + meal
-            + '"><span class="slot-icon">' + icon(slotIcons[meal]) + '</span><span><strong>' + t(meal)
-            + '</strong>' + (entry ? '<small>' + esc(entry.dishes.map(dish => dish.name).join(' · ')) + '</small>' : '')
-            + '</span><span class="status ' + (entry?.status ?? '') + '">' + t(entry?.status ?? 'missing') + '</span></button>'
-        }).join('') + '</section>'
-    }).join('') + (days.length ? button('older', t('older'), 'clock') : '')
+    + [...entriesByDate].sort(([a], [b]) => b.localeCompare(a)).map(([date, slotsOnDate]) =>
+      '<section class="journal-day"><h2>' + esc(formatDate(date)) + '</h2>'
+      + slots.map(meal => {
+        const entry = slotsOnDate.get(meal)
+        if (!entry) return date === state.session.today ? '<div class="journal-missing">' + icon(journalIcons[meal])
+          + '<span>' + t(meal) + '</span><span class="status">' + t('missing') + '</span></div>' : ''
+        return '<article class="panel journal-meal">' + entry.dishes.map((dish, index) => {
+          const [image, ...backups] = lookup(dish).images
+          const href = '#journal-restaurants/' + date + '/' + meal + '/' + index
+          return '<div class="journal-dish"><a class="journal-media" href="' + href + '" aria-label="'
+            + esc(t('journalViewRestaurant') + ' · ' + dish.name) + '">'
+            + '<span class="dish-placeholder">' + icon('bowl') + '</span>'
+            + (image ? '<img class="journal-dish-image" src="' + esc(image) + '" alt="" loading="lazy" decoding="async"'
+              + ' referrerpolicy="no-referrer" data-images="' + esc(JSON.stringify(backups)) + '">' : '')
+            + '<span class="journal-media-link">' + icon('pin') + '<span>' + t('journalViewRestaurant') + '</span>'
+            + icon('chevron') + '</span></a>'
+            + '<button class="journal-edit" type="button" data-action="edit-meal" data-date="' + date
+            + '" data-meal="' + meal + '"><span class="journal-meal-slot">' + icon(journalIcons[meal]) + t(meal) + '</span>'
+            + '<strong>' + esc(dish.name) + '</strong>'
+            + (index === 0 && entry.status !== 'confirmed' ? '<span class="status planned">' + t(entry.status) + '</span>' : '')
+            + '</button></div>'
+        }).join('') + '</article>'
+      }).join('') + '</section>').join('')
+    + (data?.from ? '<div class="journal-actions">' + button('older', t('older'), 'clock') + '</div>' : '') + '</div>'
+}
+
+function journalRestaurants() {
+  const back = '<a class="back" href="#journal">' + icon('back') + t('back') + '</a>'
+  const selected = state.journalAddress
+  if (selected?.key !== location.hash) return back + empty('clock', t('loading'), '')
+  if (selected.error) return back + empty('pin', t(selected.error), '',
+    button('journal-address-retry', t('retry'), 'redo'))
+  if (!selected.dish) return back + empty('bowl', t('dishUnavailable'), '')
+  const title = back + heading(selected.dish.name, '', 'pin')
+  const catalogue = state.journalCatalogue
+  if (!catalogue) return title + empty('clock', t('loading'), '')
+  if (catalogue.status !== 'ready') return title + empty('pin', t(catalogue.status), '',
+    button('journal-address-retry', t('retry'), 'redo'))
+  const { restaurant, restaurants } = journalCatalogue(catalogue.restaurants,
+    state.preferences.zone, state.coordinates)(selected.dish)
+  if (selected.dish.restaurantId) return title + (restaurant ? restaurantCard(restaurant)
+    : empty('pin', t('journalVenueUnavailable'), ''))
+  const hasArea = state.preferences.zone || state.coordinates
+  return title + (restaurants.length ? restaurants.map(place => restaurantCard(place)).join('')
+    : empty('pin', t(hasArea ? 'journalNoRestaurants' : 'noAreaTitle'), hasArea ? '' : t('noArea'),
+      button('area', t(hasArea ? 'changeArea' : 'chooseArea'), 'pin')))
 }
 
 function outing() {
@@ -775,7 +826,7 @@ function render() {
   }
   const { screen, id } = route()
   main.innerHTML = screen === 'dish' || screen === 'addresses' ? dishPage(id, screen === 'addresses')
-    : { today, outing, journal, account }[screen]()
+    : { today, outing, journal, 'journal-restaurants': journalRestaurants, account }[screen]()
   if (screen === 'outing' && main.querySelector('#outing-v12-form')) preloadOutingVideo()
   watchRecommendationViews()
 }
@@ -828,6 +879,7 @@ async function daily(exclude = false) {
 
 async function loadJournal(older = false) {
   const previous = state.journal
+  if (older && !previous?.from) return
   try {
     const data = await api('journal' + (older ? '?before=' + previous.from : ''))
     state.journal = older ? { ...data, before: previous.before, entries: [...previous.entries, ...data.entries] } : data
@@ -835,7 +887,45 @@ async function loadJournal(older = false) {
     state.journal = previous?.entries ? previous : { error: error.message }
     if (previous?.entries) errorMessage(error)
   }
-  if (route().screen === 'journal') render()
+  if (route().screen === 'journal') {
+    render()
+    if (state.journal?.entries?.length) void loadJournalCatalogue()
+  }
+}
+
+async function loadJournalCatalogue() {
+  if (state.journalCatalogue?.status === 'ready' && Date.now() - state.journalCatalogue.at < 60_000) return
+  state.journalCatalogueRequest ??= api('journal-catalog').then(data => {
+    state.journalCatalogue = { ...data, at: Date.now() }
+  }).catch(() => {
+    if (state.journalCatalogue?.status !== 'ready') state.journalCatalogue = { status: 'unavailable' }
+  }).finally(() => {
+    state.journalCatalogueRequest = null
+    if (among(route().screen, ['journal', 'journal-restaurants'])) render()
+  })
+  return state.journalCatalogueRequest
+}
+
+async function loadJournalAddress() {
+  const key = location.hash
+  const { id: date, slot, position } = route()
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') && Number.isFinite(Date.parse(date))
+    && new Date(date).toISOString().startsWith(date) && slots.includes(slot)
+    && /^(?:[0-9]|1[01])$/.test(position ?? '')
+  if (!valid) state.journalAddress = { key, dish: null }
+  else {
+    try {
+      const matches = entries => entries.find(entry => entry.date === date && entry.meal === slot)
+      const entry = matches(state.journal?.entries ?? []) ?? matches((await api('journal?before=' + shiftDay(date, 1))).entries)
+      if (location.hash !== key) return
+      state.journalAddress = { key, dish: entry?.dishes[Number(position)] }
+      if (state.journalAddress.dish) void loadJournalCatalogue()
+    } catch (error) {
+      if (location.hash !== key) return
+      state.journalAddress = { key, error: error.message }
+    }
+  }
+  render()
 }
 
 async function loadHabits() {
@@ -970,7 +1060,11 @@ function readEditor() {
   const draft = new FormData(element)
   state.form.date = draft.get('date')
   state.form.meal = draft.get('meal') ?? state.form.meal
-  state.form.dishes = draft.getAll('dish').map(name => ({ name: name.trim() }))
+  state.form.dishes = draft.getAll('dish').map((value, index) => {
+    const name = value.trim()
+    const previous = state.form.dishes[index]
+    return previous?.name === name ? previous : { name }
+  })
 }
 
 function photoDialog() {
@@ -986,8 +1080,16 @@ function photoDialog() {
 
 async function resizedImage(file) {
   let bitmap
+  let url
   try {
-    bitmap = await createImageBitmap(file)
+    try {
+      bitmap = await createImageBitmap(file)
+    } catch {
+      url = URL.createObjectURL(file)
+      bitmap = new Image()
+      bitmap.src = url
+      await bitmap.decode()
+    }
     const canvas = document.createElement('canvas')
     const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height))
     canvas.width = Math.max(1, Math.round(bitmap.width * scale))
@@ -1000,17 +1102,18 @@ async function resizedImage(file) {
   } catch (error) {
     throw new Error(error.message === 'tooLarge' ? 'tooLarge' : 'imageFailed')
   } finally {
-    bitmap?.close()
+    bitmap?.close?.()
+    if (url) URL.revokeObjectURL(url)
   }
 }
 
 async function finishPhoto(form, images) {
-  const result = await api('photo', 'POST', state.session.demo ? {} : { images })
+  const result = await api('photo', 'POST', state.session.demo ? {} : { images, language: state.locale })
   if (!dialog.open || !form.isConnected) return
+  if (!result.dishes.length) throw new Error('noPhotoDishes')
   const draft = state.form
   openEditor(draft ?? state.target, draft?.existing, [...(draft?.dishes ?? []).filter(dish => dish.name),
     ...result.dishes.map(name => ({ name }))].slice(0, 12), true)
-  if (!result.dishes.length) announce(t('noPhotoDishes'))
 }
 
 async function refreshAfterMeal() {
@@ -1026,7 +1129,7 @@ async function submitMeal() {
   const { date, meal, dishes, existing, addToMeal, origin } = state.form
   const complete = dishes.filter(dish => dish.name)
   if (!complete.length) throw new Error('addAtLeastOne')
-  const known = state.journal?.entries.find(entry => entry.date === date && entry.meal === meal)
+  const known = state.journal?.entries?.find(entry => entry.date === date && entry.meal === meal)
     ?? (state.daily?.entry?.date === date && state.daily.entry.meal === meal ? state.daily.entry : null)
   let toSave = complete
   if (addToMeal) {
@@ -1201,7 +1304,7 @@ async function action(element) {
   const { action, id, date, meal, index, locale } = element.dataset
   const entry = state.daily?.entry
   const dish = state.daily?.suggestions?.find(item => item.id === id)
-  const chosen = dish && [{ id, name: name(dish.name), family: dish.family }]
+  const chosen = dish && [{ id, name: name(dish.name), family: dish.family, restaurantId: dish.restaurants[0]?.id }]
   const origin = state.recommendationOrigin
   const attributed = origin?.dish === id && origin?.venue === dish?.restaurants[0]?.id
     ? origin : null
@@ -1230,7 +1333,6 @@ async function action(element) {
     'select-language': () => savePreferences({ locale }),
     'daily-retry': () => daily(),
     refresh: () => daily(true),
-    add: () => openEditor(),
     'add-current': () => openEditor(),
     'confirm-current': async () => {
       await api('meal', 'PUT', { ...entry, status: 'confirmed' })
@@ -1257,9 +1359,13 @@ async function action(element) {
       announce(t('saved'))
       location.hash = 'today'
     },
-    'edit-meal': () => openEditor({ date, meal }, state.journal?.entries.find(row => row.date === date && row.meal === meal)),
+    'edit-meal': () => {
+      const saved = state.journal?.entries?.find(row => row.date === date && row.meal === meal)
+      if (saved) openEditor({ date, meal }, saved)
+    },
     older: () => loadJournal(true),
     'journal-retry': () => loadJournal(),
+    'journal-address-retry': () => loadJournalAddress(),
     'add-dish': () => {
       readEditor()
       if (state.form.dishes.length >= 12) return
@@ -1319,6 +1425,10 @@ async function action(element) {
 }
 
 document.addEventListener('click', async event => {
+  const journalLink = event.target.closest('.journal-media')
+  if (journalLink && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    state.journalReturn = { hash: journalLink.hash, scroll: window.scrollY }
+  }
   const suggestion = event.target.closest('a[data-recommendation]')
   if (suggestion && event.isTrusted && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
     state.recommendationOrigin = visibleRecommendation(suggestion) ? recommendationView(suggestion) : null
@@ -1470,7 +1580,17 @@ window.addEventListener('hashchange', () => {
   }
   if (screen === 'today' || (['dish', 'addresses'].includes(screen)
     && (realMode || !state.daily?.suggestions?.some(item => item.id === id)))) void daily()
-  if (screen === 'journal') void loadJournal()
+  if (screen === 'journal') {
+    const previous = state.journalReturn
+    state.journalReturn = null
+    if (previous) {
+      main.querySelectorAll('.journal-media').forEach(link => {
+        if (link.hash === previous.hash) link.focus({ preventScroll: true })
+      })
+      window.scrollTo(0, previous.scroll)
+    } else void loadJournal()
+  } else if (screen === 'journal-restaurants') void loadJournalAddress()
+  else state.journalReturn = null
   if (screen === 'account') void loadHabits()
   if (screen === 'outing') void loadOutingZones()
 })
@@ -1540,6 +1660,7 @@ async function initialize() {
       if (realMode) void loadAreaCatalogue()
       if (['today', 'dish', 'addresses'].includes(route().screen)) void daily()
       if (route().screen === 'journal') void loadJournal()
+      if (route().screen === 'journal-restaurants') void loadJournalAddress()
       if (route().screen === 'account') void loadHabits()
       if (route().screen === 'outing') void loadOutingZones()
       if (!realMode && !state.session.demo && !state.preferences.zone && state.session.catalog === 'ready'

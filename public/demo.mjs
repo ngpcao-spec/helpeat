@@ -94,6 +94,7 @@ export function createDemoApi(storage) {
     if (path === 'outing') return {
       status: 'ready', suggestions: groupCandidates(inArea(restaurants, body.zone), body.party, body.budget, body.wish).slice(0, 3),
     }
+    if (path === 'journal-catalog') return { status: 'ready', restaurants }
     if (path.startsWith('dishes?')) {
       const q = normalize(new URLSearchParams(path.split('?')[1]).get('q') ?? '')
       return Object.entries(names).filter(([, name]) => Object.values(name).some(value => normalize(value).includes(q)))
@@ -114,7 +115,10 @@ export function createDemoApi(storage) {
       const mealDishes = body.dishes.map(dish => {
         const item = Object.entries(names).find(([, name]) => Object.values(name)
           .some(value => normalize(value) === normalize(dish.name)))
-        return { name: dish.name, id: item?.[0] ?? '', family: item ? dishes[item[0]].family : '' }
+        const restaurantId = item && restaurants.some(place => place.id === dish.restaurantId
+          && place.dishes.some(offer => offer.id === item[0])) ? dish.restaurantId : null
+        return { name: dish.name, id: item?.[0] ?? '', family: item ? dishes[item[0]].family : '',
+          ...(restaurantId ? { restaurantId } : {}) }
       })
       const entry = { meal: body.meal, date: body.date, status: body.status, dishes: mealDishes }
       save({ ...data, entries: [...entries.filter(item => !matchMeal(item, body)), entry] })

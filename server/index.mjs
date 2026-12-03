@@ -15,6 +15,7 @@ const mime = new Map(Object.entries({
   '/app.mjs': 'text/javascript; charset=utf-8', '/copy.mjs': 'text/javascript; charset=utf-8',
   '/icons.mjs': 'text/javascript; charset=utf-8', '/sw.js': 'text/javascript; charset=utf-8',
   '/demo.mjs': 'text/javascript; charset=utf-8', '/catalog.mjs': 'text/javascript; charset=utf-8',
+  '/journal.mjs': 'text/javascript; charset=utf-8',
   '/time.mjs': 'text/javascript; charset=utf-8',
   '/manifest.webmanifest': 'application/manifest+json', '/hero.webp': 'image/webp',
   '/icon-192.png': 'image/png', '/icon-512.png': 'image/png',
@@ -174,6 +175,7 @@ export function buildApp(env = process.env, preview = false) {
         const entries = store.meals(account.id, from, 48, before)
         return send({ entries, from, before })
       }
+      if (method === 'GET' && pathname === '/api/journal-catalog') return send(await getCatalog())
       if (method === 'GET' && pathname === '/api/dishes') {
         const { restaurants } = await getCatalog()
         const query = normalize(text(url.searchParams.get('q'), 100))

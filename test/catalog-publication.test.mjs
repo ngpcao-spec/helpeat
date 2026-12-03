@@ -51,6 +51,7 @@ before(async () => {
   await db.exec(await read('../supabase/migrations/20261129005603_helpeat_public_release.sql'))
   await db.exec(await read('../supabase/migrations/20261130004606_helpeat_recommendation_statistics.sql'))
   await db.exec(await read('../supabase/migrations/20261201003139_helpeat_outing_google_ratings.sql'))
+  await db.exec(await read('../supabase/migrations/20261203100923_helpeat_visual_journal.sql'))
   await query('insert into auth.users (id) values ($1),($2),($3)', [owner, googleA, googleB])
   const [{ id: org }] = (await query('select id from public.organizations where created_by=$1', [owner])).rows
   await query("insert into private.dish_names values ($1,'Phở'),($2,'Bún'),($3,'Cơm')", [phoDish, bunDish, disabledDish])
@@ -86,6 +87,38 @@ before(async () => {
   await query(`insert into public.restaurant_recommendation_sheets
     values ($1,$2,5.421,'{"scale":[0,6],"private":"NEVER-EXPORT"}','2026-02-01','vi',false),
     ($3,$2,6,'{"scale":[0,6]}','2026-02-01','vi',true)`, [places[0], org, places[1]])
+})
+
+test('the visual journal returns historical dishes and their own saved attribution, and isolates the photo quota', async () => {
+  await db.exec('begin')
+  try {
+    const save = (user, dishes) => asRole('authenticated', googleClaims(user), async () => (await query(
+      "select public.helpeat_save_meal(current_date - 2,'dinner','confirmed',$1) id", [dishes])).rows[0].id)
+    const get = () => query('select * from public.helpeat_journal_entries(current_date - 3,current_date - 1)')
+    const meal = await save(googleA, ['Phở', 'Ancien plat sans adresse'])
+    await save(googleB, ['Bún'])
+    await query(`insert into private.helpeat_recommendation_views
+      (user_id,target_date,slot,venue_id,venue_name,zone,dish_id,dish_key,dish_name,source,selected_at,meal_id)
+      values ($1,current_date-2,'dinner',$2,'Fixture','Zone',$3,private.dish_key('Phở'),'Phở','menu',now(),$4)`,
+    [googleA, places[0], phoDish, meal])
+    const a = (await asRole('authenticated', googleClaims(googleA), get)).rows
+    assert.deepEqual(a[0].helpeat_meal_items, [
+      { position: 1, name: 'Phở', dish_id: phoDish, venue_id: places[0] },
+      { position: 2, name: 'Ancien plat sans adresse' },
+    ])
+    const b = (await asRole('authenticated', googleClaims(googleB), get)).rows
+    assert.deepEqual(b[0].helpeat_meal_items, [{ position: 1, name: 'Bún' }])
+    await asRole('service_role', {}, async () => {
+      for (let i = 0; i < 7; i++) {
+        assert.equal((await query('select public.helpeat_reserve_journal_photo($1) allowed', [googleA])).rows[0].allowed, i < 6)
+      }
+      assert.equal((await query('select public.helpeat_reserve_journal_photo($1) allowed', [googleB])).rows[0].allowed, true)
+    })
+  } finally {
+    await db.exec('rollback')
+  }
+  await asRole('authenticated', googleClaims(googleA), () => assert.rejects(
+    () => query('select public.helpeat_reserve_journal_photo($1)', [googleA]), /permission denied/))
 })
 
 test('serves the latest known Google rating to Google users without exposing HOME Reviews snapshots', async () => {

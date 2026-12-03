@@ -1,7 +1,7 @@
 const scope = new URL(self.registration.scope)
 const cachePrefix = 'helpeat-shell:' + scope.pathname + ':'
 const release = 'source'
-const assetFiles = ['styles.css', 'app.mjs', 'copy.mjs', 'icons.mjs', 'catalog.mjs', 'time.mjs', 'demo.mjs',
+const assetFiles = ['styles.css', 'app.mjs', 'copy.mjs', 'icons.mjs', 'catalog.mjs', 'time.mjs', 'demo.mjs', 'journal.mjs',
   'outing-wait.mjs', 'assets/helpeat-mascotte.webp', 'hero.webp', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
 const mediaFiles = ['assets/helpeat-mascotte.mp4']
 const cacheName = cachePrefix + release

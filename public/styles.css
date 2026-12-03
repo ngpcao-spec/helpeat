@@ -124,7 +124,7 @@ h3 { font-size: 1.1rem; letter-spacing: -.016em; }
 .page-heading { margin-bottom: 1.25rem; }
 .page-heading h1 { font: 500 clamp(2.4rem, 5vw, 4rem)/1.16 var(--display); letter-spacing: -.045em; margin: .5rem 0 .2rem; }
 .page-heading, .form-panel, .restaurant, .journal-day, .action-row, .back, .outing-results, .detail-dish-media { max-width: 760px; }
-.form-panel, .restaurant, .journal-day, .sign-in { padding: 1.25rem; margin-bottom: 1rem; }
+.form-panel, .restaurant, .sign-in { padding: 1.25rem; margin-bottom: 1rem; }
 .form-panel > h2 + p, .sign-in > h2 + p { margin-top: .35rem; }
 #habits { overflow-wrap: anywhere; }
 .form-panel > .button, .form-panel > .language-switch { margin-top: 1rem; }
@@ -288,13 +288,50 @@ main:has(.dish-detail) { padding-top: .8rem; padding-bottom: calc(8rem + env(saf
 .outing-results h2 { margin: 1.2rem 0 .7rem; }
 .score { display: inline-flex; gap: .3rem; align-items: center; color: var(--accent-light); white-space: nowrap; font-size: .85rem; }
 .score .icon { width: 1rem; height: 1rem; }
-.journal-day h2 { text-transform: capitalize; font-size: 1.15rem; margin-bottom: .45rem; }
-.journal-row {
-  width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
-  gap: .7rem; text-align: left; color: var(--ink); background: transparent; border: 0; border-top: 1px solid var(--line); padding: .55rem 0;
+.journal-screen { max-width: 760px; padding-bottom: 1.25rem; }
+.journal-screen .page-heading { margin-bottom: 1rem; }
+.journal-screen .page-heading p:empty { display: none; }
+.journal-actions { display: flex; margin-block: 1rem 1.35rem; }
+.journal-actions .button { flex: 1; min-height: 48px; }
+.journal-day { display: grid; gap: .65rem; margin-bottom: 1.45rem; }
+.journal-day h2 { text-transform: capitalize; font-size: 1.1rem; }
+.journal-meal { border-radius: 20px; }
+.journal-dish {
+  display: grid; grid-template-columns: minmax(0, clamp(6.35rem, 31vw, 10rem)) minmax(0, 1fr);
+  min-height: clamp(6.55rem, 31vw, 8.5rem);
 }
-.journal-row:hover { color: var(--accent-light); }
-.journal-row small { display: block; overflow-wrap: anywhere; }
+.journal-dish + .journal-dish { border-top: 1px solid var(--line); }
+.journal-media { position: relative; display: block; min-width: 0; background: #342a20; }
+.journal-dish:first-child .journal-media { border-top-left-radius: 19px; }
+.journal-dish:last-child .journal-media { border-bottom-left-radius: 19px; }
+.journal-dish-image {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  border-radius: inherit;
+}
+.journal-media .dish-placeholder { bottom: .5rem; color: var(--accent); }
+.journal-media-link {
+  position: absolute; inset: auto .32rem .32rem; display: flex; align-items: center; justify-content: center;
+  gap: .14rem; padding: .22rem .12rem; border-radius: .5rem; color: var(--accent-light);
+  background: #16120fee; white-space: nowrap; font-size: clamp(.67rem, 2.8vw, .76rem); line-height: 1.35;
+}
+.journal-media-link .icon { width: .85rem; height: .85rem; }
+.journal-media-link .icon:last-child { transform: rotate(-90deg); }
+.journal-edit {
+  min-width: 0; min-height: 44px; display: grid; align-content: center; gap: .32rem;
+  border: 0; color: var(--ink); background: transparent; padding: .58rem .75rem; text-align: start;
+}
+.journal-edit:hover, .journal-media:hover .journal-media-link { color: var(--accent-light); }
+.journal-edit strong { font-size: clamp(1rem, 3.8vw, 1.2rem); overflow-wrap: anywhere; line-height: 1.23; }
+.journal-meal-slot, .journal-missing { display: flex; gap: .4rem; align-items: center; color: var(--accent-light); font-size: .86rem; }
+.journal-meal-slot .icon, .journal-missing .icon { width: 1.05rem; height: 1.05rem; }
+.journal-edit .status { text-align: start; }
+.journal-missing { color: var(--muted); padding: .3rem .12rem; }
+.journal-missing .status { margin-inline-start: auto; }
+.journal-screen :is(a, button) { scroll-margin-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 600px) {
+  .journal-actions .button { flex: 0 1 auto; }
+  .journal-edit { padding-inline: 1.15rem; }
+}
 .slot-icon { width: 2.15rem; height: 2.15rem; }
 .slot-icon .icon { width: 1.05rem; height: 1.05rem; }
 .status { color: var(--muted); font-size: .8rem; text-align: right; }
