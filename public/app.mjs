@@ -238,7 +238,9 @@ main.addEventListener('error', ({ target: image }) => {
 
 function dailySuggestions() {
   const data = state.daily
-  if (state.loading === 'today' && !data) return empty('clock', t('loading'), '')
+  if (state.locating && !state.preferences.zone && !state.coordinates) return empty('pin', t('locating'), '',
+    button('area', t('chooseArea'), 'pin'))
+  if (state.loading === 'today' && !data?.hasArea) return empty('clock', t('loading'), '')
   if (data?.error) return empty('bowl', t(data.error), '', button('daily-retry', t('retry'), 'redo'))
   if (!data || data.status !== 'ready') return empty('bowl', t('catalogTitle'), t(data?.status || state.session.catalog),
     data?.status === 'unavailable' ? button('daily-retry', t('retry'), 'redo') : '')
@@ -267,9 +269,11 @@ function dailySuggestions() {
 }
 
 function today() {
+  const waitingForArea = realMode && !state.preferences.zone && !state.coordinates
   return hero(true) + '<div class="daily-grid"><section><div class="section-heading"><div><h2>' + t('recommendations') + '</h2>'
     + '<p>' + t(state.session.demo ? 'demoSource' : 'source') + '</p></div>'
-    + button('refresh', t(realMode ? 'aiRefresh' : 'refresh'), 'redo', 'secondary', state.loading === 'today' ? 'disabled' : '')
+    + button('refresh', t(realMode ? 'aiRefresh' : 'refresh'), 'redo', 'secondary',
+      state.loading === 'today' || waitingForArea ? 'disabled' : '')
     + '</div><div class="panel recommendation-panel">' + dailySuggestions() + '</div></section>'
     + currentMeal() + '</div>'
 }
@@ -868,7 +872,7 @@ async function daily(exclude = false) {
       }
     }
   } catch (error) {
-    if (request === state.dailyRequest) state.daily = { error: error.message }
+    if (request === state.dailyRequest) state.daily = { entry: last?.entry, error: error.message }
   } finally {
     if (request === state.dailyRequest) {
       if (state.loading === 'today') state.loading = ''
@@ -885,7 +889,7 @@ async function loadJournal(older = false) {
     state.journal = older ? { ...data, before: previous.before, entries: [...previous.entries, ...data.entries] } : data
   } catch (error) {
     state.journal = previous?.entries ? previous : { error: error.message }
-    if (previous?.entries) errorMessage(error)
+    if (previous?.entries && route().screen === 'journal') errorMessage(error)
   }
   if (route().screen === 'journal') {
     render()
@@ -957,8 +961,10 @@ async function geolocate(save = false) {
     return
   }
   state.locating = true
+  if (route().screen === 'today') render()
   try {
     const position = await readPosition({ timeout: 7000, maximumAge: 300_000 })
+    if (!save && state.preferences.zone) return
     if (!state.position || position.timestamp >= state.position.timestamp) state.position = position
     state.coordinates = { lat: Math.round(position.coords.latitude * 1000) / 1000,
       lng: Math.round(position.coords.longitude * 1000) / 1000 }
@@ -967,12 +973,13 @@ async function geolocate(save = false) {
       if (dialog.open) dialog.close()
     }
     state.exclude = []
-    if (route().screen === 'today') await daily()
+    if (among(route().screen, ['today', 'dish', 'addresses'])) await daily()
     else render()
   } catch {
     if (save) announce(t('geoError'), true)
   } finally {
     state.locating = false
+    if (!state.coordinates && route().screen === 'today') render()
   }
 }
 
@@ -1657,7 +1664,10 @@ async function initialize() {
         return
       }
       void syncPush()
-      if (realMode) void loadAreaCatalogue()
+      if (realMode) {
+        void loadAreaCatalogue()
+        if (!state.preferences.zone && !state.coordinates) void geolocate()
+      }
       if (['today', 'dish', 'addresses'].includes(route().screen)) void daily()
       if (route().screen === 'journal') void loadJournal()
       if (route().screen === 'journal-restaurants') void loadJournalAddress()
@@ -1680,7 +1690,6 @@ async function loadAreaCatalogue() {
   Object.assign(state.session, metadata)
   const choices = dialog.querySelector('#known-zones')
   if (choices) choices.innerHTML = zoneOptions()
-  if (!state.preferences.zone && !state.coordinates && metadata.zones.length) void geolocate()
 }
 
 async function syncVisibleApp() {
