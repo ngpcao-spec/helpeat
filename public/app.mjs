@@ -405,18 +405,19 @@ function journal() {
         if (!entry) return date === state.session.today ? '<div class="journal-missing">' + icon(journalIcons[meal])
           + '<span>' + t(meal) + '</span><span class="status">' + t('missing') + '</span></div>' : ''
         return '<article class="panel journal-meal">' + entry.dishes.map((dish, index) => {
-          const [image, ...backups] = lookup(dish).images
+          const { images: [image, ...backups], restaurant } = lookup(dish)
+          const restaurantName = name(restaurant?.name)
           const href = '#journal-restaurants/' + date + '/' + meal + '/' + index
           return '<div class="journal-dish"><a class="journal-media" href="' + href + '" aria-label="'
             + esc(t('journalViewRestaurant') + ' · ' + dish.name) + '">'
             + '<span class="dish-placeholder">' + icon('bowl') + '</span>'
             + (image ? '<img class="journal-dish-image" src="' + esc(image) + '" alt="" loading="lazy" decoding="async"'
               + ' referrerpolicy="no-referrer" data-images="' + esc(JSON.stringify(backups)) + '">' : '')
-            + '<span class="journal-media-link">' + icon('pin') + '<span>' + t('journalViewRestaurant') + '</span>'
-            + icon('chevron') + '</span></a>'
+            + '</a>'
             + '<button class="journal-edit" type="button" data-action="edit-meal" data-date="' + date
             + '" data-meal="' + meal + '"><span class="journal-meal-slot">' + icon(journalIcons[meal]) + t(meal) + '</span>'
             + '<strong>' + esc(dish.name) + '</strong>'
+            + (restaurantName ? '<small class="journal-restaurant-name">' + esc(restaurantName) + '</small>' : '')
             + (index === 0 && entry.status !== 'confirmed' ? '<span class="status planned">' + t(entry.status) + '</span>' : '')
             + '</button></div>'
         }).join('') + '</article>'

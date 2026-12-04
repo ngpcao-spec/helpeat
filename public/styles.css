@@ -309,19 +309,13 @@ main:has(.dish-detail) { padding-top: .8rem; padding-bottom: calc(8rem + env(saf
   border-radius: inherit;
 }
 .journal-media .dish-placeholder { bottom: .5rem; color: var(--accent); }
-.journal-media-link {
-  position: absolute; inset: auto .32rem .32rem; display: flex; align-items: center; justify-content: center;
-  gap: .14rem; padding: .22rem .12rem; border-radius: .5rem; color: var(--accent-light);
-  background: #16120fee; white-space: nowrap; font-size: clamp(.67rem, 2.8vw, .76rem); line-height: 1.35;
-}
-.journal-media-link .icon { width: .85rem; height: .85rem; }
-.journal-media-link .icon:last-child { transform: rotate(-90deg); }
 .journal-edit {
   min-width: 0; min-height: 44px; display: grid; align-content: center; gap: .32rem;
   border: 0; color: var(--ink); background: transparent; padding: .58rem .75rem; text-align: start;
 }
-.journal-edit:hover, .journal-media:hover .journal-media-link { color: var(--accent-light); }
+.journal-edit:hover { color: var(--accent-light); }
 .journal-edit strong { font-size: clamp(1rem, 3.8vw, 1.2rem); overflow-wrap: anywhere; line-height: 1.23; }
+.journal-restaurant-name { color: var(--muted); font-size: .85rem; line-height: 1.35; overflow-wrap: anywhere; }
 .journal-meal-slot, .journal-missing { display: flex; gap: .4rem; align-items: center; color: var(--accent-light); font-size: .86rem; }
 .journal-meal-slot .icon, .journal-missing .icon { width: 1.05rem; height: 1.05rem; }
 .journal-edit .status { text-align: start; }
