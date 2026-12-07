@@ -52,6 +52,13 @@ before(async () => {
   await db.exec(await read('../supabase/migrations/20261130004606_helpeat_recommendation_statistics.sql'))
   await db.exec(await read('../supabase/migrations/20261201003139_helpeat_outing_google_ratings.sql'))
   await db.exec(await read('../supabase/migrations/20261203100923_helpeat_visual_journal.sql'))
+  await db.exec(`create function public.restaurant_light_v12_test_source(p_organization uuid,p_language text)
+    returns jsonb language sql stable as $$
+      select jsonb_build_object('restaurants',coalesce(jsonb_agg(jsonb_build_object(
+        'id',e.id,'score',5.9,'reportSheets',jsonb_build_array(jsonb_build_object('score',5.9)))
+        order by e.id),'[]'::jsonb)) from public.establishments e where e.active
+    $$;`)
+  await db.exec(await read('../supabase/migrations/20261207153805_helpeat_retained_review_ratings.sql'))
   await query('insert into auth.users (id) values ($1),($2),($3)', [owner, googleA, googleB])
   const [{ id: org }] = (await query('select id from public.organizations where created_by=$1', [owner])).rows
   await query("insert into private.dish_names values ($1,'Phở'),($2,'Bún'),($3,'Cơm')", [phoDish, bunDish, disabledDish])
@@ -121,39 +128,41 @@ test('the visual journal returns historical dishes and their own saved attributi
     () => query('select public.helpeat_reserve_journal_photo($1)', [googleA]), /permission denied/))
 })
 
-test('serves the latest known Google rating to Google users without exposing HOME Reviews snapshots', async () => {
-  const readRatings = async (ids = places) => (await query(
-    'select * from public.helpeat_outing_google_ratings($1::uuid[]) order by establishment_id', [ids],
-  )).rows
-  await query('update public.establishments set rating=4.1,total_reviews=12 where id=any($1::uuid[])', [places.slice(0, 2)])
-  await query(`insert into public.establishment_snapshots (establishment_id,organization_id,captured_at,rating,total_reviews)
-    select e.id,e.organization_id,s.date::timestamptz,s.rating,s.reviews
-    from public.establishments e cross join (values
-      ('2026-11-01',4.4,30), ('2026-11-02',4.7,42), ('2026-11-03',0,0)
-    ) s(date,rating,reviews) where e.id=$1`, [places[0]])
+test('publishes the retained review average only, through both Helpeat catalogues', async () => {
+  const outing = async () => (await query("select public.restaurant_light_v12_helpeat_source('vi') value")).rows[0].value
+  const oldGoogle = () => query('select public.helpeat_outing_google_ratings($1::uuid[])', [places])
+  await db.exec('begin')
   try {
-    await asRole('anon', {}, () => assert.rejects(() => readRatings(), /permission denied/))
-    await asRole('authenticated', { sub: googleA, app_metadata: { provider: 'github' },
-      amr: [{ method: 'oauth' }] }, () => assert.rejects(() => readRatings(), /signInRequired/))
+    await query('update public.establishments set rating=4.1,total_reviews=12 where id=any($1::uuid[])', [places.slice(0, 2)])
+    await query(`insert into public.reviews (establishment_id,organization_id,rating)
+      select e.id,e.organization_id,r.rating from public.establishments e cross join (values (5),(4),(5)) r(rating)
+      where e.id=$1`, [places[0]])
+    const fields = ({ homeScore, homeScoreMax, homeReviewCount }) => [homeScore,homeScoreMax,homeReviewCount]
     for (const user of [googleA, googleB]) {
       await asRole('authenticated', googleClaims(user), async () => {
-        assert.deepEqual(await readRatings(), [
-          { establishment_id: places[0], rating: '4.7' }, { establishment_id: places[1], rating: '4.1' },
-        ])
-        assert.deepEqual(await readRatings([places[1]]), [{ establishment_id: places[1], rating: '4.1' }])
-        assert.deepEqual(await readRatings(Array(21).fill(places[0])), [])
-        await assert.rejects(() => query('select * from public.establishment_snapshots'), /permission denied/)
+        const catalogue = await readCatalog()
+        assert.deepEqual(catalogue.restaurants.map(fields), [[14 / 3,5,3],[null,5,0]])
+        const daily = dailyCandidates(homeCatalog(catalogue), 'lunch', [])
+        assert.equal(daily.find(dish => dish.id === phoDish).restaurants[0].reviewCount, 3)
       })
     }
-    await query('update public.establishments set active=false where id=$1', [places[0]])
+    const placesInOuting = (await asRole('service_role', {}, outing)).restaurants
+    assert.deepEqual(fields(placesInOuting[0]), [14 / 3,5,3])
+    assert.deepEqual(fields(placesInOuting[1]), [null,5,0])
+    assert.equal(placesInOuting[0].reportSheets[0].score, 5.9)
+    await query('update public.reviews set rating=5 where establishment_id=$1', [places[0]])
     await asRole('authenticated', googleClaims(googleA), async () => {
-      assert.deepEqual(await readRatings([places[0]]), [])
+      assert.deepEqual(fields((await readCatalog()).restaurants[0]), [5,5,3])
     })
   } finally {
-    await query('delete from public.establishment_snapshots where establishment_id=$1', [places[0]])
-    await query('update public.establishments set active=true,rating=null,total_reviews=null where id=any($1::uuid[])',
-      [places.slice(0, 2)])
+    await db.exec('rollback')
   }
+  await asRole('anon', {}, () => assert.rejects(outing, /permission denied/))
+  await asRole('authenticated', googleClaims(googleA), async () => {
+    await assert.rejects(outing, /permission denied/)
+    await assert.rejects(oldGoogle, /permission denied/)
+    assert.deepEqual((await query('select * from public.reviews')).rows, [])
+  })
 })
 
 test('only an explicitly allowlisted platform administrator can read aggregate activity', async () => {
@@ -255,7 +264,7 @@ test('published HOME classifications supply active dishes and optional facts to 
   assert.deepEqual(first.restaurants.map(place => [place.id, place.dishes.map(dish => dish.id)]), expected)
   const catalog = homeCatalog(first)
   assert.deepEqual(catalog.map(place => [place.id, place.dishes.map(dish => dish.id)]), expected)
-  assert.deepEqual(catalog.map(place => [place.score, place.scoreMax]), [[5.421, 6], [null, 6]])
+  assert.deepEqual(catalog.map(place => [place.score, place.scoreMax]), [[null, 5], [null, 5]])
   assert.deepEqual(catalog.map(place => [place.venueType, place.specialty.vi, place.zone]),
     [['street_food', 'Phở', 'Đà Nẵng'], ['street_food', 'Bún', 'Hà Nội']])
   assert.deepEqual(catalog[0].hours, [{ day: 1, status: 'parsed', intervals: [{ start: 480, end: 1260 }] }])

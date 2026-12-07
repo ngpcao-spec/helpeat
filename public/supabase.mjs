@@ -192,9 +192,6 @@ export function createRealApi(config, base, client = createClient(config.url, co
       const response = await error.context?.json?.().catch(() => null)
       throw new Error(response?.error ?? 'outingUnavailable')
     }
-    if (path === 'google-ratings' && method === 'POST') {
-      return unwrap(await client.rpc('helpeat_outing_google_ratings', { p_establishment_ids: body.ids }))
-    }
     if (path === 'push' && method === 'POST') {
       const { data, error } = await client.functions.invoke('helpeat-meal-notifications', { body, timeout: 20000 })
       if (!error) return data

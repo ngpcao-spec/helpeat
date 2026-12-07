@@ -113,6 +113,7 @@ function readRestaurants(items, useMainDishImage = false) {
       venueType: item.venueType ?? null, specialty, specialtySource, photo: httpsUrl(item.photoUrl), mainDishImage,
       lat: number(item.latitude, -90, 90), lng: number(item.longitude, -180, 180),
       score: number(item.homeScore, 0, scoreMax), scoreMax,
+      reviewCount: Number.isSafeInteger(item.homeReviewCount) && item.homeReviewCount > 0 ? item.homeReviewCount : null,
       budget: number(item.budgetPerPersonVnd, 1, 10_000_000),
       capacity: number(item.maxGroupSize, 1, 1000),
       hours: Array.isArray(item.hours) ? item.hours.filter(day => Number.isInteger(day?.day) && day.day >= 0 && day.day <= 6
@@ -178,7 +179,8 @@ export function publicRestaurant(restaurant, dish, coordinates) {
     venueType: restaurant.venueType, distanceKm: Number.isFinite(distanceKm) ? distanceKm : null,
     specialty: restaurant.specialty, specialtySource: restaurant.specialtySource,
     dishSource: dish?.source ?? null, photo: restaurant.photo, hours: restaurant.hours,
-    maps: restaurant.maps, score: restaurant.score, scoreMax: restaurant.scoreMax, issues: restaurant.issues,
+    maps: restaurant.maps, score: restaurant.score, scoreMax: restaurant.scoreMax, reviewCount: restaurant.reviewCount,
+    issues: restaurant.issues,
     price: dish ? dish.price : restaurant.budget, maxPrice: dish?.maxPrice ?? null,
     mealSlotsKnown: dish ? dish.meals.length > 0 : null,
   }
