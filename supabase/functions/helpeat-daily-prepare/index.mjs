@@ -1,5 +1,5 @@
 import { mealServiceTime } from '../../../public/time.mjs'
-import { buildPreselection } from '../helpeat-daily/preparation.mjs'
+import { buildPreselection, buildPreselectionWindows } from '../helpeat-daily/preparation.mjs'
 
 const headers = { 'Cache-Control': 'no-store' }
 const reply = (body, status = 200) => Response.json(body, { status, headers })
@@ -39,11 +39,14 @@ export function createPreparer(env, network = fetch, clock = () => new Date()) {
         const results = await Promise.allSettled(jobs.slice(index, index + 8).map(async job => {
           if (!catalog || !job.settings || !Array.isArray(job.meals)) return false
           const target = { date: job.date, meal: job.meal }
-          const context = await buildPreselection({
+          const input = {
             target, catalog, today: job.today, meals: job.meals, habits: job.habits,
             zone: job.location.zone, coordinates: job.location.coordinates, locale: job.locale,
             serviceTime: mealServiceTime(target, new Date(job.scheduledAt)),
-          }, job.settings, catalogueDigest, job.historyDigest)
+          }
+          const context = job.expiresAt
+            ? await buildPreselectionWindows(input, job.settings, catalogueDigest, job.historyDigest, job.scheduledAt, job.expiresAt)
+            : await buildPreselection(input, job.settings, catalogueDigest, job.historyDigest)
           return context && await rpc('helpeat_daily_prep_save', { p_id: job.id, p_prepared: context })
         }))
         prepared += results.filter(result => result.status === 'fulfilled' && result.value).length

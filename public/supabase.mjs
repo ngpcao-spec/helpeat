@@ -94,6 +94,7 @@ export function createRealApi(config, base, client = createClient(config.url, co
 })) {
   let catalogRequest
   let lastCatalogue
+  let versionedCatalogueAvailable = true
   const dailyRequests = new Map()
 
   function getDailySelection({ date, meal, zone, coordinates, locale, refreshFrom, notification }) {
@@ -109,14 +110,32 @@ export function createRealApi(config, base, client = createClient(config.url, co
   }
 
   async function getCatalog() {
-    // Share concurrent reads without keeping withdrawn restaurants in a client cache.
+    // Keep the last payload in memory and validate its revision before reusing it.
     catalogRequest ??= (async () => {
       try {
-        const { data, error } = await bounded(signal => withSignal(client.rpc('helpeat_catalog'), signal))
+        let data, error, revision
+        if (versionedCatalogueAvailable) {
+          const response = await bounded(signal => withSignal(client.rpc('helpeat_catalog_state',
+            { p_revision: lastCatalogue?.revision ?? null }), signal))
+          if (!response.error && Object.hasOwn(response.data ?? {}, 'catalog')) {
+            revision = response.data.revision
+            if (revision && revision === lastCatalogue?.revision && response.data.catalog === null) {
+              return lastCatalogue.result
+            }
+            data = response.data.catalog
+          } else if (!response.error || response.error.code === 'PGRST202') {
+            versionedCatalogueAvailable = false
+          } else {
+            error = response.error
+          }
+        }
+        if (!versionedCatalogueAvailable) {
+          ;({ data, error } = await bounded(signal => withSignal(client.rpc('helpeat_catalog'), signal)))
+        }
         if (error) return { status: error.code === 'PGRST202' ? 'unconnected' : 'unavailable', restaurants: [] }
         const restaurants = homeCatalog(data).map(place => ({ ...place, maps: googleDirections(place) }))
-        const result = { status: 'ready', restaurants }
-        lastCatalogue = { result, at: Date.now() }
+        const result = { status: 'ready', restaurants, revision }
+        lastCatalogue = { result, revision }
         return result
       } catch {
         return { status: 'unavailable', restaurants: [] }
@@ -169,9 +188,8 @@ export function createRealApi(config, base, client = createClient(config.url, co
       const { status, restaurants } = await getCatalog()
       return { catalog: status, zones: [...new Set(restaurants.map(place => place.zone).filter(Boolean))].sort() }
     }
-    if (path === 'journal-catalog') {
-      return lastCatalogue && Date.now() - lastCatalogue.at < 60_000 ? lastCatalogue.result : getCatalog()
-    }
+    if (path === 'journal-catalog') return getCatalog()
+    if (path === 'catalog-revision') return (await getCatalog()).revision ?? null
     if (path === 'photo' && method === 'POST') {
       const { data, error } = await client.functions.invoke('helpeat-ai/photo', {
         body: { images: body.images, language: body.language }, timeout: 40_000,
@@ -229,14 +247,14 @@ export function createRealApi(config, base, client = createClient(config.url, co
       return [...matches.values()].slice(0, 12)
     }
     if (path === 'today') {
-      const [meal, { status, restaurants }] = await Promise.all([
+      const [meal, { status, restaurants, revision }] = await Promise.all([
         bounded(signal => withSignal(client.from('helpeat_meals').select(columns).eq('meal_date', body.date)
           .eq('meal_slot', body.meal).maybeSingle(), signal)),
         getCatalog(),
       ])
       const row = unwrap(meal)
       const area = inArea(restaurants, body.zone, body.coordinates)
-      const response = { status, entry: row ? mapMeal(row) : null, suggestions: [],
+      const response = { status, revision, entry: row ? mapMeal(row) : null, suggestions: [],
         hasArea: Boolean(body.zone || body.coordinates), hasCatalog: restaurants.length > 0 }
       if (!area.length) return response
       if (body.detailId) {

@@ -48,6 +48,8 @@ function validCoordinates(value) {
 }
 
 export function createHandler(env, network = fetch, clock = () => new Date()) {
+  let catalogueCache
+  let versionedCatalogueAvailable = true
   return async function handle(request) {
     const startedAt = performance.now()
     const ms = from => Math.round((performance.now() - from) * 1000) / 1000
@@ -86,6 +88,23 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
       if (!response.ok) throw new Error('database')
       return response.status === 204 ? null : response.json()
     }
+    const readCatalogue = async () => {
+      const known = catalogueCache
+      if (versionedCatalogueAvailable) {
+        const response = await supabase('/rest/v1/rpc/helpeat_catalog_state', anon, auth, { p_revision: known?.revision ?? null })
+        if (response.ok) {
+          const state = await response.json()
+          if (state?.catalog?.source === 'HOME Reviews') {
+            catalogueCache = state.revision ? state : undefined
+            return state.catalog
+          }
+          if (known && state?.revision === known.revision) return known.catalog
+        } else if (response.status === 404) {
+          versionedCatalogueAvailable = false
+        }
+      }
+      return rpc('helpeat_catalog', {})
+    }
 
     try {
       const [account, googleUser] = await measure('authMs', () => Promise.all([
@@ -123,15 +142,10 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
       timings.preparedValidationMs += savedPreparation?.validationMs ?? 0
       const prepared = savedPreparation?.prepared
       const checkedMinute = serviceMinute(mealServiceTime(target, clock()).time)
-      const warm = !refresh && prepared?.model === settings.model && prepared.effort === settings.effort
+      const compatible = !refresh && prepared?.model === settings.model && prepared.effort === settings.effort
         && prepared.validFrom <= checkedMinute && checkedMinute < prepared.validUntil
+      let warm = compatible && savedPreparation.locationMatches !== false
       let context, restaurantIdsByDish, restaurantHoursByDish, contextHash
-      if (warm) {
-        context = { candidates: prepared.candidates }
-        restaurantIdsByDish = new Map(prepared.restaurantIds)
-        restaurantHoursByDish = new Map(prepared.restaurantHours)
-        contextHash = prepared.hash
-      }
       const readSelection = async () => {
         const query = new URLSearchParams({
           select: 'meal_date,meal_slot,status,helpeat_meal_items(position,name)',
@@ -140,7 +154,7 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
         query.append('meal_date', 'gte.' + dateBefore(today, 179))
         query.append('meal_date', 'lte.' + today)
         const [catalog, habits, meals] = await Promise.all([
-          savedPreparation?.catalog ?? measure('catalogueMs', () => rpc('helpeat_catalog', {})),
+          savedPreparation?.catalog ?? measure('catalogueMs', readCatalogue),
           measure('habitsMs', () => rpc('helpeat_habits', {})),
           savedPreparation?.meals ?? measure('historyMs', async () => {
             const response = await supabase('/rest/v1/helpeat_meals?' + query, anon, auth)
@@ -157,7 +171,20 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
           }
         })
       }
-      if (!warm) ({ context, restaurantIdsByDish, restaurantHoursByDish, contextHash } = await readSelection())
+      let live
+      if (!warm) {
+        live = await readSelection()
+        // Nearby GPS readings only reuse a preparation if selection and the complete IA input agree.
+        warm = compatible && live.contextHash === prepared.hash
+      }
+      if (warm) {
+        context = { candidates: prepared.candidates }
+        restaurantIdsByDish = new Map(prepared.restaurantIds)
+        restaurantHoursByDish = new Map(prepared.restaurantHours)
+        contextHash = prepared.hash
+      } else {
+        ;({ context, restaurantIdsByDish, restaurantHoursByDish, contextHash } = live)
+      }
       if (!contextHash) return reply({ state: 'exhausted' })
       const selectedAddressesAreEligible = recommendations => {
         const serviceTime = mealServiceTime(target, clock())
@@ -187,7 +214,7 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
       try {
         const reuse = warm && reservation.format_version === 'compact_v1' && !excluded.size
         if (warm && !reuse) {
-          const live = await readSelection()
+          live ??= await readSelection()
           if (live.contextHash !== contextHash) throw Error('prepared_reservation_mismatch')
           ;({ context, restaurantIdsByDish, restaurantHoursByDish } = live)
         }

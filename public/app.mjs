@@ -34,7 +34,7 @@ const pages = { today: 'navToday', outing: 'navOuting', journal: 'navJournal', a
 const state = {
   locale: localStorage.getItem(locationPreference) === 'fr' ? 'fr' : 'vi',
   session: null, preferences: null, target: null, coordinates: null, position: null, locating: false,
-  daily: null, exclude: [], journal: null, outing: null, outingInput: null, form: null,
+  daily: null, dailyDetail: null, exclude: [], journal: null, outing: null, outingInput: null, form: null,
   outingAccess: 'idle', outingZones: null, outingPending: false, stopOutingWait: null,
   loading: '', toastTimer: 0, dailyRequest: 0, notificationLink: null, notificationTarget: false, checkedAt: 0, habits: null,
   push: null, pushSync: null, pushInviteShown: false,
@@ -359,9 +359,14 @@ function dishDetailRestaurant(place) {
     + restaurantIssues(place) + '</div></section>'
 }
 
+function dishContext(id) {
+  const detail = state.dailyDetail
+  return detail?.id === id && detail.target === state.target ? detail.data : state.daily
+}
+
 function dishPage(id, addresses) {
-  const dish = state.daily?.suggestions?.find(item => item.id === id)
-  if (state.loading === 'today' && (realMode || !dish)) return empty('clock', t('loading'), '')
+  const dish = dishContext(id)?.suggestions?.find(item => item.id === id)
+  if (state.loading === 'today' && !dish) return empty('clock', t('loading'), '')
   if (!dish) return '<a class="back" href="#today">' + icon('back') + t('back') + '</a>'
     + empty('bowl', t('dishUnavailable'), '')
   const [restaurant, ...alternatives] = dish.restaurants
@@ -824,10 +829,10 @@ async function daily(exclude = false) {
   if (exclude) state.exclude = [...new Set([...state.exclude, ...previous.map(item => item.id)])].slice(-dailyCandidateLimit)
   state.loading = 'today'
   render()
+  const { screen, id } = route()
+  const detailId = ['dish', 'addresses'].includes(screen) ? id : ''
+  const target = state.target
   try {
-    const { screen, id } = route()
-    const detailId = ['dish', 'addresses'].includes(screen) ? id : ''
-    const target = state.target
     const data = await api('today', 'POST', {
       ...target, coordinates: state.coordinates, zone: state.preferences.zone, detailId, notification: state.notificationTarget,
       exclude: detailId ? [] : state.exclude, locale: state.locale, refresh: exclude,
@@ -842,17 +847,30 @@ async function daily(exclude = false) {
           data.aiId = last.aiId
         }
       }
-      if (realMode && !detailId) data.recommendationTarget = target
-      state.daily = data
+      if (realMode && detailId) state.dailyDetail = { id: detailId, target, data }
+      else {
+        if (realMode) data.recommendationTarget = target
+        state.dailyDetail = null
+        state.daily = data
+      }
     }
   } catch (error) {
-    if (request === state.dailyRequest) state.daily = { entry: last?.entry, error: error.message }
+    if (request === state.dailyRequest && !(realMode && detailId)) {
+      state.daily = { entry: last?.entry, error: error.message }
+    }
   } finally {
     if (request === state.dailyRequest) {
       if (state.loading === 'today') state.loading = ''
       if (among(route().screen, ['today', 'dish', 'addresses'])) render()
     }
   }
+}
+
+async function returnToDaily() {
+  const current = state.daily
+  if (!realMode || !current?.revision || current.recommendationTarget !== state.target) return daily()
+  const revision = await api('catalog-revision').catch(() => null)
+  if (route().screen === 'today' && state.daily === current && revision !== current.revision) await daily()
 }
 
 async function loadJournal(older = false) {
@@ -872,9 +890,8 @@ async function loadJournal(older = false) {
 }
 
 async function loadJournalCatalogue() {
-  if (state.journalCatalogue?.status === 'ready' && Date.now() - state.journalCatalogue.at < 60_000) return
   state.journalCatalogueRequest ??= api('journal-catalog').then(data => {
-    state.journalCatalogue = { ...data, at: Date.now() }
+    if (data.status === 'ready' || !state.journalCatalogue) state.journalCatalogue = data
   }).catch(() => {
     if (state.journalCatalogue?.status !== 'ready') state.journalCatalogue = { status: 'unavailable' }
   }).finally(() => {
@@ -1283,8 +1300,9 @@ async function detachPush() {
 
 async function action(element) {
   const { action, id, date, meal, index, locale } = element.dataset
-  const entry = state.daily?.entry
-  const dish = state.daily?.suggestions?.find(item => item.id === id)
+  const context = id ? dishContext(id) : state.daily
+  const entry = context?.entry
+  const dish = context?.suggestions?.find(item => item.id === id)
   const chosen = dish && [{ id, name: name(dish.name), family: dish.family, restaurantId: dish.restaurants[0]?.id }]
   const origin = state.recommendationOrigin
   const attributed = origin?.dish === id && origin?.venue === dish?.restaurants[0]?.id
@@ -1559,8 +1577,9 @@ window.addEventListener('hashchange', () => {
   if (!['dish', 'addresses'].includes(screen) || id !== state.recommendationOrigin?.dish) {
     state.recommendationOrigin = null
   }
-  if (screen === 'today' || (['dish', 'addresses'].includes(screen)
-    && (realMode || !state.daily?.suggestions?.some(item => item.id === id)))) void daily()
+  if (screen === 'today') void returnToDaily()
+  if (['dish', 'addresses'].includes(screen)
+    && (realMode || !state.daily?.suggestions?.some(item => item.id === id))) void daily()
   if (screen === 'journal') {
     const previous = state.journalReturn
     state.journalReturn = null

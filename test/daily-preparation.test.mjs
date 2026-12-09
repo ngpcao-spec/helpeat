@@ -7,7 +7,7 @@ import { dailyRecommendationVersion } from '../public/catalog.mjs'
 import { mealServiceTime } from '../public/time.mjs'
 import { createHandler } from '../supabase/functions/helpeat-daily/index.mjs'
 import { createPreparer } from '../supabase/functions/helpeat-daily-prepare/index.mjs'
-import { buildPreselection, validityWindow } from '../supabase/functions/helpeat-daily/preparation.mjs'
+import { buildPreselection, buildPreselectionWindows, validityWindow } from '../supabase/functions/helpeat-daily/preparation.mjs'
 
 const user = 'aaaaaaaa-0000-4000-8000-000000000001'
 const other = 'aaaaaaaa-0000-4000-8000-000000000002'
@@ -24,6 +24,19 @@ const catalog = { source:'HOME Reviews',version:1, restaurants:[{
 const habits = { dishes:[], byMeal:{}, recent:[] }
 const source = { ...location, catalog, target, today:target.date, locale:'vi', habits, meals:[],
   serviceTime:mealServiceTime(target,now()) }
+
+test('prepares across opening boundaries and never reuses an address after closing', async () => {
+  const menu = structuredClone(catalog)
+  menu.restaurants[0].hours[0].intervals = [{start:360,end:370}]
+  menu.restaurants.push({...structuredClone(menu.restaurants[0]), id:'venue-later',
+    hours:[{day:2,status:'parsed',intervals:[{start:370,end:470}]}]})
+  const scheduled = '2026-11-30T23:00:00Z'
+  const input = {...source,catalog:menu,serviceTime:mealServiceTime(target,new Date(scheduled))}
+  const prepared = await buildPreselectionWindows(input,settings,'revision','history',scheduled,'2026-12-01T01:00:00Z')
+  assert.deepEqual(prepared.windows.map(w=>[w.validFrom,w.validUntil,w.restaurantIds[0][1][0]]),
+    [[360,370,'venue'],[370,470,'venue-later']])
+  assert.notEqual(prepared.windows[0].hash,prepared.windows[1].hash)
+})
 
 test('preparer uses the signed Cron input and never calls a provider', async () => {
   const endpoints = []
@@ -74,6 +87,7 @@ test('a warm generation uses the exact cold payload and cache hash, then the AI 
     if(name==='helpeat_google_user')return Response.json(user)
     if(name==='helpeat_daily_ai_config')return Response.json(settings)
     if(name==='helpeat_daily_prepared')return Response.json(usePreparation?{prepared,catalogueMs:10,historyMs:1,validationMs:12}:null)
+    if(name==='helpeat_catalog_state')return new Response(null,{status:404})
     if(['helpeat_catalog','helpeat_habits','helpeat_meals'].includes(name)){
       dataReads.push(name)
       return Response.json({helpeat_catalog:catalog,helpeat_habits:habits,helpeat_meals:[]}[name])

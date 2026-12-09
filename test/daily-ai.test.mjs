@@ -137,6 +137,7 @@ function harness(initialFormat = 'compact_v1') {
     }
     if (path.endsWith('/helpeat_google_user')) return Response.json(verifiedGoogle ? id : null)
     if (path.endsWith('/helpeat_daily_ai_config')) return Response.json(disabled ? null : { model, effort: 'high' })
+    if (path.endsWith('/helpeat_catalog_state')) return new Response(null, { status: 404 })
     if (path.endsWith('/helpeat_catalog')) return Response.json(menus)
     if (path.endsWith('/helpeat_habits')) return Response.json(habits)
     if (path.endsWith('/helpeat_notification_settings')) {
