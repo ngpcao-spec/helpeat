@@ -1,0 +1,873 @@
+{
+  "schemaVersion": 1,
+  "project": "Helpeat / HOME Reviews",
+  "baselineCommit": "715267959f54a6c90b6d92e5b3f37a415e08e7bc",
+  "optimizationCommit": "7355c98dfc99d23d47b9cdb00ec44c899b186d6e",
+  "productionAudit": {
+    "status": "read_only_observations_before_optimization",
+    "timezone": "Asia/Saigon",
+    "catalogueApiDailyMs": [
+      {
+        "date": "2026-12-03",
+        "ms": 230
+      },
+      {
+        "date": "2026-12-04",
+        "ms": 600
+      },
+      {
+        "date": "2026-12-07",
+        "ms": 2940
+      },
+      {
+        "date": "2026-12-08",
+        "ms": 4130
+      },
+      {
+        "date": "2026-12-09",
+        "ms": 4180
+      }
+    ],
+    "latestRequest": {
+      "catalogueMs": 4180,
+      "aiMs": 8210,
+      "otherMs": 600,
+      "serverTotalMs": 12980
+    },
+    "sqlStatementExamples": [
+      {
+        "statement": "catalogue",
+        "calls": 831,
+        "meanMs": 748.5,
+        "maxMs": 7902.2,
+        "sharedBufferHits": 26670706,
+        "sharedBlockReads": 467
+      },
+      {
+        "statement": "daily_prepared",
+        "calls": 81,
+        "meanMs": 67.8,
+        "maxMs": 726.2,
+        "sharedBufferHits": 93598,
+        "sharedBlockReads": 1
+      },
+      {
+        "statement": "daily_prep_claim",
+        "calls": 23,
+        "meanMs": 2689.4,
+        "maxMs": 7186.5,
+        "sharedBufferHits": 2643639,
+        "sharedBlockReads": 5
+      }
+    ],
+    "cronLast24h": [
+      {
+        "job": "helpeat-daily-preparation",
+        "runs": 1440,
+        "meanWallMs": 93
+      },
+      {
+        "job": "helpeat-meal-notifications",
+        "runs": 1440,
+        "meanWallMs": 85
+      },
+      {
+        "job": "helpeat-erasure-guard-cleanup",
+        "runs": 96,
+        "meanWallMs": 22
+      },
+      {
+        "job": "helpeat-recommendation-statistics-retention",
+        "runs": 1,
+        "meanWallMs": 27
+      }
+    ],
+    "preparationUsage": {
+      "used": 1,
+      "observed": 34,
+      "previousEligibleServiceInterval": {
+        "from": "06:00",
+        "to": "06:10"
+      },
+      "previousExpiry": "08:00"
+    },
+    "hostCpuPercent": {
+      "before": null,
+      "after": null,
+      "note": "No historical host CPU metric was available in the audit. The optimized branch has no production measurements."
+    },
+    "images": [
+      {
+        "kind": "restaurant",
+        "bytes": 55248,
+        "width": 488,
+        "height": 240
+      },
+      {
+        "kind": "restaurant",
+        "bytes": 67781,
+        "width": 408,
+        "height": 306
+      },
+      {
+        "kind": "restaurant",
+        "bytes": 88288,
+        "width": 408,
+        "height": 620
+      },
+      {
+        "kind": "dish",
+        "bytes": 164590,
+        "width": 1024,
+        "height": 1024
+      },
+      {
+        "kind": "dish",
+        "bytes": 172468,
+        "width": 1024,
+        "height": 1024
+      },
+      {
+        "kind": "dish",
+        "bytes": 180344,
+        "width": 1024,
+        "height": 1024
+      }
+    ]
+  },
+  "isolatedBenchmark": {
+    "fixture": {
+      "restaurants": 43,
+      "dishAssociationsPerRestaurant": 18,
+      "offersPerRestaurant": 36,
+      "reviewsPerRestaurant": 150,
+      "fictitiousData": true,
+      "api": "PostgREST-shaped test routes against local PGlite",
+      "browser": "WebKit phone and tablet emulation with service workers disabled",
+      "paidAiCalls": 0
+    },
+    "initialSqlSamples": {
+      "legacy": [
+        {
+          "sqlMs": 2779.953,
+          "hits": 680737,
+          "reads": 0
+        },
+        {
+          "sqlMs": 2818.17,
+          "hits": 680737,
+          "reads": 0
+        },
+        {
+          "sqlMs": 2725.398,
+          "hits": 680737,
+          "reads": 0
+        }
+      ],
+      "builder": {
+        "sqlMs": 277.629,
+        "hits": 36154,
+        "reads": 0
+      },
+      "full": [
+        {
+          "sqlMs": 4.721,
+          "hits": 25,
+          "reads": 0
+        },
+        {
+          "sqlMs": 4.352,
+          "hits": 25,
+          "reads": 0
+        },
+        {
+          "sqlMs": 4.267,
+          "hits": 25,
+          "reads": 0
+        }
+      ],
+      "unchanged": [
+        {
+          "sqlMs": 0.432,
+          "hits": 13,
+          "reads": 0
+        },
+        {
+          "sqlMs": 0.257,
+          "hits": 13,
+          "reads": 0
+        },
+        {
+          "sqlMs": 0.228,
+          "hits": 13,
+          "reads": 0
+        }
+      ],
+      "preparationAfter": {
+        "historyMs": 2,
+        "catalogueMs": 1,
+        "validationMs": 5
+      }
+    },
+    "publicationSqlSamples": {
+      "legacy": [
+        {
+          "sqlMs": 2005.516,
+          "wallMs": 2008.4004,
+          "processCpuMs": 2047,
+          "hits": 680737,
+          "reads": 0
+        },
+        {
+          "sqlMs": 1986.117,
+          "wallMs": 1986.9608,
+          "processCpuMs": 2016,
+          "hits": 680737,
+          "reads": 0
+        },
+        {
+          "sqlMs": 1993.883,
+          "wallMs": 1994.5734,
+          "processCpuMs": 2015,
+          "hits": 680737,
+          "reads": 0
+        }
+      ],
+      "builder": [
+        {
+          "sqlMs": 175.221,
+          "wallMs": 175.9542,
+          "processCpuMs": 188,
+          "hits": 36154,
+          "reads": 0
+        },
+        {
+          "sqlMs": 179.971,
+          "wallMs": 180.7404,
+          "processCpuMs": 172,
+          "hits": 36149,
+          "reads": 0
+        },
+        {
+          "sqlMs": 165.38,
+          "wallMs": 166.0965,
+          "processCpuMs": 187,
+          "hits": 36149,
+          "reads": 0
+        }
+      ],
+      "firstPublication": {
+        "value": 43,
+        "wallMs": 169.3607,
+        "processCpuMs": 204
+      },
+      "full": [
+        {
+          "sqlMs": 4.603,
+          "wallMs": 5.3555,
+          "processCpuMs": 15,
+          "hits": 25,
+          "reads": 0
+        },
+        {
+          "sqlMs": 2.915,
+          "wallMs": 3.3702,
+          "processCpuMs": 0,
+          "hits": 25,
+          "reads": 0
+        },
+        {
+          "sqlMs": 2.675,
+          "wallMs": 3.0383,
+          "processCpuMs": 0,
+          "hits": 25,
+          "reads": 0
+        }
+      ],
+      "unchanged": [
+        {
+          "sqlMs": 0.167,
+          "wallMs": 0.576,
+          "processCpuMs": 0,
+          "hits": 13,
+          "reads": 0
+        },
+        {
+          "sqlMs": 0.149,
+          "wallMs": 0.4904,
+          "processCpuMs": 0,
+          "hits": 13,
+          "reads": 0
+        },
+        {
+          "sqlMs": 0.14,
+          "wallMs": 0.4657,
+          "processCpuMs": 0,
+          "hits": 13,
+          "reads": 0
+        }
+      ],
+      "fullBatch": {
+        "calls": 64,
+        "wallMs": 423.7736,
+        "processCpuMs": 578
+      },
+      "unchangedBatch": {
+        "calls": 64,
+        "wallMs": 35.2378,
+        "processCpuMs": 94
+      },
+      "idleRefresh": [
+        {
+          "value": 0,
+          "wallMs": 1.1082,
+          "processCpuMs": 0
+        },
+        {
+          "value": 0,
+          "wallMs": 0.4275,
+          "processCpuMs": 0
+        },
+        {
+          "value": 0,
+          "wallMs": 0.3914,
+          "processCpuMs": 0
+        }
+      ],
+      "sizes": [
+        {
+          "json": 150501,
+          "gzip": 3237
+        },
+        {
+          "json": 150561,
+          "gzip": 3280
+        },
+        {
+          "json": 64,
+          "gzip": 84
+        }
+      ],
+      "preparationAfter": [
+        {
+          "catalogueMs": 0,
+          "historyMs": 0,
+          "validationMs": 1,
+          "wallMs": 2.1803,
+          "processCpuMs": 0
+        },
+        {
+          "catalogueMs": 0,
+          "historyMs": 0,
+          "validationMs": 1,
+          "wallMs": 1.4645,
+          "processCpuMs": 0
+        },
+        {
+          "catalogueMs": 0,
+          "historyMs": 1,
+          "validationMs": 1,
+          "wallMs": 1.5185,
+          "processCpuMs": 0
+        }
+      ],
+      "preparationBefore": [
+        {
+          "catalogueMs": 2031,
+          "historyMs": 0,
+          "validationMs": 2033,
+          "wallMs": 2036.1849,
+          "processCpuMs": 2047
+        }
+      ],
+      "incremental": {
+        "value": 1,
+        "wallMs": 18.5692,
+        "processCpuMs": 31
+      }
+    },
+    "summary": {
+      "sqlMedianMs": {
+        "before": 1993.883,
+        "afterFull": 2.915,
+        "afterSameRevision": 0.149,
+        "afterRebuild": 175.221
+      },
+      "bufferHitsPerSqlCall": {
+        "before": 680737,
+        "afterFull": 25,
+        "afterSameRevision": 13
+      },
+      "localProcessCpuMsPerRequest": {
+        "beforeMedian": 2016,
+        "afterFullBatchMean": 9.03125,
+        "afterSameRevisionBatchMean": 1.46875,
+        "afterRebuildMedian": 187
+      },
+      "preparationValidationMs": {
+        "beforeSingleSample": 2033,
+        "afterMedian": 1
+      },
+      "catalogueBytesAcrossFiveScreens": {
+        "before": 451503,
+        "after": 150817
+      },
+      "catalogueFullDownloadsAcrossFiveScreens": {
+        "before": 3,
+        "after": 1
+      },
+      "nonImpressionRequestsAcrossFiveScreens": {
+        "before": 15,
+        "after": 14
+      }
+    },
+    "browserTraces": [
+      {
+        "device": "iPhone 13",
+        "mode": "before",
+        "steps": {
+          "open": {
+            "visibleMs": 3163,
+            "requests": [
+              "user",
+              "helpeat_profiles",
+              "helpeat_notification_settings",
+              "helpeat-meal-notifications",
+              "helpeat_catalog",
+              "helpeat_meals",
+              "helpeat-daily",
+              "helpeat_habits",
+              "helpeat_record_recommendation_views"
+            ],
+            "catalogue": [
+              {
+                "ms": 2827.6,
+                "bytes": 150501
+              }
+            ],
+            "requestCount": 9,
+            "requestCountWithoutImpressions": 8,
+            "fullCatalogueDownloads": 1
+          },
+          "detail": {
+            "visibleMs": 3182,
+            "requests": [
+              "helpeat_record_recommendation_views",
+              "helpeat_record_recommendation_views",
+              "helpeat_record_recommendation_views",
+              "helpeat_meals",
+              "helpeat_catalog"
+            ],
+            "catalogue": [
+              {
+                "ms": 2671,
+                "bytes": 150501
+              }
+            ],
+            "requestCount": 5,
+            "requestCountWithoutImpressions": 2,
+            "fullCatalogueDownloads": 1
+          },
+          "back": {
+            "visibleMs": 3271,
+            "requests": [
+              "helpeat_meals",
+              "helpeat_catalog",
+              "helpeat-daily",
+              "helpeat_habits"
+            ],
+            "catalogue": [
+              {
+                "ms": 2939,
+                "bytes": 150501
+              }
+            ],
+            "requestCount": 4,
+            "requestCountWithoutImpressions": 4,
+            "fullCatalogueDownloads": 1
+          },
+          "journal": {
+            "visibleMs": 305,
+            "requests": [
+              "helpeat_record_recommendation_views",
+              "helpeat_journal_entries"
+            ],
+            "catalogue": [],
+            "requestCount": 2,
+            "requestCountWithoutImpressions": 1,
+            "fullCatalogueDownloads": 0
+          },
+          "journalDetail": {
+            "visibleMs": 174,
+            "requests": [],
+            "catalogue": [],
+            "requestCount": 0,
+            "requestCountWithoutImpressions": 0,
+            "fullCatalogueDownloads": 0
+          }
+        }
+      },
+      {
+        "device": "iPhone 13",
+        "mode": "after",
+        "steps": {
+          "open": {
+            "visibleMs": 305,
+            "requests": [
+              "user",
+              "helpeat_profiles",
+              "helpeat_notification_settings",
+              "helpeat-meal-notifications",
+              "helpeat_catalog_state",
+              "helpeat_meals",
+              "helpeat-daily",
+              "helpeat_habits",
+              "helpeat_record_recommendation_views"
+            ],
+            "catalogue": [
+              {
+                "ms": 9.1,
+                "bytes": 150561
+              }
+            ],
+            "requestCount": 9,
+            "requestCountWithoutImpressions": 8,
+            "fullCatalogueDownloads": 1
+          },
+          "detail": {
+            "visibleMs": 522,
+            "requests": [
+              "helpeat_record_recommendation_views",
+              "helpeat_record_recommendation_views",
+              "helpeat_record_recommendation_views",
+              "helpeat_meals",
+              "helpeat_catalog_state"
+            ],
+            "catalogue": [
+              {
+                "ms": 1.1,
+                "bytes": 64
+              }
+            ],
+            "requestCount": 5,
+            "requestCountWithoutImpressions": 2,
+            "fullCatalogueDownloads": 0
+          },
+          "back": {
+            "visibleMs": 349,
+            "requests": [
+              "helpeat_catalog_state"
+            ],
+            "catalogue": [
+              {
+                "ms": 1.3,
+                "bytes": 64
+              }
+            ],
+            "requestCount": 1,
+            "requestCountWithoutImpressions": 1,
+            "fullCatalogueDownloads": 0
+          },
+          "journal": {
+            "visibleMs": 310,
+            "requests": [
+              "helpeat_record_recommendation_views",
+              "helpeat_journal_entries",
+              "helpeat_catalog_state"
+            ],
+            "catalogue": [
+              {
+                "ms": 1.6,
+                "bytes": 64
+              }
+            ],
+            "requestCount": 3,
+            "requestCountWithoutImpressions": 2,
+            "fullCatalogueDownloads": 0
+          },
+          "journalDetail": {
+            "visibleMs": 176,
+            "requests": [
+              "helpeat_catalog_state"
+            ],
+            "catalogue": [
+              {
+                "ms": 1,
+                "bytes": 64
+              }
+            ],
+            "requestCount": 1,
+            "requestCountWithoutImpressions": 1,
+            "fullCatalogueDownloads": 0
+          }
+        }
+      },
+      {
+        "device": "iPad (gen 7)",
+        "mode": "before",
+        "steps": {
+          "open": {
+            "visibleMs": 3148,
+            "requests": [
+              "user",
+              "helpeat_profiles",
+              "helpeat_notification_settings",
+              "helpeat-meal-notifications",
+              "helpeat_catalog",
+              "helpeat_meals",
+              "helpeat-daily",
+              "helpeat_habits",
+              "helpeat_record_recommendation_views",
+              "helpeat_record_recommendation_views",
+              "helpeat_record_recommendation_views"
+            ],
+            "catalogue": [
+              {
+                "ms": 2785.6,
+                "bytes": 150501
+              }
+            ],
+            "requestCount": 11,
+            "requestCountWithoutImpressions": 8,
+            "fullCatalogueDownloads": 1
+          },
+          "detail": {
+            "visibleMs": 3058,
+            "requests": [
+              "helpeat_record_recommendation_views",
+              "helpeat_meals",
+              "helpeat_catalog"
+            ],
+            "catalogue": [
+              {
+                "ms": 2780.1,
+                "bytes": 150501
+              }
+            ],
+            "requestCount": 3,
+            "requestCountWithoutImpressions": 2,
+            "fullCatalogueDownloads": 1
+          },
+          "back": {
+            "visibleMs": 3154,
+            "requests": [
+              "helpeat_meals",
+              "helpeat_catalog",
+              "helpeat-daily",
+              "helpeat_habits",
+              "helpeat_record_recommendation_views",
+              "helpeat_record_recommendation_views",
+              "helpeat_record_recommendation_views"
+            ],
+            "catalogue": [
+              {
+                "ms": 2816.9,
+                "bytes": 150501
+              }
+            ],
+            "requestCount": 7,
+            "requestCountWithoutImpressions": 4,
+            "fullCatalogueDownloads": 1
+          },
+          "journal": {
+            "visibleMs": 260,
+            "requests": [
+              "helpeat_journal_entries"
+            ],
+            "catalogue": [],
+            "requestCount": 1,
+            "requestCountWithoutImpressions": 1,
+            "fullCatalogueDownloads": 0
+          },
+          "journalDetail": {
+            "visibleMs": 181,
+            "requests": [],
+            "catalogue": [],
+            "requestCount": 0,
+            "requestCountWithoutImpressions": 0,
+            "fullCatalogueDownloads": 0
+          }
+        }
+      },
+      {
+        "device": "iPad (gen 7)",
+        "mode": "after",
+        "steps": {
+          "open": {
+            "visibleMs": 348,
+            "requests": [
+              "user",
+              "helpeat_profiles",
+              "helpeat_notification_settings",
+              "helpeat-meal-notifications",
+              "helpeat_catalog_state",
+              "helpeat_meals",
+              "helpeat-daily",
+              "helpeat_habits",
+              "helpeat_record_recommendation_views",
+              "helpeat_record_recommendation_views",
+              "helpeat_record_recommendation_views"
+            ],
+            "catalogue": [
+              {
+                "ms": 9.7,
+                "bytes": 150561
+              }
+            ],
+            "requestCount": 11,
+            "requestCountWithoutImpressions": 8,
+            "fullCatalogueDownloads": 1
+          },
+          "detail": {
+            "visibleMs": 251,
+            "requests": [
+              "helpeat_record_recommendation_views",
+              "helpeat_meals",
+              "helpeat_catalog_state"
+            ],
+            "catalogue": [
+              {
+                "ms": 1,
+                "bytes": 64
+              }
+            ],
+            "requestCount": 3,
+            "requestCountWithoutImpressions": 2,
+            "fullCatalogueDownloads": 0
+          },
+          "back": {
+            "visibleMs": 276,
+            "requests": [
+              "helpeat_catalog_state",
+              "helpeat_record_recommendation_views",
+              "helpeat_record_recommendation_views",
+              "helpeat_record_recommendation_views"
+            ],
+            "catalogue": [
+              {
+                "ms": 1.1,
+                "bytes": 64
+              }
+            ],
+            "requestCount": 4,
+            "requestCountWithoutImpressions": 1,
+            "fullCatalogueDownloads": 0
+          },
+          "journal": {
+            "visibleMs": 283,
+            "requests": [
+              "helpeat_journal_entries",
+              "helpeat_catalog_state"
+            ],
+            "catalogue": [
+              {
+                "ms": 1.2,
+                "bytes": 64
+              }
+            ],
+            "requestCount": 2,
+            "requestCountWithoutImpressions": 2,
+            "fullCatalogueDownloads": 0
+          },
+          "journalDetail": {
+            "visibleMs": 191,
+            "requests": [
+              "helpeat_catalog_state"
+            ],
+            "catalogue": [
+              {
+                "ms": 1.7,
+                "bytes": 64
+              }
+            ],
+            "requestCount": 1,
+            "requestCountWithoutImpressions": 1,
+            "fullCatalogueDownloads": 0
+          }
+        }
+      }
+    ],
+    "edgeTraces": [
+      {
+        "scenario": "before_cold",
+        "authMs": 1.453,
+        "catalogueMs": 2172.261,
+        "historyMs": 0.988,
+        "habitsMs": 1.153,
+        "selectionMs": 12.08,
+        "preparedLookupMs": 0.321,
+        "preparedValidationMs": 0,
+        "reservationMs": 0.5,
+        "aiMs": 0.196,
+        "saveMs": 0.415,
+        "preparedUsed": false,
+        "totalMs": 2190.053,
+        "internalMs": 2189.857
+      },
+      {
+        "scenario": "after_cold",
+        "authMs": 0.324,
+        "catalogueMs": 8.439,
+        "historyMs": 0.383,
+        "habitsMs": 0.465,
+        "selectionMs": 10.708,
+        "preparedLookupMs": 0.151,
+        "preparedValidationMs": 0,
+        "reservationMs": 0.256,
+        "aiMs": 0.114,
+        "saveMs": 0.151,
+        "preparedUsed": false,
+        "totalMs": 20.771,
+        "internalMs": 20.657
+      },
+      {
+        "scenario": "after_catalogue_cache_hit",
+        "authMs": 0.177,
+        "catalogueMs": 1.129,
+        "historyMs": 0.411,
+        "habitsMs": 0.462,
+        "selectionMs": 11.042,
+        "preparedLookupMs": 0.118,
+        "preparedValidationMs": 0,
+        "reservationMs": 0.202,
+        "aiMs": 0.064,
+        "saveMs": 0.105,
+        "preparedUsed": false,
+        "totalMs": 13.195,
+        "internalMs": 13.131
+      },
+      {
+        "scenario": "after_preparation_hit_simulated_lookup",
+        "authMs": 0.192,
+        "catalogueMs": 0,
+        "historyMs": 0,
+        "habitsMs": 0,
+        "selectionMs": 0,
+        "preparedLookupMs": 0.339,
+        "preparedValidationMs": 0,
+        "reservationMs": 0.105,
+        "aiMs": 0.15,
+        "saveMs": 0.108,
+        "preparedUsed": true,
+        "totalMs": 1.198,
+        "internalMs": 1.048
+      }
+    ],
+    "checks": {
+      "cataloguePayloadEquivalent": true,
+      "atomicPublication": true,
+      "removesDisabledVenueOnNextRead": true,
+      "incrementalMenuPricesHoursAndRatings": true,
+      "reconciliationRecoversMissedImageChange": true,
+      "rollbackToLiveCatalogue": true,
+      "guardsPersonalPreparation": true,
+      "simulatedDeviceRendering": true
+    },
+    "limitations": [
+      "Application cache cold and warm were tested against an already running local database.",
+      "The process CPU metric includes Node and PGlite; it is separate from hosted Supabase CPU utilization.",
+      "Browser timings are one recorded run per device and version. They do not include production network latency.",
+      "The Edge warm-preparation response was mocked; the real SQL preparation validation was timed separately."
+    ]
+  }
+}

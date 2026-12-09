@@ -6,7 +6,23 @@ import { PGlite } from '@electric-sql/pglite'
 
 const load = name => readFile(new URL(name, import.meta.url), 'utf8')
 const owner = 'aaaaaaaa-0000-4000-8000-000000000001'
-const fixtureVenues = process.env.HELPEAT_CATALOG_BENCH ? 43 : 3
+const benchmarkEnabled = Boolean(process.env.HELPEAT_CATALOG_BENCH)
+const fixtureVenues = benchmarkEnabled ? 43 : 3
+
+async function measure(action) {
+  const cpuStart = process.cpuUsage()
+  const started = performance.now()
+  const value = await action()
+  const wallMs = performance.now() - started
+  const cpu = process.cpuUsage(cpuStart)
+  return {value, wallMs, processCpuMs:(cpu.user+cpu.system)/1000}
+}
+
+async function repeat(action, count = 3) {
+  const results = []
+  for (let n=0; n<count; n++) results.push(await action())
+  return results
+}
 
 test('publishes the same menu, prices, images, hours and ratings, with an atomic version and rollback', async () => {
   const db = new PGlite()
@@ -17,6 +33,12 @@ test('publishes the same menu, prices, images, hours and ratings, with an atomic
     await db.exec(await load('../supabase/migrations/20261201003139_helpeat_outing_google_ratings.sql'))
     await db.exec(await load('../supabase/migrations/20261207153805_helpeat_retained_review_ratings.sql'))
     await db.exec(await load('../supabase/migrations/20261201101521_helpeat_daily_preparation.sql'))
+    if (benchmarkEnabled) {
+      const [old] = (await db.query(`select pg_get_functiondef(
+        'public.helpeat_daily_prepared(uuid,date,text,jsonb,text,integer,text,boolean)'::regprocedure
+      ) as source`)).rows
+      await db.exec(old.source.replace('public.helpeat_daily_prepared(', 'private.helpeat_bench_daily_prepared('))
+    }
     await db.exec(await load('../supabase/migrations/20261209003722_helpeat_catalog_projection.sql'))
     await db.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify({
       sub: owner, app_metadata: {provider:'google'},
@@ -74,24 +96,37 @@ test('publishes the same menu, prices, images, hours and ratings, with an atomic
     const refresh = () => json('private.helpeat_refresh_catalog_projection()')
     const countQueue = () => json('(select count(*)::int from private.helpeat_catalog_changes)')
     const collect = async sql => {
-      const [{ 'QUERY PLAN': [plan] }] = (await db.query('explain (analyze,buffers,format json) '+sql)).rows
-      return {ms:plan['Execution Time'], hits:plan.Plan['Shared Hit Blocks'], reads:plan.Plan['Shared Read Blocks']}
+      const {value,wallMs,processCpuMs} = await measure(()=>db.query('explain (analyze,buffers,format json) '+sql))
+      const [{ 'QUERY PLAN': [plan] }] = value.rows
+      return {sqlMs:plan['Execution Time'], wallMs, processCpuMs,
+        hits:plan.Plan['Shared Hit Blocks'], reads:plan.Plan['Shared Read Blocks']}
     }
     const benchmark = {}
-    if (process.env.HELPEAT_CATALOG_BENCH) {
-      benchmark.legacy = await Promise.all([1,2,3].map(()=>collect('select public.helpeat_catalog()')))
-      benchmark.builder = await collect('select private.helpeat_build_catalog_projection(null)')
+    if (benchmarkEnabled) {
+      benchmark.legacy = await repeat(()=>collect('select public.helpeat_catalog()'))
+      benchmark.builder = await repeat(()=>collect('select private.helpeat_build_catalog_projection(null)'))
     }
 
     await db.exec('update private.helpeat_catalog_publication set enabled=true')
-    assert.equal(await refresh(),fixtureVenues)
+    const publication = await measure(refresh)
+    assert.equal(publication.value,fixtureVenues)
     const published = await check(null)
     assert.ok(published.revision)
     assert.deepEqual(published.catalog,legacy.catalog)
     assert.deepEqual(await check(published.revision), { revision:published.revision, catalog:null })
-    if (process.env.HELPEAT_CATALOG_BENCH) {
-      benchmark.full = await Promise.all([1,2,3].map(()=>collect('select public.helpeat_catalog_state(null)')))
-      benchmark.unchanged = await Promise.all([1,2,3].map(()=>collect("select public.helpeat_catalog_state('"+published.revision+"')")))
+    if (benchmarkEnabled) {
+      benchmark.firstPublication = publication
+      benchmark.full = await repeat(()=>collect('select public.helpeat_catalog_state(null)'))
+      benchmark.unchanged = await repeat(()=>collect("select public.helpeat_catalog_state('"+published.revision+"')"))
+      const batch = async revision => {
+        const {wallMs, processCpuMs} = await measure(async () => {
+          for (let n=0; n<64; n++) await check(revision)
+        })
+        return {calls:64,wallMs,processCpuMs}
+      }
+      benchmark.fullBatch = await batch(null)
+      benchmark.unchangedBatch = await batch(published.revision)
+      benchmark.idleRefresh = await repeat(()=>measure(refresh))
       benchmark.sizes = [legacy.catalog,published,{revision:published.revision,catalog:null}].map(value=>{
         const bytes=Buffer.from(JSON.stringify(value))
         return {json:bytes.length,gzip:gzipSync(bytes).length}
@@ -115,7 +150,25 @@ test('publishes the same menu, prices, images, hours and ratings, with an atomic
     assert.equal(await preparation(420,{...location,zone:'Huế'}),null)
     assert.equal(await preparation(480),null)
     assert.equal(await preparation(420,location,'fr'),null)
-    if (process.env.HELPEAT_CATALOG_BENCH) benchmark.preparation = later
+    if (benchmarkEnabled) {
+      const timePreparation = async action => {
+        const {value, wallMs, processCpuMs} = await measure(action)
+        assert.ok(value?.prepared)
+        const {catalogueMs,historyMs,validationMs} = value
+        return {catalogueMs,historyMs,validationMs,wallMs,processCpuMs}
+      }
+      benchmark.preparationAfter = await repeat(()=>timePreparation(()=>preparation(420)))
+      const {value: livePreparation} = await db.query(`select prepared as value from private.helpeat_daily_preparations where user_id=$1`,
+        [owner]).then(({rows})=>rows[0])
+      await db.query('update private.helpeat_catalog_publication set enabled=false')
+      const legacyDigest = await json('private.helpeat_daily_digest(private.helpeat_daily_sources($1,false))',[owner])
+      await db.query('update private.helpeat_daily_preparations set prepared=$2 where user_id=$1', [owner,
+        {...livePreparation,validFrom:370,validUntil:480,catalogueDigest:legacyDigest}])
+      benchmark.preparationBefore = await repeat(()=>timePreparation(()=>json(
+        "private.helpeat_bench_daily_prepared($1,$2,'breakfast',$3,'vi',420,'fixture',false)",[owner,today,location])), 1)
+      await db.query('update private.helpeat_daily_preparations set prepared=$2 where user_id=$1',[owner,livePreparation])
+      await db.query('update private.helpeat_catalog_publication set enabled=true')
+    }
     await db.query(`insert into public.helpeat_meals (id,user_id,meal_date,meal_slot,status)
       values (gen_random_uuid(),$1,$2,'breakfast','confirmed')`, [owner,today])
     assert.equal((await preparation(420)).prepared,undefined)
@@ -131,7 +184,9 @@ test('publishes the same menu, prices, images, hours and ratings, with an atomic
     await db.query(`update public.reviews set rating=1 where establishment_id=$1`,[id])
     assert.equal(await countQueue(),1)
     assert.deepEqual(await check(published.revision),{revision:published.revision,catalog:null})
-    assert.equal(await refresh(),1)
+    const incremental = await measure(refresh)
+    assert.equal(incremental.value,1)
+    if (benchmarkEnabled) benchmark.incremental = incremental
     const updated = await check(null)
     const first = updated.catalog.restaurants[0]
     assert.notEqual(updated.revision,published.revision)
@@ -167,7 +222,7 @@ test('publishes the same menu, prices, images, hours and ratings, with an atomic
     await assert.rejects(()=>json('public.helpeat_daily_prep_claim(0)'),/permission denied/)
     await db.query("select set_config('request.jwt.claims','{}',false)")
     await assert.rejects(()=>check(null),/HELPEAT_CATALOG_AUTH_REQUIRED/)
-    if (process.env.HELPEAT_CATALOG_BENCH) console.log('Catalog benchmark',JSON.stringify(benchmark))
+    if (benchmarkEnabled) console.log('Catalog benchmark',JSON.stringify(benchmark))
   } finally {
     await db.close()
   }
