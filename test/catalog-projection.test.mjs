@@ -212,8 +212,14 @@ test('publishes the same menu, prices, images, hours and ratings, with an atomic
     const reconciled = await check(null)
     assert.notEqual(reconciled.revision,withdrawn.revision)
     assert.deepEqual(reconciled.catalog,await json('private.helpeat_add_review_ratings(private.helpeat_read_catalog())'))
-    await db.exec('update private.helpeat_catalog_publication set enabled=false')
+    await json('private.helpeat_set_catalog_projection(false)')
     assert.deepEqual(await check(null),{revision:null,catalog:reconciled.catalog})
+    await db.exec(`update private.dish_images set image_url='https://fixture.invalid/reactivated.webp';
+      delete from private.helpeat_catalog_changes`)
+    await json('private.helpeat_set_catalog_projection(true)')
+    const reactivated = await check(null)
+    assert.notEqual(reactivated.revision,reconciled.revision)
+    assert.deepEqual(reactivated.catalog,await json('private.helpeat_add_review_ratings(private.helpeat_read_catalog())'))
 
     await db.exec('set role anon')
     await assert.rejects(()=>check(null),/permission denied/)

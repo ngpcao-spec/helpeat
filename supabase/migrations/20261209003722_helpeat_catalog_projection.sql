@@ -275,6 +275,29 @@ as $$
     on e.id = p.establishment_id and e.active and e.place_id is not distinct from p.place_id;
 $$;
 
+-- Switch the reader atomically. A reactivation always rebuilds from the
+-- current HOME Reviews source before making the projection visible.
+create function private.helpeat_set_catalog_projection(p_enabled boolean)
+returns bigint language plpgsql set search_path = ''
+as $$
+declare
+  published_revision bigint;
+begin
+  if not pg_try_advisory_xact_lock(hashtextextended('helpeat-catalog-projection', 0)) then
+    raise exception 'HELPEAT_CATALOG_REBUILD_RUNNING' using errcode = '55P03';
+  end if;
+  if p_enabled then
+    perform private.helpeat_refresh_catalog_projection(true);
+    update private.helpeat_catalog_publication set enabled = true returning revision into published_revision;
+  else
+    update private.helpeat_catalog_publication set enabled = false, reconciled_at = null
+      returning revision into published_revision;
+  end if;
+  return published_revision;
+end;
+$$;
+revoke all on function private.helpeat_set_catalog_projection(boolean) from public, anon, authenticated, service_role;
+
 create or replace function private.helpeat_read_rated_catalog()
 returns jsonb language plpgsql stable security definer set search_path = ''
 as $$
@@ -329,7 +352,8 @@ declare
   affected_sql text;
   kind text := tg_argv[0];
 begin
-  if not exists (select 1 from private.helpeat_catalog_publication where enabled) then return null; end if;
+  -- Record changes even with the direct reader enabled so transactions
+  -- concurrent with a reactivation are picked up by the next refresh.
   -- Transition relations keep a bulk import to one queue write per venue.
   if tg_op = 'UPDATE' and kind = 'reviews' then
     rows_sql := 'select o.establishment_id from old_rows o left join new_rows n using(id)
