@@ -1,7 +1,7 @@
 import { mealServiceTime, nextMeal, notificationMeal, restaurantHoursAt, vietnamTime } from '../../../public/time.mjs'
 import { dailyRecommendationLimit, dailyRecommendationVersion } from '../../../public/catalog.mjs'
 import { compactProviderRequest, resolveCompactRecommendations } from './compact-request.mjs'
-import { dailyCacheKey, serviceMinute } from './preparation.mjs'
+import { dailyCacheKey, dailyPreparationVersion, serviceMinute } from './preparation.mjs'
 import { checkedRecommendations, prepareRecommendationContext, providerRequest, usageMetrics } from './recommendation.mjs'
 
 const origin = 'https://ngpcao-spec.github.io'
@@ -47,7 +47,8 @@ function validCoordinates(value) {
     ? { lat: Math.round(value.lat * 1000) / 1000, lng: Math.round(value.lng * 1000) / 1000 } : null
 }
 
-export function createHandler(env, network = fetch, clock = () => new Date()) {
+export function createHandler(env, network = fetch, clock = () => new Date(),
+  wait = ms => new Promise(resolve => setTimeout(resolve, ms))) {
   let catalogueCache
   let versionedCatalogueAvailable = true
   return async function handle(request) {
@@ -88,6 +89,7 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
       if (!response.ok) throw new Error('database')
       return response.status === 204 ? null : response.json()
     }
+    let catalogueRevision
     const readCatalogue = async () => {
       const known = catalogueCache
       if (versionedCatalogueAvailable) {
@@ -95,10 +97,14 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
         if (response.ok) {
           const state = await response.json()
           if (state?.catalog?.source === 'HOME Reviews') {
+            catalogueRevision = state.revision
             catalogueCache = state.revision ? state : undefined
             return state.catalog
           }
-          if (known && state?.revision === known.revision) return known.catalog
+          if (known && state?.revision === known.revision) {
+            catalogueRevision = known.revision
+            return known.catalog
+          }
         } else if (response.status === 404) {
           versionedCatalogueAvailable = false
         }
@@ -132,7 +138,7 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
         rpc('helpeat_daily_ai_config', { p_user: account.id }, true),
         measure('preparedLookupMs', () => rpc('helpeat_daily_prepared', {
           p_user: account.id, p_date: target.date, p_meal: target.meal, p_location: { zone, coordinates },
-          p_locale: locale, p_minute: serviceMinute(serviceTime.time), p_version: dailyRecommendationVersion,
+          p_locale: locale, p_minute: serviceMinute(serviceTime.time), p_version: dailyPreparationVersion,
           p_refresh: Boolean(refresh),
         }, true)).catch(() => null),
       ])
@@ -163,12 +169,15 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
           }),
         ])
         return measure('selectionMs', async () => {
-          const selection = prepareRecommendationContext({ catalog, habits, meals, target, today, zone, coordinates,
-            locale, serviceTime: mealServiceTime(target, clock()) })
-          return {
-            ...selection, contextHash: selection.context.candidates.length
-              ? await dailyCacheKey(selection.context, selection.restaurantIdsByDish, settings.effort) : null,
-          }
+          const input = { catalog, habits, meals, target, today, zone, coordinates, locale,
+            serviceTime: mealServiceTime(target, clock()) }
+          const selection = prepareRecommendationContext(input)
+          if (!selection.context.candidates.length) return { ...selection, contextHash: null }
+          const contextHash = await dailyCacheKey(selection.context, selection.restaurantIdsByDish, settings.effort)
+          // A stored result for the previous candidate list can survive the meal filter.
+          const legacy = prepareRecommendationContext({ ...input, includeNonMain: true })
+          const legacyHash = await dailyCacheKey(legacy.context, legacy.restaurantIdsByDish, settings.effort)
+          return { ...selection, contextHash, legacyHash: legacyHash === contextHash ? null : legacyHash }
         })
       }
       let live
@@ -178,6 +187,7 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
         warm = compatible && live.contextHash === prepared.hash
       }
       if (warm) {
+        if (/^\d+:[a-f0-9]{32}$/.test(prepared.catalogueDigest)) catalogueRevision = prepared.catalogueDigest
         context = { candidates: prepared.candidates }
         restaurantIdsByDish = new Map(prepared.restaurantIds)
         restaurantHoursByDish = new Map(prepared.restaurantHours)
@@ -186,27 +196,58 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
         ;({ context, restaurantIdsByDish, restaurantHoursByDish, contextHash } = live)
       }
       if (!contextHash) return reply({ state: 'exhausted' })
-      const selectedAddressesAreEligible = recommendations => {
+      const eligibleRecommendations = recommendations => {
         const serviceTime = mealServiceTime(target, clock())
-        return Array.isArray(recommendations) && recommendations.length > 0
-          && recommendations.length <= dailyRecommendationLimit
-          && new Set(recommendations.map(pick => pick?.dish_id)).size === recommendations.length
-          && recommendations.every(pick => {
-            const id = restaurantIdsByDish.get(pick?.dish_id)?.[0]
-            return id && pick.restaurant_id === id && typeof pick.reason === 'string'
-              && restaurantHoursAt(restaurantHoursByDish.get(pick.dish_id), serviceTime) !== 'closed'
-          })
+        if (!Array.isArray(recommendations)) return []
+        const seen = new Set()
+        return recommendations.filter(pick => {
+          const id = restaurantIdsByDish.get(pick?.dish_id)?.[0]
+          if (!id || pick.restaurant_id !== id || typeof pick.reason !== 'string' || !pick.reason.trim()
+            || seen.has(pick.dish_id) || restaurantHoursAt(restaurantHoursByDish.get(pick.dish_id), serviceTime) === 'closed') return false
+          seen.add(pick.dish_id)
+          return true
+        }).slice(0, dailyRecommendationLimit)
+      }
+      const savedReply = run => {
+        const recommendations = eligibleRecommendations(run.result)
+        return recommendations.length ? reply({ state: 'ai', id: run.id, recommendations, catalogueRevision }) : null
+      }
+      const readExisting = (hash, alternative) => rpc('helpeat_daily_ai_read', {
+        p_user: account.id, p_hash: hash, p_alternative: alternative ?? null,
+      }, true).catch(() => null)
+      const awaitGeneration = async hash => {
+        for (const delay of [1000, 2000, 3000, 4000, 5000, 5000]) {
+          if (request.signal.aborted) break
+          await wait(delay)
+          const run = await readExisting(hash)
+          if (run?.state === 'success') return savedReply(run) ?? reply({ state: 'fallback' })
+          if (run?.state === 'failed') return reply({ state: 'fallback' })
+        }
+        return reply({ state: 'pending' })
+      }
+      const cached = live?.legacyHash
+        ? await (refresh ? readExisting(live.legacyHash) : readExisting(contextHash, live.legacyHash)) : null
+      if (!refresh && cached?.state === 'success') {
+        const saved = savedReply(cached)
+        if (saved) return saved
+      }
+      if (!refresh && cached?.state === 'pending') return awaitGeneration(cached.alternative ? live.legacyHash : contextHash)
+      const legacyExcluded = refresh && cached?.id === refresh && Array.isArray(cached.result)
+        ? cached.result.map(pick => pick.dish_id) : []
+      if (legacyExcluded.length && context.candidates.every(pick => legacyExcluded.includes(pick.dish_id))) {
+        return reply({ state: 'exhausted' })
       }
       const reservation = await measure('reservationMs', () => rpc('helpeat_daily_ai_reserve_for_format', {
         p_user: account.id, p_hash: contextHash, p_refresh: refresh,
         p_meal: target.meal, p_model: settings.model, p_effort: settings.effort, p_candidates: context.candidates.length,
       }, true))
-      if (reservation.state === 'success') return selectedAddressesAreEligible(reservation.result)
-        ? reply({ state: 'ai', id: reservation.id, recommendations: reservation.result }) : reply({ state: 'fallback' })
+      if (reservation.state === 'success') return savedReply(reservation) ?? reply({ state: 'fallback' })
       if (reservation.state === 'exhausted') return reply({ state: 'exhausted' })
+      if (reservation.state === 'pending') return awaitGeneration(contextHash)
+      if (reservation.state === 'busy') return reply({ state: 'pending' })
       if (reservation.state !== 'reserved') return reply({ state: 'fallback' })
 
-      const excluded = new Set(reservation.excluded)
+      const excluded = new Set([...reservation.excluded, ...legacyExcluded])
       const started = performance.now()
       let recommendations = null
       let usage = null
@@ -245,9 +286,10 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
             recommendations = recommendations?.map(pick => ({
               ...pick, restaurant_id: restaurantIdsByDish.get(pick.dish_id)[0],
             })) ?? null
-            if (recommendations && !selectedAddressesAreEligible(recommendations)) {
-              recommendations = null
-              errorCode = 'address_closed_before_response'
+            if (recommendations) {
+              const eligible = eligibleRecommendations(recommendations)
+              recommendations = eligible.length ? eligible : null
+              if (!recommendations) errorCode = 'address_closed_before_response'
             }
           }
         } else {
@@ -269,7 +311,7 @@ export function createHandler(env, network = fetch, clock = () => new Date()) {
         else await metrics
       }
       return recommendations && saved
-        ? reply({ state: 'ai', id: reservation.id, recommendations })
+        ? reply({ state: 'ai', id: reservation.id, recommendations, catalogueRevision })
         : reply({ state: 'fallback' })
     } catch {
       return reply({ state: 'fallback' })

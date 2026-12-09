@@ -31,9 +31,9 @@ export function recommendationContext(input) {
 }
 
 export function prepareRecommendationContext({ catalog, habits, meals, target, today, zone, coordinates, locale,
-  serviceTime = { date: target.date, time: initialTimes[target.meal] } }) {
+  serviceTime = { date: target.date, time: initialTimes[target.meal] }, includeNonMain = false }) {
   const restaurants = inArea(homeCatalog(catalog), zone, coordinates)
-  const eligible = dailyCandidates(restaurants, target.meal, habits ?? [], coordinates, [], Infinity, serviceTime)
+  const eligible = dailyCandidates(restaurants, target.meal, habits ?? [], coordinates, [], Infinity, serviceTime, includeNonMain)
   const days = ['breakfast', 'lunch', 'dinner']
   const history = meals.filter(meal => meal.status === 'confirmed' && meal.meal_date <= today).map(meal => ({
     date: meal.meal_date, meal: meal.meal_slot,

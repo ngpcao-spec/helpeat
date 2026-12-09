@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import { PGlite } from '@electric-sql/pglite'
 import { compactProviderRequest, resolveCompactRecommendations } from '../supabase/functions/helpeat-daily/compact-request.mjs'
 import { createHandler } from '../supabase/functions/helpeat-daily/index.mjs'
+import { dailyCacheKey } from '../supabase/functions/helpeat-daily/preparation.mjs'
 import { checkedRecommendations, prepareRecommendationContext, prompt, providerRequest, recommendationContext, usageMetrics } from '../supabase/functions/helpeat-daily/recommendation.mjs'
 import { createRealApi } from '../public/supabase.mjs'
 import { dailyRecommendationVersion } from '../public/catalog.mjs'
@@ -150,6 +151,11 @@ function harness(initialFormat = 'compact_v1') {
       assert.equal(values.get('status'), 'eq.confirmed')
       return Response.json(id === A ? meals : [row(date, 'breakfast', ['Repas de B'])])
     }
+    if (path.endsWith('/helpeat_daily_ai_read')) {
+      const current = scopes.get(body.p_user + body.p_hash)?.at(-1)
+      const previous = scopes.get(body.p_user + body.p_alternative)?.at(-1)
+      return Response.json(current ?? (previous ? { ...previous, alternative: true } : { state: 'missing' }))
+    }
     if (path.endsWith('/helpeat_daily_ai_reserve_for_format')) {
       const scope = body.p_user + body.p_hash
       const previous = scopes.get(scope) ?? []
@@ -183,7 +189,7 @@ function harness(initialFormat = 'compact_v1') {
   const handler = createHandler(name => ({
     SUPABASE_URL: 'https://supabase.example', SUPABASE_ANON_KEY: 'anon-test', SUPABASE_SERVICE_ROLE_KEY: 'service-test',
     OPENAI_API_KEY: 'mock-test-only',
-  })[name], network, () => clock())
+  })[name], network, () => clock(), () => new Promise(resolve => setTimeout(resolve, 15)))
   const call = (overrides = {}, account = 'accountA') => handler(new Request('https://edge.example', {
     method: 'POST', headers: { authorization: 'Bearer ' + account },
     body: JSON.stringify({ ...target, zone: 'Khánh Hòa', locale: 'fr',
@@ -326,6 +332,7 @@ test('profile H refreshes, concurrent opens, reopen, actual history edits and ac
   const responses = await Promise.all([h.call(), h.call()])
   const first = responses.find(r => r.state === 'ai')
   assert.ok(first)
+  assert.deepEqual(responses, [first, first])
   assert.equal(first.recommendations.length, 10)
   assert.equal(h.calls.length, 1)
   assert.deepEqual(await h.call(), first)
@@ -372,17 +379,65 @@ test('browser selection preserves the order of ten results and rejects an explan
   }))
   let response = { state: 'ai', id: A, recommendations }
   const builder = { select: () => builder, eq: () => builder, maybeSingle: async () => ({ data: null }) }
-  const client = { from: () => builder, rpc: async name => ({ data: name === 'helpeat_catalog' ? catalog(13) : habits }),
+  const menu = catalog(13)
+  menu.restaurants.push({ ...menu.restaurants[0], id: 'another', name: 'Autre adresse', homeScore: 3,
+    dishes: [{ ...menu.restaurants[0].dishes[11], priceVnd: 55000 }] })
+  menu.restaurants[0].homeScore = 5
+  const client = { from: () => builder, rpc: async name => ({ data: name === 'helpeat_catalog' ? menu : habits }),
     functions: { invoke: async () => ({ data: response }) } }
   const { api } = createRealApi({}, 'https://example.test', client)
   const body = { ...target, zone: 'Khánh Hòa' }
   assert.deepEqual((await api('today', 'POST', body)).suggestions
     .map(dish => ({ dish_id: dish.id, restaurant_id: dish.restaurants[0].id, reason: dish.reason })), recommendations)
+  response = { state: 'ai', id: A, recommendations: [{ ...recommendations[0], restaurant_id: 'closed' },
+    { ...recommendations[1], restaurant_id: 'another' }, ...recommendations.slice(2)] }
+  const partial = await api('today', 'POST', body)
+  assert.equal(partial.source, 'ai')
+  assert.deepEqual(partial.suggestions.map(dish => dish.id), recommendations.slice(1).map(pick => pick.dish_id))
+  assert.equal(partial.suggestions[0].restaurants[0].id, 'another')
+  assert.equal(partial.suggestions[0].restaurants[0].price, 55000)
+  const detail = await api('today', 'POST', { ...body, detailId: recommendations[1].dish_id, restaurantId: 'another' })
+  assert.equal(detail.suggestions[0].restaurants[0].id, 'another')
+  response = { state: 'pending' }
+  const waiting = await api('today', 'POST', body)
+  assert.equal(waiting.source, 'pending')
+  assert.deepEqual(waiting.suggestions, [])
   response = { state: 'ai', id: A, recommendations: [{ ...recommendations[0], restaurant_id: 'closed' }] }
   const fallback = await api('today', 'POST', body)
   assert.equal(fallback.source, 'fallback')
   assert.equal(fallback.suggestions.length, 10)
   assert.ok(fallback.suggestions.every(dish => !dish.reason))
+})
+
+test('daily recommendations reuse the archived cache and exclude non-meal dishes from new inputs and fallback', async () => {
+  const h = harness()
+  const menu = catalog(13)
+  const offers = [['gel','Thạch dừa'],['yogurt','Yaourt hạt đặc'],['drink','Nước mía'],
+    ['sauce','Nước mắm'],['side','Cơm trắng'],['side-category','Spécial maison','Accompagnements'],
+    ['main','Hamburger chay'],['rolls','Gỏi cuốn'],['rice','Cơm Gà Sốt Bơ Tỏi']]
+  menu.restaurants[0].dishes.push(...offers.map(([id,name,category])=>({id,name,category,enabled:true})))
+  h.menu(menu)
+  const old = prepareRecommendationContext({catalog:menu,habits,meals:profiles[1],target,today:date,zone:'Khánh Hòa',
+    coordinates:null,locale:'fr',serviceTime:mealServiceTime(target,now()),includeNonMain:true})
+  const hash = await dailyCacheKey(old.context,old.restaurantIdsByDish,'high')
+  const recommendation = id=>({dish_id:id,restaurant_id:'street',reason:'Une idée pour ce repas.'})
+  h.scopes.set(A+hash,[{state:'success',id:A,result:['gel','main','rice','side','rolls'].map(recommendation)}])
+  const reused = await h.call()
+  assert.equal(reused.state,'ai')
+  assert.deepEqual(reused.recommendations,['main','rice','rolls'].map(recommendation))
+  assert.equal(h.calls.length,0)
+
+  const newRun = await h.call({},'accountB')
+  assert.equal(newRun.state,'ai')
+  const offered = JSON.parse(h.calls[0].input).candidates.map(dish=>dish.name)
+  for (const [,name] of offers.slice(0,6)) assert.ok(!offered.includes(name),name)
+  const builder = {select:()=>builder,eq:()=>builder,maybeSingle:async()=>({data:null})}
+  const client = {from:()=>builder,rpc:async op=>({data:op==='helpeat_catalog'?menu:habits}),
+    functions:{invoke:async()=>({data:{state:'fallback'}})}}
+  const {api} = createRealApi({},'https://example.test',client)
+  const fallback = await api('today','POST',{...target,zone:'Khánh Hòa'})
+  assert.equal(fallback.source,'fallback')
+  assert.ok(fallback.suggestions.every(dish=>!offers.slice(0,6).some(([id])=>dish.id===id)))
 })
 
 test('opening boundaries, overnight hours and unknown schedules use the meal date in Vietnam', () => {

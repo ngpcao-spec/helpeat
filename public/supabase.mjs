@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { dailyCandidates, dailyRecommendationLimit, dailyRecommendationVersion, groupCandidates, homeCatalog, inArea, label, normalize } from './catalog.mjs'
+import { dailyCandidates, dailyRecommendationLimit, dailyRecommendationVersion, groupCandidates, homeCatalog, inArea, label, normalize, selectDailyRestaurant } from './catalog.mjs'
 import { initialTimes, mealServiceTime, nextMeal, vietnamTime } from './time.mjs'
 
 const storageKey = 'helpeat-supabase-auth-v1'
@@ -253,35 +253,47 @@ export function createRealApi(config, base, client = createClient(config.url, co
         getCatalog(),
       ])
       const row = unwrap(meal)
-      const area = inArea(restaurants, body.zone, body.coordinates)
+      let area = inArea(restaurants, body.zone, body.coordinates)
       const response = { status, revision, entry: row ? mapMeal(row) : null, suggestions: [],
         hasArea: Boolean(body.zone || body.coordinates), hasCatalog: restaurants.length > 0 }
       if (!area.length) return response
       if (body.detailId) {
         const places = area.map(place => ({ ...place, dishes: place.dishes.filter(dish => dish.id === body.detailId) }))
-        return { ...response, suggestions: dailyCandidates(places, body.meal, [], body.coordinates, [], Infinity, mealServiceTime(body)) }
+        const suggestions = dailyCandidates(places, body.meal, [], body.coordinates, [], Infinity, mealServiceTime(body))
+          .map(dish => selectDailyRestaurant(dish, body.restaurantId) ?? dish)
+        return { ...response, suggestions }
       }
       const [habits, selection] = await Promise.all([
         client.rpc('helpeat_habits'),
         getDailySelection(body),
       ])
+      const result = !selection?.error && selection?.data
+      if (result?.state === 'pending') return { ...response, source: 'pending' }
+      if (result?.catalogueRevision && result.catalogueRevision !== revision) {
+        const current = await getCatalog()
+        if (current.status === 'ready') {
+          response.revision = current.revision
+          area = inArea(current.restaurants, body.zone, body.coordinates)
+        }
+      }
       const eligible = dailyCandidates(area, body.meal, habits.data ?? [], body.coordinates, [], Infinity, mealServiceTime(body))
       const byId = new Map(eligible.map(dish => [dish.id, dish]))
-      const result = selection?.data
-      if (!selection?.error && result?.state === 'ai' && Array.isArray(result.recommendations)) {
-        const picks = result.recommendations
-        if (picks.length > 0 && picks.length <= dailyRecommendationLimit && new Set(picks.map(item => item?.dish_id)).size === picks.length
-          && picks.every(item => byId.get(item?.dish_id)?.restaurants[0]?.id === item?.restaurant_id
-            && typeof item?.restaurant_id === 'string' && typeof item.reason === 'string')) {
-          return { ...response, source: 'ai', aiId: result.id,
-            suggestions: picks.map(item => ({ ...byId.get(item.dish_id), reason: item.reason })) }
+      if (result?.state === 'ai' && Array.isArray(result.recommendations)) {
+        const suggestions = new Map()
+        for (const pick of result.recommendations) {
+          if (typeof pick?.restaurant_id !== 'string' || typeof pick.reason !== 'string' || !pick.reason.trim()
+            || suggestions.has(pick.dish_id)) continue
+          const dish = selectDailyRestaurant(byId.get(pick.dish_id), pick.restaurant_id)
+          if (dish) suggestions.set(pick.dish_id, { ...dish, reason: pick.reason })
+          if (suggestions.size === dailyRecommendationLimit) break
         }
+        if (suggestions.size) return { ...response, source: 'ai', aiId: result.id, suggestions: [...suggestions.values()] }
       }
       const fresh = eligible.filter(dish => !body.exclude?.includes(dish.id))
       if (body.refresh && (result?.state === 'exhausted' || (!fresh.length && eligible.length))) {
         return { ...response, source: 'fallback', exhausted: true, preserveAI: result?.state === 'exhausted',
           suggestions: [...new Set(body.previousIds ?? [])].filter(id => byId.has(id)).slice(0, dailyRecommendationLimit)
-            .map(id => byId.get(id)) }
+            .map(id => selectDailyRestaurant(byId.get(id), body.previousRestaurants?.[id]) ?? byId.get(id)) }
       }
       return { ...response, source: 'fallback', suggestions: (fresh.length ? fresh : eligible).slice(0, dailyRecommendationLimit) }
     }

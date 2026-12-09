@@ -246,6 +246,7 @@ function dailySuggestions() {
     data?.status === 'unavailable' ? button('daily-retry', t('retry'), 'redo') : '')
   if (data.hasCatalog === false) return empty('bowl', t('catalogTitle'), t('catalogEmpty'))
   if (!data.hasArea) return empty('pin', t('noAreaTitle'), t('noArea'), button('area', t('chooseArea'), 'pin'))
+  if (data.source === 'pending') return empty('clock', t('dailyPending'), '', button('daily-retry', t('retry'), 'redo'))
   if (!data.suggestions.length) return empty('bowl', t('catalogTitle'), t('empty'),
     realMode ? button('area', t('changeArea'), 'pin') : '')
   return (data.exhausted ? '<p role="status">' + t('noMoreDishes') + '</p>' : '')
@@ -832,24 +833,30 @@ async function daily(exclude = false) {
   const { screen, id } = route()
   const detailId = ['dish', 'addresses'].includes(screen) ? id : ''
   const target = state.target
+  const recommendationScope = JSON.stringify([state.preferences.zone, state.coordinates, state.locale])
   try {
     const data = await api('today', 'POST', {
       ...target, coordinates: state.coordinates, zone: state.preferences.zone, detailId, notification: state.notificationTarget,
+      restaurantId: detailId ? previous.find(dish => dish.id === detailId)?.restaurants[0]?.id : null,
       exclude: detailId ? [] : state.exclude, locale: state.locale, refresh: exclude,
       refreshFrom: exclude ? last?.aiId : null, previousIds: exclude ? previous.map(dish => dish.id) : [],
+      previousRestaurants: exclude ? Object.fromEntries(previous.map(dish => [dish.id, dish.restaurants[0]?.id])) : null,
     })
     if (request === state.dailyRequest) {
-      if (data.preserveAI && last?.source === 'ai') {
-        data.suggestions = data.suggestions.map(dish => ({ ...dish, reason: previous.find(item =>
-          item.id === dish.id && item.restaurants[0].id === dish.restaurants[0].id)?.reason }))
-        if (data.suggestions.length && data.suggestions.every(dish => dish.reason)) {
+      if (!detailId && data.source === 'pending' && last?.source === 'ai' && last.recommendationTarget === target
+        && last.recommendationScope === recommendationScope && last.revision && last.revision === data.revision) return
+      if (data.preserveAI && last?.source === 'ai' && last.recommendationScope === recommendationScope) {
+        const personalized = data.suggestions.map(dish => ({ ...dish, reason: previous.find(item =>
+          item.id === dish.id && item.restaurants[0].id === dish.restaurants[0].id)?.reason })).filter(dish => dish.reason)
+        if (personalized.length) {
+          data.suggestions = personalized
           data.source = 'ai'
           data.aiId = last.aiId
         }
       }
       if (realMode && detailId) state.dailyDetail = { id: detailId, target, data }
       else {
-        if (realMode) data.recommendationTarget = target
+        if (realMode) Object.assign(data, { recommendationTarget: target, recommendationScope })
         state.dailyDetail = null
         state.daily = data
       }

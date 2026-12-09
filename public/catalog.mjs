@@ -15,6 +15,15 @@ export function normalize(value) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/đ/g, 'd').trim()
 }
 
+const nonMealCategories = /^(?:desserts?|boissons?|drinks?|beverages?|sauces?|condiments?|accompagnements?|sides?|side dishes?|toppings?|trang mieng|mon trang mieng|nuoc uong|do uong|giai khat|nuoc cham|mon an kem|do an kem|mon phu)$/
+const nonMealNames = /^(?:trang mieng|mon trang mieng|thach|yaourt|yogurt|sua chua|che|kem|banh flan|flan|tra|ca phe|coffee|cafe|nuoc ep|nuoc ngot|nuoc suoi|nuoc dua|nuoc mia|nuoc mam|nuoc cham|xi dau|sinh to|juice|smoothie|coca|pepsi|bia|ruou|sot|sauce|topping|mon an kem|do an kem|dessert)(?: |$)/
+const plainSides = /^(?:com trang|chao trang|bun them|mi them|banh mi them|trung them|rau them|rau luoc|rau song|rau muong xao toi|khoai tay chien|riz blanc|plain rice|french fries)$/
+
+function isMainMealDish(dish) {
+  const menuName = normalize(label(dish.name)).replace(/^[a-z]?\d+\s*[:.)-]\s*/, '').replace(/\s+/g, ' ')
+  return !nonMealCategories.test(normalize(dish.category ?? '')) && !nonMealNames.test(menuName) && !plainSides.test(menuName)
+}
+
 function text(value, limit = 200) {
   return typeof value === 'string' ? value.trim().slice(0, limit) : ''
 }
@@ -69,6 +78,7 @@ function readRestaurants(items, useMainDishImage = false) {
         id: dish.id,
         name: dishName,
         family: text(dish.family, 80),
+        category: text(dish.category, 80),
         meals: Array.isArray(dish.meals) ? dish.meals.filter(meal => meals.has(meal)) : [],
         price, maxPrice: price == null ? null : number(dish.maxPriceVnd, price, Infinity),
         image: httpsUrl(dish.imageUrl),
@@ -183,6 +193,17 @@ export function publicRestaurant(restaurant, dish, coordinates) {
     issues: restaurant.issues,
     price: dish ? dish.price : restaurant.budget, maxPrice: dish?.maxPrice ?? null,
     mealSlotsKnown: dish ? dish.meals.length > 0 : null,
+    mainDishImage: restaurant.mainDishImage, dishImage: dish?.image, dishImageSource: dish?.imageSource,
+  }
+}
+
+export function selectDailyRestaurant(dish, id) {
+  const selected = dish?.restaurants.find(place => place.id === id)
+  if (!selected) return null
+  if (selected === dish.restaurants[0]) return dish
+  return {
+    ...dish, image: selected.dishImage, imageSource: selected.dishImageSource, mainDishImage: selected.mainDishImage,
+    restaurants: [selected, ...dish.restaurants.filter(place => place !== selected)],
   }
 }
 
@@ -207,13 +228,14 @@ function historyWeight(history, dish, meal) {
   return weight
 }
 
-export function dailyCandidates(restaurants, meal, history, coordinates, excluded = [], limit = 12, serviceTime) {
+export function dailyCandidates(restaurants, meal, history, coordinates, excluded = [], limit = 12, serviceTime, includeNonMain = false) {
   const groups = new Map()
   for (const restaurant of restaurants) {
     if (serviceTime && restaurantHoursAt(restaurant.hours, serviceTime) === 'closed') continue
     const distanceKm = distance(coordinates, restaurant)
     for (const dish of restaurant.dishes) {
       if (dish.meals.length && !dish.meals.includes(meal)) continue
+      if (!includeNonMain && !isMainMealDish(dish)) continue
       const group = groups.get(dish.id) ?? { dish, places: [] }
       const quality = (restaurant.score ?? 0) / restaurant.scoreMax * 12.5 - restaurant.issues.length * 1.3
       const score = quality - (Number.isFinite(distanceKm) ? distanceKm * 0.35 : 0)

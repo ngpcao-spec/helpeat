@@ -3,6 +3,8 @@ import { mealServiceTime, vietnamTime } from '../../../public/time.mjs'
 import { compactProviderRequest } from './compact-request.mjs'
 import { prepareRecommendationContext, prompt } from './recommendation.mjs'
 
+export const dailyPreparationVersion = dailyRecommendationVersion + '-main-dishes-v1'
+
 export function serviceMinute(time) {
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
 }
@@ -41,7 +43,7 @@ export async function buildPreselection(input, settings, catalogueDigest, histor
   const window = validityWindow(input.catalog, input.zone, input.coordinates, input.serviceTime)
   const selection = await prepareWindow(input, settings, window)
   return selection && {
-    version: dailyRecommendationVersion, today: input.today, model: settings.model, effort: settings.effort,
+    version: dailyPreparationVersion, today: input.today, model: settings.model, effort: settings.effort,
     catalogueDigest, historyDigest, ...selection,
   }
 }
@@ -66,7 +68,7 @@ export async function buildPreselectionWindows(input, settings, catalogueDigest,
     if (previous?.hash === selection.hash && previous.validUntil === from) previous.validUntil = until
     else windows.push(selection)
   }
-  return windows.length ? { version: dailyRecommendationVersion, today: input.today, model: settings.model,
+  return windows.length ? { version: dailyPreparationVersion, today: input.today, model: settings.model,
     effort: settings.effort, catalogueDigest, historyDigest, windows } : null
 }
 
