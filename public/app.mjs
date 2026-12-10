@@ -33,7 +33,7 @@ const journalIcons = { ...slotIcons, lunch: 'cloche' }
 const pages = { today: 'navToday', outing: 'navOuting', journal: 'navJournal', account: 'navAccount' }
 const state = {
   locale: localStorage.getItem(locationPreference) === 'fr' ? 'fr' : 'vi',
-  session: null, preferences: null, target: null, coordinates: null, position: null, locating: false,
+  session: null, preferences: null, target: null, coordinates: null, position: null, locating: null, locationError: '',
   daily: null, dailyDetail: null, exclude: [], journal: null, outing: null, outingInput: null, form: null,
   outingAccess: 'idle', outingZones: null, outingPending: false, stopOutingWait: null,
   loading: '', toastTimer: 0, dailyRequest: 0, notificationLink: null, notificationTarget: false, checkedAt: 0, habits: null,
@@ -239,9 +239,11 @@ main.addEventListener('error', ({ target: image }) => {
 function dailySuggestions() {
   const data = state.daily
   if (!state.preferences.zone && !state.coordinates) {
-    if (state.locating) return empty('pin', t('locating'), '')
-    if (realMode) return empty('pin', t('noAreaTitle'), t('noArea'), '<div class="action-row">'
-      + button('position', t('position'), 'near', 'primary') + button('area', t('chooseArea'), 'pin') + '</div>')
+    if (state.locating) return empty('pin', t('locating'), '', button('area', t('chooseArea'), 'pin'))
+    if (realMode) return empty('pin', t('noAreaTitle'), t('noArea'),
+      (state.locationError ? '<p class="inline-error" role="alert">' + esc(t(state.locationError)) + '</p>' : '')
+      + '<div class="action-row">' + button('position', t('position'), 'near', 'primary')
+      + button('area', t('chooseArea'), 'pin') + '</div>')
   }
   if (state.loading === 'today' && !data?.hasArea) return empty('clock', t('loading'), '')
   if (data?.error) return empty('bowl', t(data.error), '', button('daily-retry', t('retry'), 'redo'))
@@ -956,30 +958,42 @@ function readPosition(options) {
 }
 
 async function geolocate(selectPosition = false) {
-  if (state.locating) return
-  if (!navigator.geolocation) {
-    if (selectPosition) errorMessage(new Error('geoError'))
+  if (state.locating) {
+    state.locating.selectPosition ||= selectPosition
     return
   }
   const zone = state.preferences.zone
-  state.locating = true
+  const request = { selectPosition }
+  state.locating = request
+  state.locationError = ''
+  dialog.querySelector('.dialog-error')?.remove()
   if (route().screen === 'today') render()
   try {
-    const position = await readPosition({ timeout: 15_000, maximumAge: 300_000 })
+    if (!navigator.geolocation) throw new Error('geoError')
+    const position = await readPosition({ timeout: selectPosition ? 8000 : 15_000, maximumAge: 60_000 }).catch(error => {
+      if (!request.selectPosition || ![2, 3].includes(error.code) || state.preferences.zone !== zone
+        || document.hidden) throw error
+      return readPosition({ enableHighAccuracy: true, timeout: 12_000, maximumAge: 0 })
+    }).catch(error => {
+      throw new Error(error.code === 1 ? 'geoDenied' : error.code === 3 ? 'geoTimeout' : 'geoError')
+    })
     if (state.preferences.zone !== zone) return
     const areaForm = dialog.open && dialog.querySelector('#area-form')
     if (areaForm && areaForm.querySelector('button[type="submit"]:disabled')) return
-    if (selectPosition && zone) await savePreferences({ zone: '' })
+    if (request.selectPosition && zone) await savePreferences({ zone: '' })
     if (!state.position || position.timestamp >= state.position.timestamp) state.position = position
     state.coordinates = { lat: Math.round(position.coords.latitude * 1000) / 1000,
       lng: Math.round(position.coords.longitude * 1000) / 1000 }
-    if (areaForm?.isConnected && dialog.open && (selectPosition || !areaForm.elements.zone.value.trim())) dialog.close()
+    if (areaForm?.isConnected && dialog.open && (request.selectPosition || !areaForm.elements.zone.value.trim())) dialog.close()
     state.exclude = []
-  } catch {
-    if (selectPosition) errorMessage(new Error('geoError'))
+  } catch (error) {
+    if (state.preferences.zone !== zone) return
+    if (realMode && !zone && !state.coordinates && route().screen === 'today' && !dialog.open) {
+      state.locationError = error.message
+    } else if (request.selectPosition) errorMessage(error)
     return
   } finally {
-    state.locating = false
+    state.locating = null
     if (!state.coordinates && route().screen === 'today') render()
   }
   if (among(route().screen, ['today', 'dish', 'addresses'])) await daily()
@@ -1480,6 +1494,7 @@ document.addEventListener('submit', async event => {
   try {
     if (form.id === 'area-form') {
       await savePreferences({ zone: String(values.get('zone')).trim() })
+      state.locationError = ''
       dialog.close()
       state.exclude = []
       state.outing = null
