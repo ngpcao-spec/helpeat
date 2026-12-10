@@ -1,0 +1,2227 @@
+{
+  "paid_ai_calls": 0,
+  "search_42_snapshot": {
+    "sha256": "a4cb9198309962fcdd7f6d3787be9241ef570599c4fca056be5a0fdc7488f951",
+    "observed_at": "2026-12-10 15:31:48.543623+00",
+    "historical_input_available": false,
+    "approximate_zone": "Nha Trang",
+    "candidates_in_historical_matching_morning": 19
+  },
+  "validation_snapshot": {
+    "sha256": "84f459d6b9418a6c1540ae61d1fbb28033f7319b99eb3ae1dbff46c8136be637",
+    "observed_at": "2026-12-10 09:22:37.70473+00"
+  },
+  "search42": [
+    {
+      "hour": "07:00",
+      "known_closed_before": 52,
+      "before": {
+        "visit": "2026-12-11T07:00",
+        "main": 7,
+        "alternatives": 0,
+        "payload_bytes": 39465,
+        "candidates": [
+          {
+            "name": "Luong Son Cang Restaurant",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 38,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] Miền Biển - CN2 Thái Nguyên",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 23,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] T&N",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "specialty",
+            "menu_count": 3,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] Ân",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "specialty",
+            "menu_count": 1,
+            "has_report": false
+          },
+          {
+            "name": "Bún Riêu Cô [person redacted]",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 1,
+            "has_report": false
+          },
+          {
+            "name": "The Home Pizza Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 18,
+            "has_report": true
+          },
+          {
+            "name": "Tiệm Phở Khói - Steamy Pho Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 34,
+            "has_report": true
+          },
+          {
+            "name": "Stockholm Bistro & Co-working | Coworking Space in Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 27,
+            "has_report": true
+          },
+          {
+            "name": "Hủ tiếu Thái Đào",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 14,
+            "has_report": false
+          },
+          {
+            "name": "Bánh Mì Hội An 1996 | Traditional Banh [person redacted]",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 11,
+            "has_report": true
+          },
+          {
+            "name": "Pinsa De Roma",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 17,
+            "has_report": true
+          },
+          {
+            "name": "Tiệm Mì Gia Thành Ký",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 13,
+            "has_report": false
+          },
+          {
+            "name": "Nem nướng, Bún cá - Ngon Ninh Hòa",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 21,
+            "has_report": false
+          },
+          {
+            "name": "Nhà Xanh",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 15,
+            "has_report": false
+          },
+          {
+            "name": "Bún Chả Cô [person redacted]",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 24,
+            "has_report": false
+          },
+          {
+            "name": "Bánh xèo cô [person redacted]",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 1,
+            "has_report": false
+          },
+          {
+            "name": "Quán Bánh Canh - Bún Cá Hai Cá",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 21,
+            "has_report": false
+          },
+          {
+            "name": "Quán Quê Hương",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 42,
+            "has_report": false
+          },
+          {
+            "name": "BUN CHA OBAMA . BUN OC HA NOI",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 8,
+            "has_report": false
+          },
+          {
+            "name": "Hủ tiếu Nam Vang Sa Đéc",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 12,
+            "has_report": true
+          }
+        ]
+      },
+      "after": {
+        "visit": "2026-12-11T07:00",
+        "main": 7,
+        "alternatives": 0,
+        "payload_bytes": 41364,
+        "candidates": [
+          {
+            "name": "Luong Son Cang Restaurant",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 38,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] Miền Biển - CN2 Thái Nguyên",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 23,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] T&N",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "specialty",
+            "menu_count": 3,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] Ân",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "specialty",
+            "menu_count": 1,
+            "has_report": false
+          },
+          {
+            "name": "Bún Riêu Cô [person redacted]",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 1,
+            "has_report": false
+          },
+          {
+            "name": "The Home Pizza Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 18,
+            "has_report": true
+          },
+          {
+            "name": "Tiệm Phở Khói - Steamy Pho Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 34,
+            "has_report": true
+          },
+          {
+            "name": "Stockholm Bistro & Co-working | Coworking Space in Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 27,
+            "has_report": true
+          },
+          {
+            "name": "Pinsa De Roma",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 17,
+            "has_report": true
+          },
+          {
+            "name": "Tiệm Mì Gia Thành Ký",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 13,
+            "has_report": false
+          },
+          {
+            "name": "Nem nướng, Bún cá - Ngon Ninh Hòa",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 21,
+            "has_report": false
+          },
+          {
+            "name": "Nhà Xanh",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 15,
+            "has_report": false
+          },
+          {
+            "name": "Bún Chả Cô [person redacted]",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 24,
+            "has_report": false
+          },
+          {
+            "name": "Bánh xèo cô [person redacted]",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 1,
+            "has_report": false
+          },
+          {
+            "name": "Quán Bánh Canh - Bún Cá Hai Cá",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 21,
+            "has_report": false
+          },
+          {
+            "name": "Quán Quê Hương",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 42,
+            "has_report": false
+          },
+          {
+            "name": "BUN CHA OBAMA . BUN OC HA NOI",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 8,
+            "has_report": false
+          },
+          {
+            "name": "Hủ tiếu Nam Vang Sa Đéc",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 12,
+            "has_report": true
+          },
+          {
+            "name": "Phở Thìn",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 26,
+            "has_report": false
+          },
+          {
+            "name": "Johnny Steak House 1",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 50,
+            "has_report": true
+          }
+        ]
+      },
+      "comparison": {
+        "common": 18,
+        "removed": [
+          "Hủ tiếu Thái Đào",
+          "Bánh Mì Hội An 1996 | Traditional Banh [person redacted]"
+        ],
+        "added": [
+          "Phở Thìn",
+          "Johnny Steak House 1"
+        ],
+        "restored": []
+      },
+      "changed_menu_evidence": [
+        {
+          "restaurant": "Luong Son Cang Restaurant",
+          "removed": [
+            "ba chi cuon tom"
+          ],
+          "added": [
+            "Cua xanh [person redacted] cháy tỏi"
+          ]
+        },
+        {
+          "restaurant": "Tiệm Phở Khói - Steamy Pho Restaurant",
+          "removed": [
+            "bia nuoc ngot dua hau"
+          ],
+          "added": []
+        },
+        {
+          "restaurant": "Hủ tiếu Thái Đào",
+          "removed": [
+            "sua chua"
+          ],
+          "added": []
+        },
+        {
+          "restaurant": "Bánh Mì Hội An 1996 | Traditional Banh [person redacted]",
+          "removed": [
+            "pate trung sua dau nanh"
+          ],
+          "added": []
+        },
+        {
+          "restaurant": "Nhà Xanh",
+          "removed": [],
+          "added": [
+            "Ốc Móng Tay Cháy Tỏi"
+          ]
+        },
+        {
+          "restaurant": "Quán Quê Hương",
+          "removed": [
+            "sup tom yum"
+          ],
+          "added": []
+        }
+      ],
+      "unaccented": {
+        "query": "Hai san tuoi",
+        "same_order": true,
+        "candidate_count": 20
+      },
+      "historical_overlap": {
+        "candidates": [
+          19,
+          18
+        ],
+        "recommendations": [
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "hour": "12:00",
+      "known_closed_before": 14,
+      "before": {
+        "visit": "2026-12-11T12:00",
+        "main": 7,
+        "alternatives": 1,
+        "payload_bytes": 24636,
+        "candidates": [
+          {
+            "name": "NHÀ HÀNG CẢM [person redacted]",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 18,
+            "has_report": false
+          },
+          {
+            "name": "Mai Hương Restaurant - Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 44,
+            "has_report": true
+          },
+          {
+            "name": "Nhà hàng hải sản JJ Seafood",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 25,
+            "has_report": true
+          },
+          {
+            "name": "Luong Son Cang Restaurant",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 38,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] Miền Biển - CN2 Thái Nguyên",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 23,
+            "has_report": true
+          },
+          {
+            "name": "I Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 40,
+            "has_report": true
+          },
+          {
+            "name": "Quán Hải Sản Thanh [person redacted]",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 74,
+            "has_report": false
+          },
+          {
+            "name": "Nem Nướng A Long",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 10,
+            "has_report": false
+          }
+        ]
+      },
+      "after": {
+        "visit": "2026-12-11T12:00",
+        "main": 7,
+        "alternatives": 1,
+        "payload_bytes": 24757,
+        "candidates": [
+          {
+            "name": "NHÀ HÀNG CẢM [person redacted]",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 18,
+            "has_report": false
+          },
+          {
+            "name": "Mai Hương Restaurant - Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 44,
+            "has_report": true
+          },
+          {
+            "name": "Nhà hàng hải sản JJ Seafood",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 25,
+            "has_report": true
+          },
+          {
+            "name": "Luong Son Cang Restaurant",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 38,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] Miền Biển - CN2 Thái Nguyên",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 23,
+            "has_report": true
+          },
+          {
+            "name": "I Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 40,
+            "has_report": true
+          },
+          {
+            "name": "Quán Hải Sản Thanh [person redacted]",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 79,
+            "has_report": false
+          },
+          {
+            "name": "Nem Nướng A Long",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 10,
+            "has_report": false
+          }
+        ]
+      },
+      "comparison": {
+        "common": 8,
+        "removed": [],
+        "added": [],
+        "restored": [
+          {
+            "restaurant": "Quán Hải Sản Thanh [person redacted]",
+            "labels": [
+              "Cơm Chiên Dừa Bò",
+              "Mực Mắm Nhĩ",
+              "Ốc móng tay xào rau muống",
+              "Sứa Mắm Nhĩ",
+              "Tôm Mắm Nhĩ"
+            ]
+          }
+        ]
+      },
+      "changed_menu_evidence": [
+        {
+          "restaurant": "Luong Son Cang Restaurant",
+          "removed": [
+            "ba chi cuon tom"
+          ],
+          "added": [
+            "Cua xanh [person redacted] cháy tỏi"
+          ]
+        },
+        {
+          "restaurant": "I Restaurant",
+          "removed": [
+            "goi hau dieu",
+            "hau nuong trung mo hanh"
+          ],
+          "added": []
+        },
+        {
+          "restaurant": "Quán Hải Sản Thanh [person redacted]",
+          "removed": [
+            "bach tuoc nuong hap",
+            "ca bop kho to com trang",
+            "lau ca bop"
+          ],
+          "added": []
+        }
+      ],
+      "unaccented": {
+        "query": "Hai san tuoi",
+        "same_order": true,
+        "candidate_count": 8
+      },
+      "historical_overlap": {
+        "candidates": [
+          2,
+          2
+        ],
+        "recommendations": [
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "hour": "19:00",
+      "known_closed_before": 7,
+      "before": {
+        "visit": "2026-12-11T19:00",
+        "main": 7,
+        "alternatives": 1,
+        "payload_bytes": 24636,
+        "candidates": [
+          {
+            "name": "NHÀ HÀNG CẢM [person redacted]",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 18,
+            "has_report": false
+          },
+          {
+            "name": "Mai Hương Restaurant - Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 44,
+            "has_report": true
+          },
+          {
+            "name": "Nhà hàng hải sản JJ Seafood",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 25,
+            "has_report": true
+          },
+          {
+            "name": "Luong Son Cang Restaurant",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 38,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] Miền Biển - CN2 Thái Nguyên",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 23,
+            "has_report": true
+          },
+          {
+            "name": "I Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 40,
+            "has_report": true
+          },
+          {
+            "name": "Quán Hải Sản Thanh [person redacted]",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 74,
+            "has_report": false
+          },
+          {
+            "name": "Nem Nướng A Long",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 10,
+            "has_report": false
+          }
+        ]
+      },
+      "after": {
+        "visit": "2026-12-11T19:00",
+        "main": 7,
+        "alternatives": 1,
+        "payload_bytes": 24757,
+        "candidates": [
+          {
+            "name": "NHÀ HÀNG CẢM [person redacted]",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 18,
+            "has_report": false
+          },
+          {
+            "name": "Mai Hương Restaurant - Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 44,
+            "has_report": true
+          },
+          {
+            "name": "Nhà hàng hải sản JJ Seafood",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 25,
+            "has_report": true
+          },
+          {
+            "name": "Luong Son Cang Restaurant",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 38,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] Miền Biển - CN2 Thái Nguyên",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 23,
+            "has_report": true
+          },
+          {
+            "name": "I Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 40,
+            "has_report": true
+          },
+          {
+            "name": "Quán Hải Sản Thanh [person redacted]",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 79,
+            "has_report": false
+          },
+          {
+            "name": "Nem Nướng A Long",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 10,
+            "has_report": false
+          }
+        ]
+      },
+      "comparison": {
+        "common": 8,
+        "removed": [],
+        "added": [],
+        "restored": [
+          {
+            "restaurant": "Quán Hải Sản Thanh [person redacted]",
+            "labels": [
+              "Cơm Chiên Dừa Bò",
+              "Mực Mắm Nhĩ",
+              "Ốc móng tay xào rau muống",
+              "Sứa Mắm Nhĩ",
+              "Tôm Mắm Nhĩ"
+            ]
+          }
+        ]
+      },
+      "changed_menu_evidence": [
+        {
+          "restaurant": "Luong Son Cang Restaurant",
+          "removed": [
+            "ba chi cuon tom"
+          ],
+          "added": [
+            "Cua xanh [person redacted] cháy tỏi"
+          ]
+        },
+        {
+          "restaurant": "I Restaurant",
+          "removed": [
+            "goi hau dieu",
+            "hau nuong trung mo hanh"
+          ],
+          "added": []
+        },
+        {
+          "restaurant": "Quán Hải Sản Thanh [person redacted]",
+          "removed": [
+            "bach tuoc nuong hap",
+            "ca bop kho to com trang",
+            "lau ca bop"
+          ],
+          "added": []
+        }
+      ],
+      "unaccented": {
+        "query": "Hai san tuoi",
+        "same_order": true,
+        "candidate_count": 8
+      },
+      "historical_overlap": {
+        "candidates": [
+          2,
+          2
+        ],
+        "recommendations": [
+          2,
+          2
+        ]
+      }
+    }
+  ],
+  "validation": [
+    {
+      "scenario": "Hải sản",
+      "wish": "Hải sản",
+      "before": {
+        "visit": "2026-12-10T19:00",
+        "main": 7,
+        "alternatives": 0,
+        "payload_bytes": 25830,
+        "candidates": [
+          {
+            "name": "NHÀ HÀNG CẢM [person redacted]",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 18,
+            "has_report": false
+          },
+          {
+            "name": "Mai Hương Restaurant - Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 44,
+            "has_report": true
+          },
+          {
+            "name": "Nhà hàng hải sản JJ Seafood",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 25,
+            "has_report": true
+          },
+          {
+            "name": "Luong Son Cang Restaurant",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 38,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] Miền Biển - CN2 Thái Nguyên",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 23,
+            "has_report": true
+          },
+          {
+            "name": "I Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 40,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] - Mai Xuân Thưởng",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "specialty",
+            "menu_count": 8,
+            "has_report": false
+          },
+          {
+            "name": "Bánh Canh [person redacted] T&N",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "specialty",
+            "menu_count": 3,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] Ân",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "specialty",
+            "menu_count": 1,
+            "has_report": false
+          }
+        ]
+      },
+      "after": {
+        "visit": "2026-12-10T19:00",
+        "main": 7,
+        "alternatives": 0,
+        "payload_bytes": 25825,
+        "candidates": [
+          {
+            "name": "NHÀ HÀNG CẢM [person redacted]",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 18,
+            "has_report": false
+          },
+          {
+            "name": "Mai Hương Restaurant - Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 44,
+            "has_report": true
+          },
+          {
+            "name": "Nhà hàng hải sản JJ Seafood",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 25,
+            "has_report": true
+          },
+          {
+            "name": "Luong Son Cang Restaurant",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 38,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] Miền Biển - CN2 Thái Nguyên",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 23,
+            "has_report": true
+          },
+          {
+            "name": "I Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 40,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] - Mai Xuân Thưởng",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "specialty",
+            "menu_count": 8,
+            "has_report": false
+          },
+          {
+            "name": "Bánh Canh [person redacted] T&N",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "specialty",
+            "menu_count": 3,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] Ân",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "specialty",
+            "menu_count": 1,
+            "has_report": false
+          }
+        ]
+      },
+      "comparison": {
+        "common": 9,
+        "removed": [],
+        "added": [],
+        "restored": []
+      },
+      "changed_menu_evidence": [
+        {
+          "restaurant": "Luong Son Cang Restaurant",
+          "removed": [
+            "ba chi cuon tom"
+          ],
+          "added": [
+            "Cua xanh [person redacted] cháy tỏi"
+          ]
+        },
+        {
+          "restaurant": "I Restaurant",
+          "removed": [
+            "goi hau dieu",
+            "hau nuong trung mo hanh"
+          ],
+          "added": []
+        }
+      ],
+      "unaccented": {
+        "query": "Hai san",
+        "same_order": true,
+        "candidate_count": 9
+      }
+    },
+    {
+      "scenario": "Pizza",
+      "wish": "Pizza",
+      "before": {
+        "visit": "2026-12-10T19:00",
+        "main": 7,
+        "alternatives": 2,
+        "payload_bytes": 34776,
+        "candidates": [
+          {
+            "name": "MaXi's",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 51,
+            "has_report": true
+          },
+          {
+            "name": "Bottega 26",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 30,
+            "has_report": true
+          },
+          {
+            "name": "Bếp Nhà Thu",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 19,
+            "has_report": false
+          },
+          {
+            "name": "The Home Pizza Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 18,
+            "has_report": true
+          },
+          {
+            "name": "Pinsa De Roma",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 17,
+            "has_report": true
+          },
+          {
+            "name": "K.HOUSE Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 16,
+            "has_report": true
+          },
+          {
+            "name": "Johnny Steak House 1",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 50,
+            "has_report": true
+          },
+          {
+            "name": "Barrique Nha Trang",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 46,
+            "has_report": true
+          },
+          {
+            "name": "TITO restaurant",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 32,
+            "has_report": true
+          }
+        ]
+      },
+      "after": {
+        "visit": "2026-12-10T19:00",
+        "main": 7,
+        "alternatives": 2,
+        "payload_bytes": 34776,
+        "candidates": [
+          {
+            "name": "MaXi's",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 51,
+            "has_report": true
+          },
+          {
+            "name": "Bottega 26",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 30,
+            "has_report": true
+          },
+          {
+            "name": "Bếp Nhà Thu",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 19,
+            "has_report": false
+          },
+          {
+            "name": "The Home Pizza Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 18,
+            "has_report": true
+          },
+          {
+            "name": "Pinsa De Roma",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 17,
+            "has_report": true
+          },
+          {
+            "name": "K.HOUSE Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 16,
+            "has_report": true
+          },
+          {
+            "name": "Johnny Steak House 1",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 50,
+            "has_report": true
+          },
+          {
+            "name": "Barrique Nha Trang",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 46,
+            "has_report": true
+          },
+          {
+            "name": "TITO restaurant",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 32,
+            "has_report": true
+          }
+        ]
+      },
+      "comparison": {
+        "common": 9,
+        "removed": [],
+        "added": [],
+        "restored": []
+      },
+      "changed_menu_evidence": [],
+      "unaccented": {
+        "query": "Pizza",
+        "same_order": true,
+        "candidate_count": 9
+      }
+    },
+    {
+      "scenario": "Steak",
+      "wish": "Steak",
+      "before": {
+        "visit": "2026-12-10T19:00",
+        "main": 7,
+        "alternatives": 3,
+        "payload_bytes": 57744,
+        "candidates": [
+          {
+            "name": "MaXi's",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 51,
+            "has_report": true
+          },
+          {
+            "name": "Norden Steakhouse",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 8,
+            "has_report": true
+          },
+          {
+            "name": "Smoky Pit_Meat Restaurant Texas BBQ",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 57,
+            "has_report": true
+          },
+          {
+            "name": "Barrique Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 46,
+            "has_report": true
+          },
+          {
+            "name": "HỦ TIẾU CHÂU LINH",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 30,
+            "has_report": false
+          },
+          {
+            "name": "Nhà hàng Green Home",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 42,
+            "has_report": true
+          },
+          {
+            "name": "Tiệm Phở Khói - Steamy Pho Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 34,
+            "has_report": true
+          },
+          {
+            "name": "Shabu Ssam BBQ Restaurant",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 15,
+            "has_report": true
+          },
+          {
+            "name": "Goen Restaurant",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 44,
+            "has_report": true
+          },
+          {
+            "name": "Stockholm Bistro & Co-working | Coworking Space in Nha Trang",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 27,
+            "has_report": true
+          },
+          {
+            "name": "TITO restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 32,
+            "has_report": true
+          },
+          {
+            "name": "K.HOUSE Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 16,
+            "has_report": true
+          },
+          {
+            "name": "Johnny Steak House 1",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 50,
+            "has_report": true
+          },
+          {
+            "name": "Phuc An Hill - Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 78,
+            "has_report": true
+          },
+          {
+            "name": "Phở Lý Quốc Sư - Mai Xuân Thưởng",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 10,
+            "has_report": false
+          }
+        ]
+      },
+      "after": {
+        "visit": "2026-12-10T19:00",
+        "main": 7,
+        "alternatives": 3,
+        "payload_bytes": 57744,
+        "candidates": [
+          {
+            "name": "MaXi's",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 51,
+            "has_report": true
+          },
+          {
+            "name": "Norden Steakhouse",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 8,
+            "has_report": true
+          },
+          {
+            "name": "Smoky Pit_Meat Restaurant Texas BBQ",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 57,
+            "has_report": true
+          },
+          {
+            "name": "Barrique Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 46,
+            "has_report": true
+          },
+          {
+            "name": "HỦ TIẾU CHÂU LINH",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 30,
+            "has_report": false
+          },
+          {
+            "name": "Nhà hàng Green Home",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 42,
+            "has_report": true
+          },
+          {
+            "name": "Tiệm Phở Khói - Steamy Pho Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 34,
+            "has_report": true
+          },
+          {
+            "name": "Shabu Ssam BBQ Restaurant",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 15,
+            "has_report": true
+          },
+          {
+            "name": "Goen Restaurant",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 44,
+            "has_report": true
+          },
+          {
+            "name": "Stockholm Bistro & Co-working | Coworking Space in Nha Trang",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 27,
+            "has_report": true
+          },
+          {
+            "name": "TITO restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 32,
+            "has_report": true
+          },
+          {
+            "name": "K.HOUSE Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 16,
+            "has_report": true
+          },
+          {
+            "name": "Johnny Steak House 1",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 50,
+            "has_report": true
+          },
+          {
+            "name": "Phuc An Hill - Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 78,
+            "has_report": true
+          },
+          {
+            "name": "Phở Lý Quốc Sư - Mai Xuân Thưởng",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 10,
+            "has_report": false
+          }
+        ]
+      },
+      "comparison": {
+        "common": 15,
+        "removed": [],
+        "added": [],
+        "restored": []
+      },
+      "changed_menu_evidence": [],
+      "unaccented": {
+        "query": "Steak",
+        "same_order": true,
+        "candidate_count": 15
+      }
+    },
+    {
+      "scenario": "Món Nhật",
+      "wish": "Món Nhật",
+      "before": {
+        "visit": "2026-12-10T19:00",
+        "main": 2,
+        "alternatives": 6,
+        "payload_bytes": 32281,
+        "candidates": [
+          {
+            "name": "Goen Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 44,
+            "has_report": true
+          },
+          {
+            "name": "Mai Hương Restaurant - Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 44,
+            "has_report": true
+          },
+          {
+            "name": "Nhà hàng Green Home",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 42,
+            "has_report": true
+          },
+          {
+            "name": "TITO restaurant",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 32,
+            "has_report": true
+          },
+          {
+            "name": "Little Corner Restaurant",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 76,
+            "has_report": true
+          },
+          {
+            "name": "Bếp Nhà Thu",
+            "opening": "unknown",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 19,
+            "has_report": false
+          },
+          {
+            "name": "MaXi's",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 51,
+            "has_report": true
+          },
+          {
+            "name": "K.HOUSE Restaurant",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 16,
+            "has_report": true
+          }
+        ]
+      },
+      "after": {
+        "visit": "2026-12-10T19:00",
+        "main": 2,
+        "alternatives": 6,
+        "payload_bytes": 32281,
+        "candidates": [
+          {
+            "name": "Goen Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 44,
+            "has_report": true
+          },
+          {
+            "name": "Mai Hương Restaurant - Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 44,
+            "has_report": true
+          },
+          {
+            "name": "Nhà hàng Green Home",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 42,
+            "has_report": true
+          },
+          {
+            "name": "TITO restaurant",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 32,
+            "has_report": true
+          },
+          {
+            "name": "Little Corner Restaurant",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 76,
+            "has_report": true
+          },
+          {
+            "name": "Bếp Nhà Thu",
+            "opening": "unknown",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 19,
+            "has_report": false
+          },
+          {
+            "name": "MaXi's",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 51,
+            "has_report": true
+          },
+          {
+            "name": "K.HOUSE Restaurant",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 16,
+            "has_report": true
+          }
+        ]
+      },
+      "comparison": {
+        "common": 8,
+        "removed": [],
+        "added": [],
+        "restored": []
+      },
+      "changed_menu_evidence": [],
+      "unaccented": {
+        "query": "Mon Nhat",
+        "same_order": true,
+        "candidate_count": 8
+      }
+    },
+    {
+      "scenario": "Món chay",
+      "wish": "Món chay",
+      "before": {
+        "visit": "2026-12-10T19:00",
+        "main": 5,
+        "alternatives": 0,
+        "payload_bytes": 17566,
+        "candidates": [
+          {
+            "name": "Hủ Tiếu Khô Chay",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "specialty",
+            "menu_count": 5,
+            "has_report": false
+          },
+          {
+            "name": "Kerala Palace Authentic Indian Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 98,
+            "has_report": true
+          },
+          {
+            "name": "Mắm Restaurant - Hidden Vietnamese Flavors",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 31,
+            "has_report": true
+          },
+          {
+            "name": "Bánh mì Út Thương",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 45,
+            "has_report": false
+          },
+          {
+            "name": "Bottega 26",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 30,
+            "has_report": true
+          }
+        ]
+      },
+      "after": {
+        "visit": "2026-12-10T19:00",
+        "main": 5,
+        "alternatives": 0,
+        "payload_bytes": 17564,
+        "candidates": [
+          {
+            "name": "Hủ Tiếu Khô Chay",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "specialty",
+            "menu_count": 5,
+            "has_report": false
+          },
+          {
+            "name": "Kerala Palace Authentic Indian Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 98,
+            "has_report": true
+          },
+          {
+            "name": "Mắm Restaurant - Hidden Vietnamese Flavors",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 31,
+            "has_report": true
+          },
+          {
+            "name": "Bánh mì Út Thương",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 45,
+            "has_report": false
+          },
+          {
+            "name": "Bottega 26",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 30,
+            "has_report": true
+          }
+        ]
+      },
+      "comparison": {
+        "common": 5,
+        "removed": [],
+        "added": [],
+        "restored": []
+      },
+      "changed_menu_evidence": [
+        {
+          "restaurant": "Hủ Tiếu Khô Chay",
+          "removed": [
+            "Hamburger chay"
+          ],
+          "added": []
+        }
+      ],
+      "unaccented": {
+        "query": "Mon chay",
+        "same_order": true,
+        "candidate_count": 5
+      }
+    },
+    {
+      "scenario": "Sans catégorie précise",
+      "wish": "",
+      "before": {
+        "visit": "2026-12-10T19:00",
+        "main": 7,
+        "alternatives": 3,
+        "payload_bytes": 33986,
+        "candidates": [
+          {
+            "name": "Barrique Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": null,
+            "menu_count": 46,
+            "has_report": true
+          },
+          {
+            "name": "HỦ TIẾU CHÂU LINH",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": null,
+            "menu_count": 30,
+            "has_report": false
+          },
+          {
+            "name": "Bún Riêu Cô [person redacted]",
+            "opening": "unknown",
+            "group": "main",
+            "tier": null,
+            "menu_count": 1,
+            "has_report": false
+          },
+          {
+            "name": "Kerala Palace Authentic Indian Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": null,
+            "menu_count": 98,
+            "has_report": true
+          },
+          {
+            "name": "Goen Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": null,
+            "menu_count": 44,
+            "has_report": true
+          },
+          {
+            "name": "MaXi's",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": null,
+            "menu_count": 51,
+            "has_report": true
+          },
+          {
+            "name": "NHÀ HÀNG CẢM [person redacted]",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": null,
+            "menu_count": 18,
+            "has_report": false
+          },
+          {
+            "name": "Stockholm Bistro & Co-working | Coworking Space in Nha Trang",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 27,
+            "has_report": true
+          },
+          {
+            "name": "Bếp Nhà Thu",
+            "opening": "unknown",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 19,
+            "has_report": false
+          },
+          {
+            "name": "Norden Steakhouse",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 8,
+            "has_report": true
+          },
+          {
+            "name": "Mai Hương Restaurant - Nha Trang",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 44,
+            "has_report": true
+          }
+        ]
+      },
+      "after": {
+        "visit": "2026-12-10T19:00",
+        "main": 7,
+        "alternatives": 3,
+        "payload_bytes": 33986,
+        "candidates": [
+          {
+            "name": "Barrique Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": null,
+            "menu_count": 46,
+            "has_report": true
+          },
+          {
+            "name": "HỦ TIẾU CHÂU LINH",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": null,
+            "menu_count": 30,
+            "has_report": false
+          },
+          {
+            "name": "Bún Riêu Cô [person redacted]",
+            "opening": "unknown",
+            "group": "main",
+            "tier": null,
+            "menu_count": 1,
+            "has_report": false
+          },
+          {
+            "name": "Kerala Palace Authentic Indian Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": null,
+            "menu_count": 98,
+            "has_report": true
+          },
+          {
+            "name": "Goen Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": null,
+            "menu_count": 44,
+            "has_report": true
+          },
+          {
+            "name": "MaXi's",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": null,
+            "menu_count": 51,
+            "has_report": true
+          },
+          {
+            "name": "NHÀ HÀNG CẢM [person redacted]",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": null,
+            "menu_count": 18,
+            "has_report": false
+          },
+          {
+            "name": "Stockholm Bistro & Co-working | Coworking Space in Nha Trang",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 27,
+            "has_report": true
+          },
+          {
+            "name": "Bếp Nhà Thu",
+            "opening": "unknown",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 19,
+            "has_report": false
+          },
+          {
+            "name": "Norden Steakhouse",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 8,
+            "has_report": true
+          },
+          {
+            "name": "Mai Hương Restaurant - Nha Trang",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 44,
+            "has_report": true
+          }
+        ]
+      },
+      "comparison": {
+        "common": 11,
+        "removed": [],
+        "added": [],
+        "restored": []
+      },
+      "changed_menu_evidence": [],
+      "unaccented": {
+        "query": "",
+        "same_order": true,
+        "candidate_count": 11
+      }
+    },
+    {
+      "scenario": "Multicritère",
+      "wish": "Hải sản tươi, yên tĩnh, phù hợp gia đình, có máy lạnh",
+      "before": {
+        "visit": "2026-12-10T19:00",
+        "main": 7,
+        "alternatives": 1,
+        "payload_bytes": 34676,
+        "candidates": [
+          {
+            "name": "I Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 40,
+            "has_report": true
+          },
+          {
+            "name": "NHÀ HÀNG CẢM [person redacted]",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 18,
+            "has_report": false
+          },
+          {
+            "name": "Mai Hương Restaurant - Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 44,
+            "has_report": true
+          },
+          {
+            "name": "Nhà hàng hải sản JJ Seafood",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 25,
+            "has_report": true
+          },
+          {
+            "name": "Luong Son Cang Restaurant",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 38,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] Miền Biển - CN2 Thái Nguyên",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 23,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] - Mai Xuân Thưởng",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "specialty",
+            "menu_count": 8,
+            "has_report": false
+          },
+          {
+            "name": "Phở Hát Giang",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 1,
+            "has_report": false
+          },
+          {
+            "name": "MaXi's",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 51,
+            "has_report": true
+          },
+          {
+            "name": "Nhà hàng Green Home",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 42,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] T&N",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "specialty",
+            "menu_count": 3,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] Ân",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "specialty",
+            "menu_count": 1,
+            "has_report": false
+          }
+        ]
+      },
+      "after": {
+        "visit": "2026-12-10T19:00",
+        "main": 7,
+        "alternatives": 1,
+        "payload_bytes": 34665,
+        "candidates": [
+          {
+            "name": "I Restaurant",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 40,
+            "has_report": true
+          },
+          {
+            "name": "NHÀ HÀNG CẢM [person redacted]",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 18,
+            "has_report": false
+          },
+          {
+            "name": "Mai Hương Restaurant - Nha Trang",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 44,
+            "has_report": true
+          },
+          {
+            "name": "Nhà hàng hải sản JJ Seafood",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 25,
+            "has_report": true
+          },
+          {
+            "name": "Luong Son Cang Restaurant",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 38,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] Miền Biển - CN2 Thái Nguyên",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "category",
+            "menu_count": 23,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] - Mai Xuân Thưởng",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "specialty",
+            "menu_count": 8,
+            "has_report": false
+          },
+          {
+            "name": "Phở Hát Giang",
+            "opening": "scheduled_open",
+            "group": "alternative",
+            "tier": null,
+            "menu_count": 1,
+            "has_report": false
+          },
+          {
+            "name": "MaXi's",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 51,
+            "has_report": true
+          },
+          {
+            "name": "Nhà hàng Green Home",
+            "opening": "scheduled_open",
+            "group": "main",
+            "tier": "menu",
+            "menu_count": 42,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] T&N",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "specialty",
+            "menu_count": 3,
+            "has_report": true
+          },
+          {
+            "name": "Bánh Canh [person redacted] Ân",
+            "opening": "unknown",
+            "group": "main",
+            "tier": "specialty",
+            "menu_count": 1,
+            "has_report": false
+          }
+        ]
+      },
+      "comparison": {
+        "common": 12,
+        "removed": [],
+        "added": [],
+        "restored": []
+      },
+      "changed_menu_evidence": [
+        {
+          "restaurant": "I Restaurant",
+          "removed": [
+            "goi hau dieu",
+            "hau nuong trung mo hanh"
+          ],
+          "added": []
+        },
+        {
+          "restaurant": "Luong Son Cang Restaurant",
+          "removed": [
+            "ba chi cuon tom"
+          ],
+          "added": [
+            "Cua xanh [person redacted] cháy tỏi"
+          ]
+        },
+        {
+          "restaurant": "Nhà hàng Green Home",
+          "removed": [
+            "tom yum",
+            "tom yum soup"
+          ],
+          "added": []
+        }
+      ],
+      "unaccented": {
+        "query": "Hai san tuoi, yen tinh, phu hop gia dinh, co may lanh",
+        "same_order": true,
+        "candidate_count": 12
+      }
+    }
+  ]
+}
