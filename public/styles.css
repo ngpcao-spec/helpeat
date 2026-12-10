@@ -86,6 +86,7 @@ h3 { font-size: 1.1rem; letter-spacing: -.016em; }
 .empty { text-align: center; min-height: 180px; display: grid; justify-items: center; align-content: center; gap: .45rem; padding: 1.35rem; }
 .empty-icon { margin-bottom: .2rem; border-radius: 50%; }
 .empty p { max-width: 32rem; font-size: .94rem; }
+.empty .action-row { justify-content: center; margin: 0; }
 .empty .button { margin-top: .4rem; }
 .journal-card { padding: 1.4rem; }
 .journal-card h2 { margin-block: .7rem .35rem; }

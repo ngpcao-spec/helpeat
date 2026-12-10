@@ -238,8 +238,11 @@ main.addEventListener('error', ({ target: image }) => {
 
 function dailySuggestions() {
   const data = state.daily
-  if (state.locating && !state.preferences.zone && !state.coordinates) return empty('pin', t('locating'), '',
-    button('area', t('chooseArea'), 'pin'))
+  if (!state.preferences.zone && !state.coordinates) {
+    if (state.locating) return empty('pin', t('locating'), '')
+    if (realMode) return empty('pin', t('noAreaTitle'), t('noArea'), '<div class="action-row">'
+      + button('position', t('position'), 'near', 'primary') + button('area', t('chooseArea'), 'pin') + '</div>')
+  }
   if (state.loading === 'today' && !data?.hasArea) return empty('clock', t('loading'), '')
   if (data?.error) return empty('bowl', t(data.error), '', button('daily-retry', t('retry'), 'redo'))
   if (!data || data.status !== 'ready') return empty('bowl', t('catalogTitle'), t(data?.status || state.session.catalog),
@@ -952,33 +955,35 @@ function readPosition(options) {
   return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, options))
 }
 
-async function geolocate(save = false) {
+async function geolocate(selectPosition = false) {
   if (state.locating) return
   if (!navigator.geolocation) {
-    if (save) announce(t('geoError'), true)
+    if (selectPosition) errorMessage(new Error('geoError'))
     return
   }
+  const zone = state.preferences.zone
   state.locating = true
   if (route().screen === 'today') render()
   try {
-    const position = await readPosition({ timeout: 7000, maximumAge: 300_000 })
-    if (!save && state.preferences.zone) return
+    const position = await readPosition({ timeout: 15_000, maximumAge: 300_000 })
+    if (state.preferences.zone !== zone) return
+    const areaForm = dialog.open && dialog.querySelector('#area-form')
+    if (areaForm && areaForm.querySelector('button[type="submit"]:disabled')) return
+    if (selectPosition && zone) await savePreferences({ zone: '' })
     if (!state.position || position.timestamp >= state.position.timestamp) state.position = position
     state.coordinates = { lat: Math.round(position.coords.latitude * 1000) / 1000,
       lng: Math.round(position.coords.longitude * 1000) / 1000 }
-    if (save) {
-      await savePreferences({ zone: '' })
-      if (dialog.open) dialog.close()
-    }
+    if (areaForm?.isConnected && dialog.open && (selectPosition || !areaForm.elements.zone.value.trim())) dialog.close()
     state.exclude = []
-    if (among(route().screen, ['today', 'dish', 'addresses'])) await daily()
-    else render()
   } catch {
-    if (save) announce(t('geoError'), true)
+    if (selectPosition) errorMessage(new Error('geoError'))
+    return
   } finally {
     state.locating = false
     if (!state.coordinates && route().screen === 'today') render()
   }
+  if (among(route().screen, ['today', 'dish', 'addresses'])) await daily()
+  else render()
 }
 
 function showDialog(title, copy, content) {
@@ -1021,7 +1026,7 @@ function areaDialog() {
   showDialog(t('chooseArea'), '', '<form id="area-form"><label>' + t('manualArea')
     + '<input name="zone" required maxlength="150" list="dialog-zones" value="' + esc(state.preferences.zone)
     + '" placeholder="' + t('areaExample') + '"></label><datalist id="dialog-zones">' + zoneOptions()
-    + '</datalist><div class="action-row"><button class="button primary">' + t('save') + '</button>'
+    + '</datalist><div class="action-row"><button class="button primary" type="submit">' + t('save') + '</button>'
     + (state.session.demo ? '' : button('position', t('position'), 'near')) + '</div></form>')
 }
 
@@ -1688,7 +1693,7 @@ async function loadAreaCatalogue() {
   const metadata = await api('catalog-status')
   if (state.session?.account?.id !== account) return
   Object.assign(state.session, metadata)
-  const choices = dialog.querySelector('#known-zones')
+  const choices = dialog.querySelector('#dialog-zones')
   if (choices) choices.innerHTML = zoneOptions()
 }
 
