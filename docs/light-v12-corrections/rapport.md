@@ -44,6 +44,8 @@ Le script vérifie l’empreinte de l’instantané V14 archivé de 103 établis
 
 ## Mesures par recherche
 
+Ces mesures sont préparées pour la route publique C de Helpeat.
+
 | Phase | Mesure |
 | --- | --- |
 | Authentification | Durée de validation de l’identité et des droits |
@@ -65,7 +67,7 @@ Le cache des sorties avance à `menu-v14-c-3` pour que les anciennes association
 - **Helpeat** · 78 tests automatisés et compilation locale de la PWA avec le canal C.
 - **Light V12** · 40 tests ciblés, contrôle des types Deno et comparaison SQL isolée FR/VI. Les tests SQL couvrent les chemins projeté, intermédiaire et direct, ainsi que le refus des rôles publics et le repli après erreur.
 - **WebKit local** · profils iPhone 13 en vietnamien et iPad en français. Mise à jour du Service Worker et conservation de la session simulées. Le formulaire, les changements de créneau, la recherche et la pagination envoient la même minute que celle affichée. Aucun appareil physique ni appel externe n’a été utilisé.
-- **Suite générale HOME Reviews** · l’exécution locale en parallèle a signalé des dépassements de délai dans des suites de rétention, de rapports et d’évaluation qui ne relèvent pas des corrections Light V12 C. La validation présentée ici porte sur les tests ciblés et les rejeux.
+- **Suite générale HOME Reviews** · 3 697 tests réussis, 24 en échec par dépassement de délai et deux ignorés. Les délais concernent d’autres modules, dont la rétention, les statistiques, les rapports et les campagnes d’évaluation. Cinq des 24 tests ont été rejoués avec un seul worker et un délai global de 30 s. Ils ont réussi, ainsi que trois cas de contrôle. La validation de cette livraison porte sur les tests ciblés et les rejeux.
 
 Le SQL de mesure est préparé. La version publique, les données HOME Reviews et Helpeat Daily n’ont fait l’objet d’aucun déploiement ni d’aucune écriture de cette livraison. Après validation, appliquer le SQL de mesure avant l’Edge Function publique C, puis publier la PWA. Le lecteur précédent reste compatible pour un retour arrière.
 
