@@ -957,6 +957,21 @@ function readPosition(options) {
   return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, options))
 }
 
+async function locateAtStartup() {
+  if (onIOS) {
+    // Let the location button initiate the system prompt when permission is undecided.
+    try {
+      const permission = await navigator.permissions?.query({ name: 'geolocation' })
+      if (permission?.state !== 'granted') return
+    } catch {
+      return
+    }
+  }
+  if (!state.preferences.zone && !state.coordinates && !state.locating && !state.locationError && !dialog.open) {
+    await geolocate()
+  }
+}
+
 async function geolocate(selectPosition = false) {
   if (state.locating) {
     state.locating.selectPosition ||= selectPosition
@@ -967,15 +982,17 @@ async function geolocate(selectPosition = false) {
   state.locating = request
   state.locationError = ''
   dialog.querySelector('.dialog-error')?.remove()
-  if (route().screen === 'today') render()
   try {
     if (!navigator.geolocation) throw new Error('geoError')
-    const position = await readPosition({ timeout: selectPosition ? 8000 : 15_000, maximumAge: 60_000 }).catch(error => {
+    const firstFix = readPosition({ timeout: selectPosition ? 8000 : 15_000, maximumAge: 60_000 })
+    if (route().screen === 'today') render()
+    const position = await firstFix.catch(error => {
       if (!request.selectPosition || ![2, 3].includes(error.code) || state.preferences.zone !== zone
         || document.hidden) throw error
       return readPosition({ enableHighAccuracy: true, timeout: 12_000, maximumAge: 0 })
     }).catch(error => {
-      throw new Error(error.code === 1 ? 'geoDenied' : error.code === 3 ? 'geoTimeout' : 'geoError')
+      if (error.code === 1) throw new Error(onIOS ? 'geoAppleDenied' : 'geoDenied')
+      throw new Error(error.code === 3 ? 'geoTimeout' : 'geoError')
     })
     if (state.preferences.zone !== zone) return
     const areaForm = dialog.open && dialog.querySelector('#area-form')
@@ -1686,7 +1703,7 @@ async function initialize() {
       void syncPush()
       if (realMode) {
         void loadAreaCatalogue()
-        if (!state.preferences.zone && !state.coordinates) void geolocate()
+        if (!state.preferences.zone && !state.coordinates) void locateAtStartup()
       }
       if (['today', 'dish', 'addresses'].includes(route().screen)) void daily()
       if (route().screen === 'journal') void loadJournal()
