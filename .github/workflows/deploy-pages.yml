@@ -26,7 +26,7 @@ jobs:
       - run: npm run build
         env:
           VITE_HELPEAT_ENABLE_REAL: "true"
-          VITE_HELPEAT_OUTING_V12: production
+          VITE_HELPEAT_OUTING_V12: production-c
           VITE_HELPEAT_SUPABASE_PUBLISHABLE_KEY: sb_publishable_JmaR5pwfuLSyrMNdvWE3Qw_bZAFUYLf
       - name: Check out the isolated Light V12 pilot
         uses: actions/checkout@v6

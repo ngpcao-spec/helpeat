@@ -12,6 +12,7 @@ const realKey = process.env.VITE_HELPEAT_SUPABASE_PUBLISHABLE_KEY
 const realEnabled = process.env.VITE_HELPEAT_ENABLE_REAL === 'true'
 const outingV12 = process.env.VITE_HELPEAT_OUTING_V12
 const outingPilot = outingV12 === 'pilot'
+const outingCatalogueC = outingV12 === 'production-c'
 const googleTest = googleTestPreview(process.env)
 const productionUrl = 'https://ihuztjkblywzjdruusdj.supabase.co'
 if (realEnabled && !/^sb_publishable_[\w-]+$/.test(realKey ?? '')) {
@@ -30,10 +31,12 @@ export default defineConfig({
   } } : googleTest?.listen,
   define: {
     __HELPEAT_STATIC_DEMO__: true,
-    __HELPEAT_OUTING_V12__: JSON.stringify(['local', 'pilot', 'production'].includes(outingV12) ? outingV12 : null),
+    __HELPEAT_OUTING_V12__: JSON.stringify(outingCatalogueC ? 'production'
+      : ['local', 'pilot', 'production'].includes(outingV12) ? outingV12 : null),
     __HELPEAT_REAL_CONFIG__: JSON.stringify(googleTest?.client ?? (realEnabled ? {
       url: productionUrl, key: realKey,
       ...(outingPilot ? { outingPilot: true, origin: 'https://ngpcao-spec.github.io' } : {}),
+      ...(outingCatalogueC ? { outingCatalogueC: true } : {}),
     } : null)),
   },
   build: { outDir, emptyOutDir: true, assetsInlineLimit: 0 },

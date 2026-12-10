@@ -203,7 +203,8 @@ export function createRealApi(config, base, client = createClient(config.url, co
       return data
     }
     if (path === 'outing-v12' && method === 'POST') {
-      const { data, error } = await client.functions.invoke('restaurant-light-v12', {
+      const endpoint = config.outingCatalogueC ? 'restaurant-light-v12-test/public' : 'restaurant-light-v12'
+      const { data, error } = await client.functions.invoke(endpoint, {
         body: { ...body, client: 'helpeat' }, timeout: 115000,
       })
       if (!error) return data

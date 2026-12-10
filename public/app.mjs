@@ -554,6 +554,9 @@ function outingV12Card(place) {
     const key = value.trim().toLowerCase()
     return Object.hasOwn(labels, key) ? labels[key] : value
   }))]
+  const suggestedDishes = Array.isArray(place.suggestedDishes)
+    ? [...new Set(place.suggestedDishes.filter(dish => typeof dish === 'string').map(dish => dish.trim()).filter(Boolean))]
+    : []
   const scheduledOpen = place.opening === 'scheduled_open'
   const hoursLabel = icon('clock') + '<span class="' + (scheduledOpen ? 'outing-scheduled-open' : '') + '">'
     + t(scheduledOpen ? 'outingScheduledOpen' : 'outingHoursUnknown') + '</span>'
@@ -579,6 +582,9 @@ function outingV12Card(place) {
     + (place.reason ? '<section class="outing-why"><h4>' + t('outingWhy') + ' <span class="outing-ai-badge">'
       + icon('sparkles') + t('outingAiBadge') + '</span></h4><div class="outing-why-body">'
       + icon('sparkles') + '<p>' + esc(place.reason) + '</p></div></section>' : '')
+    + (suggestedDishes.length ? '<section class="outing-suggested-dishes"><h4>' + icon('utensils')
+      + t('outingSuggestedDishes') + '</h4><ul>'
+      + suggestedDishes.map(dish => '<li>' + esc(dish) + '</li>').join('') + '</ul></section>' : '')
     + outingScores(place.report)
     + (place.report ? outingReportPoints('outingPositive', place.report.positive.slice(0, 3))
       + '<div class="outing-report-access">' + outingReportDate(place.report)
