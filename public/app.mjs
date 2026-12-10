@@ -3,6 +3,7 @@ import { icon } from './icons.mjs'
 import { outingSpecialties, outingWaitMessages, slots, translations } from './copy.mjs'
 import { createDemoApi, samplePhoto, staticDemo } from './demo.mjs'
 import { journalCatalogue } from './journal.mjs'
+import { defaultOutingVisit, outingMoments, outingVisit, outingVisitLabel } from './outing-time.mjs'
 import { preloadOutingVideo, revealOutingCards, startOutingWait } from './outing-wait.mjs'
 import { nextMeal, notificationMeal } from './time.mjs'
 
@@ -605,7 +606,9 @@ function outingV12Card(place) {
 }
 
 function outingV12() {
-  const values = state.outingInput ?? { party: 2, mode: state.preferences.zone ? 'zone' : 'gps', zone: state.preferences.zone, moment: 'next', dateTime: '', wish: '' }
+  const values = state.outingInput ?? { party: 2, mode: state.preferences.zone ? 'zone' : 'gps', zone: state.preferences.zone,
+    ...defaultOutingVisit(), wish: '' }
+  const visitDateTime = values.visitDateTime ?? outingVisit(values)?.visitDateTime
   const data = state.outing
   const busy = state.outingPending
   const options = (name, valuesList) => valuesList.map(value=>'<option value="' + value + '"'
@@ -620,11 +623,15 @@ function outingV12() {
     + '<input name="zone" maxlength="150" list="outing-zones" value="' + esc(values.zone) + '"'
     + (values.mode==='zone'?' required':'') + '></label><datalist id="outing-zones">'
     + [...new Set([...(state.outingZones ?? []),...state.session.zones])].map(zone=>'<option value="' + esc(zone) + '"></option>').join('')
-    + '</datalist><label>' + t('outingMoment') + '<select name="moment">'
-    + options('moment', ['next','now','lunch','dinner','custom']) + '</select></label>'
-    + '<label data-outing-field="dateTime"' + (values.moment==='custom'?'':' hidden') + '>' + t('outingCustomTime')
-    + '<input type="datetime-local" name="dateTime" value="' + esc(values.dateTime) + '"'
+    + '</datalist><label>' + t('outingDate') + '<input type="date" name="date" value="' + esc(values.date) + '"'
+    + (values.moment==='now'?' readonly':' required') + '></label>'
+    + '<label>' + t('outingMoment') + '<select name="moment">'
+    + options('moment', outingMoments) + '</select></label>'
+    + '<label data-outing-field="time"' + (values.moment==='custom'?'':' hidden') + '>' + t('outingCustomTime')
+    + '<input type="time" name="time" value="' + esc(values.time) + '"'
     + (values.moment==='custom'?' required':'') + '></label>'
+    + '<input type="hidden" name="visitDateTime" value="' + esc(visitDateTime) + '">'
+    + '<output class="outing-wish" data-outing-visit aria-live="polite">' + outingTimeSummary(visitDateTime) + '</output>'
     + '<label class="outing-wish">' + t('wish') + '<textarea name="wish" maxlength="500" rows="2" placeholder="'
     + esc(t('outingWishExample')) + '">' + esc(values.wish) + '</textarea></label></fieldset>'
     + '<button class="button primary"' + (busy?' disabled':'') + '>' + icon('search')
@@ -639,6 +646,26 @@ function outingV12() {
             + (data.more ? button('outing-more', t(busy?'loading':'outingMore'), '', 'secondary', busy?'disabled':'')
             : '<p class="muted">' + t('outingNoMore') + '</p>')) + '</div>' : '')
     + (outingPilot ? '<div class="action-row">' + button('outing-logout', t('logout')) + '</div>' : '')
+}
+
+function outingTimeSummary(visitDateTime) {
+  return visitDateTime ? t('outingVisitSummary').replace('{visit}', outingVisitLabel(visitDateTime, lang())) : t('invalidOutingTime')
+}
+
+function updateOutingVisit(form) {
+  const { date, moment, time, visitDateTime } = form.elements
+  const visit = outingVisit({ date: date.value, moment: moment.value, time: time.value })
+  date.readOnly = moment.value === 'now'
+  date.required = !date.readOnly
+  if (date.readOnly && visit) date.value = visit.date
+  time.required = moment.value === 'custom'
+  time.closest('label').hidden = !time.required
+  const timeField = time.required ? time : date
+  date.setCustomValidity('')
+  time.setCustomValidity('')
+  if (!visit) timeField.setCustomValidity(t('invalidOutingTime'))
+  visitDateTime.value = visit?.visitDateTime ?? ''
+  form.querySelector('[data-outing-visit]').textContent = outingTimeSummary(visitDateTime.value)
 }
 
 async function requestOuting(body) {
@@ -1534,6 +1561,12 @@ document.addEventListener('submit', async event => {
         await finishPhoto(form, await Promise.all(files.map(resizedImage)))
       }
     } else if (form.id === 'outing-v12-form') {
+      const visit = outingVisit({ date: values.get('date'), moment: values.get('moment'), time: values.get('time') })
+      if (!visit || visit.visitDateTime !== values.get('visitDateTime')) {
+        updateOutingVisit(form)
+        form.reportValidity()
+        return
+      }
       await searchOutingV12({ ...Object.fromEntries(values), party: Number(values.get('party')) },
         false, submitter ?? form.querySelector('button.primary'))
     } else if (form.id === 'outing-form') {
@@ -1567,13 +1600,20 @@ document.addEventListener('submit', async event => {
 })
 
 document.addEventListener('change', event => {
-  const select = event.target.closest('#outing-v12-form select')
-  if (!select) return
-  const name = select.name === 'mode' ? 'zone' : 'dateTime'
-  const visible = select.value === (name === 'zone' ? 'zone' : 'custom')
-  const field = select.form.querySelector('[data-outing-field="' + name + '"]')
-  field.hidden = !visible
-  field.querySelector('input').required = visible
+  const field = event.target.closest('#outing-v12-form [name]')
+  if (!field) return
+  if (field.name === 'mode') {
+    const zone = field.form.querySelector('[data-outing-field="zone"]')
+    zone.hidden = field.value !== 'zone'
+    zone.querySelector('input').required = !zone.hidden
+  } else if (['date', 'moment', 'time'].includes(field.name)) {
+    updateOutingVisit(field.form)
+  }
+})
+
+document.addEventListener('input', event => {
+  const field = event.target.closest('#outing-v12-form input:is([name="date"], [name="time"])')
+  if (field) updateOutingVisit(field.form)
 })
 
 const lookupTimers = new WeakMap()
