@@ -302,12 +302,12 @@ function directionsLink(maps, label, usePosition = true) {
     + (usePosition ? ' data-directions' : '') + '>' + icon('external') + esc(label) + '</a>'
 }
 
-function restaurantDirections(maps) {
-  if (!realMode || !onIOS) return directionsLink(maps, t('directions'), realMode)
+function restaurantDirections(maps, label = t('directions')) {
+  if (!realMode || !onIOS) return directionsLink(maps, label, realMode)
   const directions = new URL('comgooglemaps://')
   directions.searchParams.set('saddr', '')
   directions.searchParams.set('daddr', new URL(maps).searchParams.get('destination'))
-  return directionsLink(directions.href, t('directions'), false)
+  return directionsLink(directions.href, label, false)
 }
 
 function restaurantIssues(place) {
@@ -575,6 +575,7 @@ function outingV12Card(place) {
     + '<div class="outing-location">'
     + (distance ? '<p>' + icon('pin') + '<strong>' + esc(distance) + '</strong></p>' : '')
     + (place.address ? '<p>' + icon('map') + '<span>' + esc(place.address) + '</span></p>' : '')
+    + (destination ? '<div class="outing-directions">' + restaurantDirections(maps.href, t('outingDirections')) + '</div>' : '')
     + '</div></div><div class="outing-overview-bottom">'
     + (specialties.length ? '<p>' + icon('utensils') + '<span>' + t('specialty') + ' · '
       + esc(specialties.join(', ')) + '</span></p>' : '')
@@ -598,11 +599,10 @@ function outingV12Card(place) {
     + (place.match === 'name_hint' ? '<p>' + icon('utensils') + '<span>' + t('namedSpecialtyAvailability') + '</span></p>' : '')
     + (place.unmet.length ? '<p>' + icon('info') + '<span><strong>' + t('outingUnmet') + '</strong> · '
       + esc(place.unmet.join(' · ')) + '</span></p>' : '') + '</div>'
-    + '<div class="action-row outing-actions">' + (destination ? restaurantDirections(maps.href) : '')
     + (place.phone && /^\+?[\d ().-]{7,24}$/.test(place.phone)
-      ? '<a class="button secondary" href="tel:' + esc(place.phone.replace(/[^+\d]/g, '')) + '">'
-        + icon('phone') + esc(place.phone) + '</a>' : '')
-    + '</div></div></article>'
+      ? '<div class="action-row outing-actions"><a class="button secondary" href="tel:'
+        + esc(place.phone.replace(/[^+\d]/g, '')) + '">' + icon('phone') + esc(place.phone) + '</a></div>' : '')
+    + '</div></article>'
 }
 
 function outingV12() {

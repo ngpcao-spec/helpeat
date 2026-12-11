@@ -445,6 +445,7 @@ body:has(.outing-result-group) #nav { background: #24211d; }
   clip-path: inset(0 calc(100% - var(--star-fill)) 0 0);
 }
 .outing-location { display: grid; gap: .22rem; flex: 1 1 8rem; min-width: 0; }
+.outing-directions { margin-top: .35rem; }
 .outing-location p, .outing-overview-bottom > p, .outing-hours p, .outing-hours summary, .outing-practical p {
   display: flex; align-items: flex-start; gap: .45rem; min-width: 0;
   color: #e1d4c4; font-size: .85rem; line-height: 1.4;
