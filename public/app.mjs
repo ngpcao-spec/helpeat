@@ -986,9 +986,13 @@ function readPosition(options) {
   return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, options))
 }
 
+function gpsPreferenceKey() {
+  return 'helpeat-use-gps:' + state.session.account.id
+}
+
 async function locateAtStartup() {
-  if (onIOS) {
-    // Let the location button initiate the system prompt when permission is undecided.
+  if (onIOS && localStorage.getItem(gpsPreferenceKey()) !== 'yes') {
+    // iOS may report "prompt" even after permission was granted. Wait for a tap on the first visit.
     try {
       const permission = await navigator.permissions?.query({ name: 'geolocation' })
       if (permission?.state !== 'granted') return
@@ -1027,6 +1031,7 @@ async function geolocate(selectPosition = false) {
     const areaForm = dialog.open && dialog.querySelector('#area-form')
     if (areaForm && areaForm.querySelector('button[type="submit"]:disabled')) return
     if (request.selectPosition && zone) await savePreferences({ zone: '' })
+    if (realMode && !outingPilot && request.selectPosition) localStorage.setItem(gpsPreferenceKey(), 'yes')
     if (!state.position || position.timestamp >= state.position.timestamp) state.position = position
     state.coordinates = { lat: Math.round(position.coords.latitude * 1000) / 1000,
       lng: Math.round(position.coords.longitude * 1000) / 1000 }
@@ -1481,6 +1486,7 @@ async function action(element) {
     'erase-data': async () => {
       if (!window.confirm(t('eraseDataConfirm'))) return
       await api('erase-data', 'DELETE')
+      localStorage.removeItem(gpsPreferenceKey())
       await detachPush()
       await api('logout', 'POST')
       location.replace(location.pathname)
@@ -1540,6 +1546,7 @@ document.addEventListener('submit', async event => {
   try {
     if (form.id === 'area-form') {
       await savePreferences({ zone: String(values.get('zone')).trim() })
+      if (realMode && !outingPilot) localStorage.removeItem(gpsPreferenceKey())
       state.locationError = ''
       dialog.close()
       state.exclude = []
