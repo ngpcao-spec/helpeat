@@ -1,0 +1,74 @@
+﻿establishment_id,restaurant,dish_id,plat,famille_catalogue,parent_id,parent_referentiel,specialite,specialty_id,image_parent,image_specialite
+9f28f532-ab3b-4de4-b3be-7e3e2fcebc79,Anh Ơi Phở,71d7e8b7-970b-40cc-bfdd-64924d0f43a6,PHỞ BÒ HÀ NỘI,Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+9f28f532-ab3b-4de4-b3be-7e3e2fcebc79,Anh Ơi Phở,62fa3f0b-da50-422b-8c58-df97e4b77b10,PHỞ THỐ ĐÁ HẢI SẢN,Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+9f28f532-ab3b-4de4-b3be-7e3e2fcebc79,Anh Ơi Phở,46f9cc64-260d-44ec-b2f5-9590eae2b3c9,PHỞ THỐ ĐÁ SƯỜN CAY,Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+3e4e8cba-9906-4ddb-8000-40317a312906,Bánh Canh Cá Lóc Trịnh Cường,63138e5b-1be3-442d-9372-afb5c28d59f1,Bánh canh cá lóc đặc biệt,Bánh canh cá lóc,,,Bánh canh cá lóc,4a797120-f491-4057-861f-ff49416abb60,False,True
+3e4e8cba-9906-4ddb-8000-40317a312906,Bánh Canh Cá Lóc Trịnh Cường,52bd7287-29cf-45d2-bdb3-a157aa4ed5ee,Bánh canh cá lóc thập cẩm,Bánh canh cá lóc,,,Bánh canh cá lóc,4a797120-f491-4057-861f-ff49416abb60,False,True
+f8b842b9-9d23-4033-af63-121f3ce13c23,Bánh Canh Cua Thố Đá T&N,16df35f3-1b9c-4ac1-8571-a8e0685ff8a3,Bánh Canh Cua Gạch,Bánh Canh Cua,,,BÁNH CANH CUA,b3390c77-fc8a-4741-924d-915d73a827de,False,True
+f8b842b9-9d23-4033-af63-121f3ce13c23,Bánh Canh Cua Thố Đá T&N,40571fff-166d-4466-ab9b-9b29bed64e85,Bánh Canh Cua Thịt,Bánh Canh Cua,,,BÁNH CANH CUA,b3390c77-fc8a-4741-924d-915d73a827de,False,True
+84b3c477-dcaa-4ec0-97d9-defee72b32ef,Bánh Canh Cua Tôm Tít - Mai Xuân Thưởng,8f6d3dec-aa0a-432a-8f1d-95b7884173f6,Bánh canh cua + mực,BÁNH CANH CUA,,,BÁNH CANH CUA,b3390c77-fc8a-4741-924d-915d73a827de,False,True
+84b3c477-dcaa-4ec0-97d9-defee72b32ef,Bánh Canh Cua Tôm Tít - Mai Xuân Thưởng,4d0b77bd-a2dc-44e3-a520-9c450bbf2060,Bánh canh cua + xương,BÁNH CANH CUA,,,BÁNH CANH CUA,b3390c77-fc8a-4741-924d-915d73a827de,False,True
+84b3c477-dcaa-4ec0-97d9-defee72b32ef,Bánh Canh Cua Tôm Tít - Mai Xuân Thưởng,27391dc7-c480-4622-8ff3-5954b2ffbfd8,Bánh canh cua bột lọc,BÁNH CANH CUA,,,BÁNH CANH CUA,b3390c77-fc8a-4741-924d-915d73a827de,False,True
+84b3c477-dcaa-4ec0-97d9-defee72b32ef,Bánh Canh Cua Tôm Tít - Mai Xuân Thưởng,a37c2cd9-c360-4a00-8b17-dec69bab80f6,Bánh canh cua đặc biệt,BÁNH CANH CUA,,,BÁNH CANH CUA,b3390c77-fc8a-4741-924d-915d73a827de,False,True
+c1985c79-aeff-42ab-b7ce-da0fbfe6d913,Bánh Mì Cô Yến,b477b022-bed1-4340-aa71-2ad20f98ff03,Bánh mì cay Hải Phòng,Bánh mì cay,,,Bánh mì cay,e536a843-b70d-4fc8-bc39-c0c79fcbbd5b,False,True
+5a6a9149-7dd6-4416-b51c-7adfd0521224,Bánh Mì Hội An 1996 | Traditional Banh Mi,4be07ea0-0659-4a48-87e7-dacfe68b8189,Bánh mì chả hội an,Bánh mì,,,BÁNH MÌ,7d191c53-dade-48cf-a1e8-f0218c743a05,False,True
+5a6a9149-7dd6-4416-b51c-7adfd0521224,Bánh Mì Hội An 1996 | Traditional Banh Mi,ace976df-431f-46bb-8ab0-a635acb7f8bc,Bánh mì pate trứng,Bánh mì,,,BÁNH MÌ,7d191c53-dade-48cf-a1e8-f0218c743a05,False,True
+5a6a9149-7dd6-4416-b51c-7adfd0521224,Bánh Mì Hội An 1996 | Traditional Banh Mi,8258712c-6406-465d-9c48-592bdc760c23,Bánh mì thập cẩm phố cổ,Bánh mì,,,BÁNH MÌ,7d191c53-dade-48cf-a1e8-f0218c743a05,False,True
+8410adcb-ef61-4a51-908e-aadb461b154f,Bánh ướt lòng gà Minh Lộc,32e92140-0b6f-4aa3-8e00-379d1555f48b,Bánh ướt lòng gà đặc biệt,Bánh ướt lòng gà,,,Bánh ướt lòng gà,3c58f2eb-866f-4099-b0a5-ca597aa454b6,False,True
+23ca8dfb-91e5-4484-9e1f-198f208a9f54,Bánh xèo chảo Nha trang,3c5a0614-9caf-4f82-bc52-87697d6436a8,Bánh xèo đặc biệt,Bánh xèo,,,BANH XEO,557778bb-bc2f-4afa-b94b-647023fd8f34,False,True
+9214746b-31a1-45b0-b4c8-4f485e5c300e,Bánh xèo Cô Hồng,38b0f7e0-5e4f-4d66-bbf3-5d3b65e577d0,Bánh xèo thập cẩm,Bánh xèo,,,BANH XEO,557778bb-bc2f-4afa-b94b-647023fd8f34,False,True
+4d984fb5-4b79-4cbe-a456-3a5d2726e3c4,Bánh xèo cô Xuyên,7e4ab859-460d-4549-8e0d-b196afe62cf1,Bánh xèo tôm mực,Bánh xèo,,,BANH XEO,557778bb-bc2f-4afa-b94b-647023fd8f34,False,True
+6d9b05d5-f3d0-4319-86b5-5733abeccd12,Bún Cá Nguyên Loan,7146f700-7a31-43a5-a6c1-8282c7803e93,Bún cá chả cá (cá dầm),BÚN CÁ,,,BÚN CÁ,03cd6987-da97-44b3-9ef4-e1506d24dd2a,False,True
+7e1362e0-c210-4892-a106-11844868afd3,Bún Chả Cô Chang,b554364a-417e-4bdd-86ce-109665196ffb,Bún chả bò tái,Bún chả,,,Bún chả,ace1891e-fc15-40b0-a895-e9d9ed227bee,False,True
+7e1362e0-c210-4892-a106-11844868afd3,Bún Chả Cô Chang,9fb040d0-ef5c-4f8f-9f3b-56df1c4c41f7,Bún chả chan,Bún chả,,,Bún chả,ace1891e-fc15-40b0-a895-e9d9ed227bee,False,True
+aa2d84ea-7a90-4362-9a51-27dbce92ed61,Bún Chả Hà Nội,6176b305-dc79-4c68-b784-d2543ee0fe15,Bún chả đặc biệt,Bún chả,,,Bún chả,ace1891e-fc15-40b0-a895-e9d9ed227bee,False,True
+a36475b5-ab40-4926-8e60-4ecde5721c35,BUN CHA OBAMA . BUN OC HA NOI,aac9d194-d6fe-4614-b1d5-0f8b0e258723,Bún chả Obama,Bún chả,,,Bún chả,ace1891e-fc15-40b0-a895-e9d9ed227bee,False,True
+a36475b5-ab40-4926-8e60-4ecde5721c35,BUN CHA OBAMA . BUN OC HA NOI,27e2438f-093f-4d4a-90ba-aefa43d369d2,Bún chả Obama Hà Nội,Bún chả,,,Bún chả,ace1891e-fc15-40b0-a895-e9d9ed227bee,False,True
+1ef1497c-ea3f-4449-9f77-66f5f56416e4,Cháo lòng Bà Điên,bf367301-dca9-4d7e-908d-e3d539746eef,cháo lòng + ốc heo,cháo lòng,,,CHÁO LÒNG,40e50f26-3d66-4067-aca7-8098b8d49e2f,False,True
+da23f432-6557-4a47-b0cd-dcf20cec12c2,Cơm Gà Đài,256fa53f-9980-453b-80f8-ed8ac5a101fc,CƠM GÀ ĐÙI GỘC TƯ,Cơm gà,,,CƠM GÀ,f37369c0-9a36-4c17-bfde-f70665e3e176,False,True
+da23f432-6557-4a47-b0cd-dcf20cec12c2,Cơm Gà Đài,5d1b42fa-8f18-489c-9a32-883ef5c1de3f,CƠM GÀ XÉ,Cơm gà,,,CƠM GÀ,f37369c0-9a36-4c17-bfde-f70665e3e176,False,True
+1e57f262-e7f7-4d3e-bb42-0115318160ac,Cơm Gà Hà,50a695a7-c389-4a56-8b8d-7e4a49d1e0ca,Cơm gà nướng mật ong,Cơm gà,,,CƠM GÀ,f37369c0-9a36-4c17-bfde-f70665e3e176,False,True
+24e1190b-3b20-4081-95c2-b39631724d2f,Cơm Gà Nha Trang - Gia Phát,5d1b42fa-8f18-489c-9a32-883ef5c1de3f,Cơm gà xé,Cơm gà,,,CƠM GÀ,f37369c0-9a36-4c17-bfde-f70665e3e176,False,True
+540ea7ee-eff8-4e53-a63e-21939a070223,Hủ tiếu Thái Đào,e9072e6c-c022-46e7-8cd0-e092c176c887,Hủ Tiếu Bò Kho,Hủ tiếu,,,Hủ Tiếu,a6babcca-7458-4d56-ab76-87626b5085e6,False,True
+540ea7ee-eff8-4e53-a63e-21939a070223,Hủ tiếu Thái Đào,ab95c0d6-d99e-4642-8b02-dbe6a67eb69e,Hủ Tiếu Khô,Hủ tiếu,,,Hủ Tiếu,a6babcca-7458-4d56-ab76-87626b5085e6,False,True
+540ea7ee-eff8-4e53-a63e-21939a070223,Hủ tiếu Thái Đào,1a144c04-0018-41e7-bfdf-763bb0aab313,Hủ Tiếu Khô Sốt Cay,Hủ tiếu,,,Hủ Tiếu,a6babcca-7458-4d56-ab76-87626b5085e6,False,True
+540ea7ee-eff8-4e53-a63e-21939a070223,Hủ tiếu Thái Đào,731f3d09-1087-4a62-a26f-ead2919c9421,Hủ Tiếu Khô Xương,Hủ tiếu,,,Hủ Tiếu,a6babcca-7458-4d56-ab76-87626b5085e6,False,True
+540ea7ee-eff8-4e53-a63e-21939a070223,Hủ tiếu Thái Đào,8a5f5fb4-d0fc-4b70-82d6-a5b4f84de80d,Hủ Tiếu Nước,Hủ tiếu,,,Hủ Tiếu,a6babcca-7458-4d56-ab76-87626b5085e6,False,True
+540ea7ee-eff8-4e53-a63e-21939a070223,Hủ tiếu Thái Đào,3ff6c984-4a18-4070-898a-33a8c28a09c5,Hủ Tiếu Tô Đặc Biệt,Hủ tiếu,,,Hủ Tiếu,a6babcca-7458-4d56-ab76-87626b5085e6,False,True
+27fe4111-20de-4190-b86a-421ad0ddd720,Lươn Xứ Nghệ Cô Nga,761de95d-a115-4652-a543-8e1915d6abdd,Lươn ướp sẵn,Lươn,,,Lươn,093a93b3-9194-45aa-b973-9a8b784d172a,False,True
+a2da53e9-202a-41d7-92b1-467a7d472e56,Nem Nướng Bà Tư D’ran Đơn Dương,8825ac29-2710-432f-9832-e9f2d86a6f29,NEM NƯỚNG DRAN,Nem nướng,,,Nem nướng,1b2ff628-c57e-4e6a-9e41-af8afee0f998,False,True
+fc888668-dda1-474f-b520-7d250e294159,Phở bò Hà Nội - D'Linh,d5b5de48-abb5-436e-b577-a2a73d295c02,Phở bò bò tái lăn,Phở bò,,,Phở bò,53a9631d-a92f-4599-bbee-1f0819718672,False,True
+40341f36-b667-438e-9e85-3d1f5b800a29,Phở Hạnh Phúc,1fe81e7d-8d4b-4979-b8c1-63add03b3f25,Phở bắp bò,Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+40341f36-b667-438e-9e85-3d1f5b800a29,Phở Hạnh Phúc,c85b72f5-eb27-4ba8-8ae4-e4d2443e1d8a,Phở bắp gân / phở bắp gầu,Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+40341f36-b667-438e-9e85-3d1f5b800a29,Phở Hạnh Phúc,7bad4c13-cabd-4b1a-ba31-07040bcb7a43,Phở bò tái,Phở,53a9631d-a92f-4599-bbee-1f0819718672,Phở bò,Phở,298cc879-088f-4cf9-af49-615a001d5179,True,True
+40341f36-b667-438e-9e85-3d1f5b800a29,Phở Hạnh Phúc,241e9a2a-ddb0-401b-a124-c9dd8c4c3557,Phở cuốn,Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+40341f36-b667-438e-9e85-3d1f5b800a29,Phở Hạnh Phúc,c0692d39-348f-4eb0-a78e-92b4e43c04ab,Phở đặc biệt,Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+40341f36-b667-438e-9e85-3d1f5b800a29,Phở Hạnh Phúc,06d063b9-6dcf-481c-8e90-4b89b8de7056,Phở gầu bò,Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+40341f36-b667-438e-9e85-3d1f5b800a29,Phở Hạnh Phúc,87f5ab57-fffd-4dd0-93c8-811701983ba3,Pho mix 2 món,Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+40341f36-b667-438e-9e85-3d1f5b800a29,Phở Hạnh Phúc,8c811a72-eaa0-47a7-96a3-45cd3c5a0575,Phở mix 3 món,Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+40341f36-b667-438e-9e85-3d1f5b800a29,Phở Hạnh Phúc,e046ed9a-f82a-41b7-8808-0524fe1185fb,"Phở mix 3 món (tái, gầu, gân/tái, nam gân/tái, nam gầu)",Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+40341f36-b667-438e-9e85-3d1f5b800a29,Phở Hạnh Phúc,6faacb1b-4420-4aa5-80a0-7101fe019933,Phở nạm bò,Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+40341f36-b667-438e-9e85-3d1f5b800a29,Phở Hạnh Phúc,61c6bafd-3a75-407f-adea-f0c69c593f90,Phở thập cẩm mix các loại thịt,Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+40341f36-b667-438e-9e85-3d1f5b800a29,Phở Hạnh Phúc,847670ff-e7b7-45bd-b444-53a07da6f8ec,Phở thố đá,Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+40341f36-b667-438e-9e85-3d1f5b800a29,Phở Hạnh Phúc,5357c55f-0767-4b96-abde-a94b80e7a3af,Phở thô đùi thập cẩm (mix các loại thịt),Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+8b9fe316-6409-4b19-8079-76d26b83e420,Phở Khô Hưng Huỳnh,955fd280-971e-4eab-afbc-6667c167dfa8,Phở Khô Em bé,Phở Khô,,,Phở Khô,f83ae13a-fe86-4e5a-bc27-20ace99d6576,False,True
+0edbba62-670a-4143-a0a3-5559ae05cd9a,Phở Lý Quốc Sư - Mai Xuân Thưởng,9c36109b-372d-4cba-86e3-f299ad1252a8,Phở bò đặc biệt,Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+0edbba62-670a-4143-a0a3-5559ae05cd9a,Phở Lý Quốc Sư - Mai Xuân Thưởng,79ca400c-b3c9-4eba-98f2-712a8195890f,Phở Chiên Phồng,Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+0edbba62-670a-4143-a0a3-5559ae05cd9a,Phở Lý Quốc Sư - Mai Xuân Thưởng,7b246786-78df-48d6-ab45-2fec4f43d08b,Phở gân,Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+0edbba62-670a-4143-a0a3-5559ae05cd9a,Phở Lý Quốc Sư - Mai Xuân Thưởng,e50f9fc2-96a0-4d27-b80b-c985ae2b3fde,Phở Nam,Phở,298cc879-088f-4cf9-af49-615a001d5179,Phở,Phở,298cc879-088f-4cf9-af49-615a001d5179,True,True
+0edbba62-670a-4143-a0a3-5559ae05cd9a,Phở Lý Quốc Sư - Mai Xuân Thưởng,2e72c237-592b-44cf-a945-3c05db3f4d5f,Phở sốt vang,Phở,298cc879-088f-4cf9-af49-615a001d5179,Phở,Phở,298cc879-088f-4cf9-af49-615a001d5179,True,True
+0edbba62-670a-4143-a0a3-5559ae05cd9a,Phở Lý Quốc Sư - Mai Xuân Thưởng,f21537ea-f079-467a-8084-f1804c8fec21,Phở Xào Bò,Phở,,,Phở,298cc879-088f-4cf9-af49-615a001d5179,False,True
+425042e6-ea54-4c6a-877f-caa426215bdb,Phở Thìn,f99089d2-6e2a-48a2-90de-9952d35357f5,Phở Bò Tái + Bò Chín,Phở,53a9631d-a92f-4599-bbee-1f0819718672,Phở bò,Phở,298cc879-088f-4cf9-af49-615a001d5179,True,True
+425042e6-ea54-4c6a-877f-caa426215bdb,Phở Thìn,7048dec1-220a-4022-ab63-41d9c0b5d9e4,Phở Chín,Phở,298cc879-088f-4cf9-af49-615a001d5179,Phở,Phở,298cc879-088f-4cf9-af49-615a001d5179,True,True
+425042e6-ea54-4c6a-877f-caa426215bdb,Phở Thìn,381ed6f2-84c4-4d5b-9fe3-62c3cdbe1cd7,Phở Đuôi Bò,Phở,53a9631d-a92f-4599-bbee-1f0819718672,Phở bò,Phở,298cc879-088f-4cf9-af49-615a001d5179,True,True
+425042e6-ea54-4c6a-877f-caa426215bdb,Phở Thìn,1a5239c5-0e26-46e2-891e-ffa617a3c35e,Phở Gầu,Phở,298cc879-088f-4cf9-af49-615a001d5179,Phở,Phở,298cc879-088f-4cf9-af49-615a001d5179,True,True
+425042e6-ea54-4c6a-877f-caa426215bdb,Phở Thìn,e50f9fc2-96a0-4d27-b80b-c985ae2b3fde,Phở Nạm,Phở,298cc879-088f-4cf9-af49-615a001d5179,Phở,Phở,298cc879-088f-4cf9-af49-615a001d5179,True,True
+425042e6-ea54-4c6a-877f-caa426215bdb,Phở Thìn,2e72c237-592b-44cf-a945-3c05db3f4d5f,Phở Sốt Vang,Phở,298cc879-088f-4cf9-af49-615a001d5179,Phở,Phở,298cc879-088f-4cf9-af49-615a001d5179,True,True
+425042e6-ea54-4c6a-877f-caa426215bdb,Phở Thìn,ea3a1b1e-2d1d-46a0-8f66-0c2ab193b115,Phở Steak + Đuôi,Phở,298cc879-088f-4cf9-af49-615a001d5179,Phở,Phở,298cc879-088f-4cf9-af49-615a001d5179,True,True
+425042e6-ea54-4c6a-877f-caa426215bdb,Phở Thìn,769a21b3-3ca4-40a0-9cc4-132b9f571278,Phở Sườn Bò,Phở,53a9631d-a92f-4599-bbee-1f0819718672,Phở bò,Phở,298cc879-088f-4cf9-af49-615a001d5179,True,True
+425042e6-ea54-4c6a-877f-caa426215bdb,Phở Thìn,f5573948-a044-463f-a9eb-d03a4f32a369,Phở Tái,Phở,298cc879-088f-4cf9-af49-615a001d5179,Phở,Phở,298cc879-088f-4cf9-af49-615a001d5179,True,True
+425042e6-ea54-4c6a-877f-caa426215bdb,Phở Thìn,dfd6b2d6-2ee8-4f21-bb56-9cdba71aadaa,Phở Tái + Gầu,Phở,298cc879-088f-4cf9-af49-615a001d5179,Phở,Phở,298cc879-088f-4cf9-af49-615a001d5179,True,True
+425042e6-ea54-4c6a-877f-caa426215bdb,Phở Thìn,2785e2c3-1135-4ad3-ad31-e5def2af2cd0,Phở Tái + Lõi,Phở,298cc879-088f-4cf9-af49-615a001d5179,Phở,Phở,298cc879-088f-4cf9-af49-615a001d5179,True,True
+425042e6-ea54-4c6a-877f-caa426215bdb,Phở Thìn,07cdd972-6f76-4f5d-a649-bbe4cd4901ab,Phở Tái + Nạm,Phở,298cc879-088f-4cf9-af49-615a001d5179,Phở,Phở,298cc879-088f-4cf9-af49-615a001d5179,True,True
+425042e6-ea54-4c6a-877f-caa426215bdb,Phở Thìn,5e6adf68-36df-45b6-8fa3-adf1567250da,"Phở Tái, Nạm, Gẫu, Gân",Phở,298cc879-088f-4cf9-af49-615a001d5179,Phở,Phở,298cc879-088f-4cf9-af49-615a001d5179,True,True
+459e86c8-0d9c-4c30-bed6-d4472bb7add3,Quán Mỳ Hoành Thánh Hải Mập,e50f9fc2-96a0-4d27-b80b-c985ae2b3fde,Phở Nạm,,298cc879-088f-4cf9-af49-615a001d5179,Phở,Mì Hoành Thánh,e3cb7a01-9567-41b7-a69a-9d792a7252d8,True,True
