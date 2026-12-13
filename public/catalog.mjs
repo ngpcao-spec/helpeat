@@ -33,13 +33,31 @@ function localized(value) {
   return { vi: text(value?.vi), fr: text(value?.fr) }
 }
 
-function httpsUrl(value) {
+function httpsUrl(value, allowLoopback = false) {
   try {
     const url = new URL(value)
-    return url.protocol === 'https:' && !url.username && !url.password ? url.href : ''
+    const local = allowLoopback && url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+    return (url.protocol === 'https:' || local) && !url.username && !url.password ? url.href : ''
   } catch {
     return ''
   }
+}
+
+function illustrationReference(value, dishId) {
+  if (typeof value?.id !== 'string' || !key.test(value.id)) return null
+  const imageDishId = typeof value.imageDishId === 'string' && key.test(value.imageDishId)
+    && value.imageDishId !== dishId && value.imageDishId !== value.id ? value.imageDishId : null
+  if (value.id === dishId && !imageDishId) return null
+  return { id: value.id, imageUrl: httpsUrl(value.imageUrl), ...(imageDishId ? { imageDishId } : {}) }
+}
+
+export function dishIllustrations(dish) {
+  const own = httpsUrl(dish.image, true)
+  const shared = illustrationReference(dish.imageReference, dish.id)?.imageUrl
+  return [
+    ...(own ? [{ url: own, caption: dish.imageSource === 'ai_generated' ? 'dishIllustration' : '' }] : []),
+    ...(shared && shared !== own ? [{ url: shared, caption: 'preparationIllustration' }] : []),
+  ]
 }
 
 function number(value, min, max) {
@@ -83,6 +101,7 @@ function readRestaurants(items, useMainDishImage = false) {
         price, maxPrice: price == null ? null : number(dish.maxPriceVnd, price, Infinity),
         image: httpsUrl(dish.imageUrl),
         imageSource: dish.imageSource === 'ai_generated' ? 'ai_generated' : null,
+        imageReference: useMainDishImage ? illustrationReference(dish.imageReference, dish.id) : null,
         source: dish.source === 'manual' ? 'manual' : 'menu',
         ...(variantOf ? { variantOf } : {}),
       })
@@ -106,12 +125,20 @@ function readRestaurants(items, useMainDishImage = false) {
       if (label(inferredName)) {
         specialty = inferredName
         specialtySource = 'restaurant_name'
+        const image = httpsUrl(inferred.imageUrl)
+        const exact = dishes.find(dish => dish.id === inferred.id)
+        if (exact && !exact.image && image) {
+          exact.image = image
+          exact.imageSource = inferred.imageSource === 'ai_generated' ? 'ai_generated' : null
+        }
         if (represents(label(inferredName))) {
           if (inferred.imageSource === 'ai_generated') mainDishImage = httpsUrl(inferred.imageUrl)
         } else if (!seen.has(inferred.id) && !dishes.some(dish => normalize(label(dish.name)) === normalize(label(inferredName)))) {
           dishes.push({
             id: inferred.id, name: inferredName, source: specialtySource,
-            family: '', meals: [], price: null, maxPrice: null, image: '', imageSource: null,
+            family: '', meals: [], price: null, maxPrice: null, image,
+            imageSource: image && inferred.imageSource === 'ai_generated' ? 'ai_generated' : null,
+            imageReference: illustrationReference(inferred.imageReference, inferred.id),
           })
         }
       }
@@ -194,6 +221,7 @@ export function publicRestaurant(restaurant, dish, coordinates) {
     price: dish ? dish.price : restaurant.budget, maxPrice: dish?.maxPrice ?? null,
     mealSlotsKnown: dish ? dish.meals.length > 0 : null,
     mainDishImage: restaurant.mainDishImage, dishImage: dish?.image, dishImageSource: dish?.imageSource,
+    imageReference: dish?.imageReference ?? null,
   }
 }
 
@@ -203,6 +231,7 @@ export function selectDailyRestaurant(dish, id) {
   if (selected === dish.restaurants[0]) return dish
   return {
     ...dish, image: selected.dishImage, imageSource: selected.dishImageSource, mainDishImage: selected.mainDishImage,
+    imageReference: selected.imageReference ?? null,
     restaurants: [selected, ...dish.restaurants.filter(place => place !== selected)],
   }
 }
@@ -251,6 +280,7 @@ export function dailyCandidates(restaurants, meal, history, coordinates, exclude
     const { restaurant, dish: recommendedDish, score } = places[0]
     return {
       id: dish.id, name: dish.name, family: dish.family, image: recommendedDish.image, imageSource: recommendedDish.imageSource,
+      imageReference: recommendedDish.imageReference ?? null,
       mainDishImage: restaurant.mainDishImage,
       restaurants: places.map(place => publicRestaurant(place.restaurant, place.dish, coordinates)),
       score: score + Math.min(habit, 8) + (habit === 0 ? 2 : 0),

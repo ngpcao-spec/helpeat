@@ -171,6 +171,7 @@ select {
   border: 1px solid var(--line); border-radius: 21px; background: var(--panel);
 }
 .suggestion:hover { background: #342b22; }
+.suggestion:not(:has(> .suggestion-media)) { grid-template-columns: minmax(0, 1fr); min-height: 0; }
 .suggestion-info { padding: .75rem .82rem .8rem; overflow-wrap: anywhere; }
 .suggestion-info h3 { font-size: clamp(1rem, 4.3vw, 1.15rem); line-height: 1.23; }
 .suggestion-restaurant { margin-top: .24rem; font-size: .88rem; line-height: 1.32; }
@@ -184,6 +185,7 @@ select {
 .suggestion-image { object-fit: cover; }
 .dish-placeholder { display: grid; place-items: center; background: #332a20; color: var(--accent); }
 .suggestion-photo-label { display: block; margin-top: .25rem; font-size: .7rem; line-height: 1.25; }
+.suggestion-photo-label[hidden] { display: none; }
 .suggestion > .suggestion-media { position: relative; overflow: hidden; }
 .suggestion > .suggestion-media .suggestion-thumbnail { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; }
 .suggestion > .suggestion-media .suggestion-photo-label {

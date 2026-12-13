@@ -1,4 +1,4 @@
-import { dailyCandidateLimit } from './catalog.mjs'
+import { dailyCandidateLimit, dishIllustrations } from './catalog.mjs'
 import { icon } from './icons.mjs'
 import { outingSpecialties, outingWaitMessages, slots, translations } from './copy.mjs'
 import { createDemoApi, samplePhoto, staticDemo } from './demo.mjs'
@@ -189,19 +189,15 @@ function currentMeal() {
     + '</aside>'
 }
 
-function suggestionMedia(dish, restaurant, detail = false) {
-  const sources = [
-    { url: dish.mainDishImage, caption: 'mainDishIllustration' },
-    { url: dish.image, caption: dish.imageSource === 'ai_generated' ? 'dishIllustration' : '' },
-    { url: restaurant.photo, caption: 'restaurantPhoto' },
-  ].filter((source, index, all) => source.url && all.findIndex(other => other.url === source.url) === index)
-  const [image, ...backups] = sources
+function suggestionMedia(dish, detail = false) {
+  const [image, ...backups] = dishIllustrations(dish)
+  if (!image) return ''
   return '<div class="suggestion-media' + (detail ? ' detail-dish-media' : '') + '"><div class="suggestion-thumbnail">'
     + '<span class="dish-placeholder" aria-hidden="true">' + icon('bowl') + '</span>'
-    + (image ? '<img class="suggestion-image" src="' + esc(image.url) + '" alt="" decoding="async"'
+    + '<img class="suggestion-image" src="' + esc(image.url) + '" alt="" decoding="async"'
       + (detail ? ' fetchpriority="high"' : ' loading="lazy"')
-      + ' referrerpolicy="no-referrer"' + (backups.length ? ' data-backup="' + esc(JSON.stringify(backups)) + '"' : '') + '>' : '')
-    + '</div>' + (sources.some(source => source.caption)
+      + ' referrerpolicy="no-referrer"' + (backups.length ? ' data-backup="' + esc(JSON.stringify(backups)) + '"' : '') + '>'
+    + '</div>' + (image.caption || backups.some(source => source.caption)
       ? '<small class="suggestion-photo-label"' + (image.caption ? '' : ' hidden') + '>'
         + (image.caption ? t(image.caption) : '') + '</small>' : '')
     + '</div>'
@@ -221,7 +217,8 @@ main.addEventListener('error', ({ target: image }) => {
     return
   }
   if (!image.matches?.('.suggestion-image')) return
-  const label = image.closest('.suggestion-media').querySelector('.suggestion-photo-label')
+  const media = image.closest('.suggestion-media')
+  const label = media.querySelector('.suggestion-photo-label')
   const [backup, ...remaining] = JSON.parse(image.dataset.backup ?? '[]')
   if (backup) {
     if (remaining.length) image.dataset.backup = JSON.stringify(remaining)
@@ -232,8 +229,7 @@ main.addEventListener('error', ({ target: image }) => {
     }
     image.src = backup.url
   } else {
-    if (label) label.hidden = true
-    image.remove()
+    media.remove()
   }
 }, true)
 
@@ -264,7 +260,7 @@ function dailySuggestions() {
       date: target.date, slot: target.meal, dish: dish.id, venue: first.id,
     })) + '"' : ''
     return '<a class="suggestion" href="#dish/' + esc(dish.id) + '"' + tracking + '>'
-      + suggestionMedia(dish, first)
+      + suggestionMedia(dish)
       + '<div class="suggestion-info"><h3>' + esc(name(dish.name)) + '</h3>'
       + '<p class="suggestion-restaurant">' + esc(name(first.name)) + '</p>'
       + reviewRating(first)
@@ -385,7 +381,7 @@ function dishPage(id, addresses) {
   return '<article class="dish-detail">' + back
     + '<div class="dish-detail-heading"><span class="heading-icon">' + icon('bowl') + '</span><div><h1>'
     + esc(name(dish.name)) + '</h1><p>' + t('best') + '</p></div></div>'
-    + suggestionMedia(dish, restaurant, true) + dishDetailRestaurant(restaurant)
+    + suggestionMedia(dish, true) + dishDetailRestaurant(restaurant)
     + '<div class="dish-detail-actions">' + button('confirm-dish', t('confirm'), 'check', 'primary', dishAction)
     + '<div class="dish-detail-secondary">' + (restaurant.maps ? restaurantDirections(restaurant.maps) : '')
     + button('plan-dish', t('plan'), 'clock', 'secondary', dishAction) + '</div>'
