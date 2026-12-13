@@ -377,21 +377,31 @@ test('browser selection preserves the order of ten results and rejects an explan
   const recommendations = Array.from({ length: 10 }, (_, i) => ({
     dish_id: 'dish' + (12 - i), restaurant_id: 'street', reason: 'Une idée.',
   }))
-  let response = { state: 'ai', id: A, recommendations }
+  const baseRevision = '43:58dc7767f53b30e1b2d175b1681bced5'
+  const visualRevision = baseRevision + ':images:2efaac352f446342f9211a0c5d3f1804'
+  let catalogueReads = 0
+  let response = { state: 'ai', id: A, recommendations, catalogueRevision: baseRevision }
   const builder = { select: () => builder, eq: () => builder, maybeSingle: async () => ({ data: null }) }
   const menu = catalog(13)
   menu.restaurants.push({ ...menu.restaurants[0], id: 'another', name: 'Autre adresse', homeScore: 3,
     dishes: [{ ...menu.restaurants[0].dishes[11], priceVnd: 55000 }] })
   menu.restaurants[0].homeScore = 5
-  const client = { from: () => builder, rpc: async name => ({ data: name === 'helpeat_catalog' ? menu : habits }),
+  const client = { from: () => builder, rpc: async (name, params) => {
+    if (name !== 'helpeat_catalog_state') return { data: habits }
+    catalogueReads++
+    return { data: { revision: visualRevision, catalog: params.p_revision === visualRevision ? null : menu } }
+  },
     functions: { invoke: async () => ({ data: response }) } }
   const { api } = createRealApi({}, 'https://example.test', client)
   const body = { ...target, zone: 'Khánh Hòa' }
   assert.deepEqual((await api('today', 'POST', body)).suggestions
     .map(dish => ({ dish_id: dish.id, restaurant_id: dish.restaurants[0].id, reason: dish.reason })), recommendations)
-  response = { state: 'ai', id: A, recommendations: [{ ...recommendations[0], restaurant_id: 'closed' },
+  assert.equal(catalogueReads, 1)
+  response = { state: 'ai', id: A, catalogueRevision: '44:58dc7767f53b30e1b2d175b1681bced5',
+    recommendations: [{ ...recommendations[0], restaurant_id: 'closed' },
     { ...recommendations[1], restaurant_id: 'another' }, ...recommendations.slice(2)] }
   const partial = await api('today', 'POST', body)
+  assert.equal(catalogueReads, 3)
   assert.equal(partial.source, 'ai')
   assert.deepEqual(partial.suggestions.map(dish => dish.id), recommendations.slice(1).map(pick => pick.dish_id))
   assert.equal(partial.suggestions[0].restaurants[0].id, 'another')

@@ -270,7 +270,8 @@ export function createRealApi(config, base, client = createClient(config.url, co
       ])
       const result = !selection?.error && selection?.data
       if (result?.state === 'pending') return { ...response, source: 'pending' }
-      if (result?.catalogueRevision && result.catalogueRevision !== revision) {
+      if (result?.catalogueRevision && result.catalogueRevision !== revision
+        && !revision?.startsWith(result.catalogueRevision + ':images:')) {
         const current = await getCatalog()
         if (current.status === 'ready') {
           response.revision = current.revision
