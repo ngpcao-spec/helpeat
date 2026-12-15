@@ -79,10 +79,12 @@ main { min-height: 65vh; padding: 2rem 0 calc(7rem + env(safe-area-inset-bottom)
 .recent-meals {
   --meal-tile: clamp(4rem, 22vw, 6.25rem);
   --meal-gap: .55rem;
-  display: flex; align-items: center; gap: var(--meal-gap); margin-top: .9rem;
+  width: var(--meal-strip-width, 100%);
+  margin: .9rem calc((100% - var(--meal-strip-width, 100%)) / 2) 0;
+  padding-inline: var(--safe-left) var(--safe-right);
 }
 .recent-meals-viewport {
-  display: flex; flex: 1; min-width: 0; overflow: auto hidden; scrollbar-width: none;
+  display: flex; overflow: auto hidden; scrollbar-width: none;
   overscroll-behavior-inline: contain; overflow-anchor: none;
 }
 .recent-meals-viewport::-webkit-scrollbar { display: none; }
@@ -93,8 +95,7 @@ main { min-height: 65vh; padding: 2rem 0 calc(7rem + env(safe-area-inset-bottom)
   background: var(--panel); color: inherit; cursor: pointer;
 }
 .recent-meals-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.recent-meals-tile:focus-visible { outline-offset: -4px; }
-.recent-meals-toggle { flex: none; width: 2.75rem; padding: 0; color: var(--accent); }
+.recent-meals-viewport:focus-visible, .recent-meals-tile:focus-visible { outline-offset: -4px; }
 .recent-meal-dishes { margin-block: .9rem 0; padding-left: 1.5rem; }
 .daily-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 1.4rem; margin-top: 1.8rem; align-items: start; }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: .9rem; margin-bottom: .75rem; }

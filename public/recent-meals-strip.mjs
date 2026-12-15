@@ -1,5 +1,3 @@
-import { icon } from './icons.mjs'
-
 export function createRecentMealsStrip(items, labels, { paused, onPause, onOpen }) {
   const lifetime = new AbortController()
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -7,10 +5,10 @@ export function createRecentMealsStrip(items, labels, { paused, onPause, onOpen 
   const strip = document.createElement('section')
   strip.className = 'recent-meals'
   strip.setAttribute('aria-label', labels.title)
-  strip.innerHTML = '<div class="recent-meals-viewport"></div>'
-    + '<button type="button" class="button secondary recent-meals-toggle" hidden></button>'
-  const viewport = strip.firstElementChild
-  const toggle = strip.lastElementChild
+  const viewport = document.createElement('div')
+  viewport.className = 'recent-meals-viewport'
+  viewport.setAttribute('role', 'group')
+  strip.append(viewport)
   const original = makeGroup(false)
   viewport.append(original)
 
@@ -85,11 +83,12 @@ export function createRecentMealsStrip(items, labels, { paused, onPause, onOpen 
   }
 
   function measure() {
+    strip.style.setProperty('--meal-strip-width', document.documentElement.clientWidth + 'px')
     const width = original.getBoundingClientRect().width
     const spacing = parseFloat(getComputedStyle(original).paddingRight)
-    const loop = !motion.matches && original.children.length > 1
-      && strip.clientWidth > 0 && width - spacing > strip.clientWidth
-    toggle.hidden = !loop
+    const available = viewport.clientWidth
+    const canScroll = available > 0 && width - spacing > available
+    const loop = canScroll && !motion.matches && original.children.length > 1
     const position = period ? offset % period : offset
     if (loop && !copies.length) {
       copies = [makeGroup(true), makeGroup(true)]
@@ -102,14 +101,19 @@ export function createRecentMealsStrip(items, labels, { paused, onPause, onOpen 
     }
     if (loop && period !== width) scrollTo(width + position % width)
     period = loop ? width : 0
+    viewport.tabIndex = canScroll ? 0 : -1
+    describePlayback()
     sync()
   }
 
-  function updateToggle() {
-    const title = paused ? labels.resume : labels.pause
-    toggle.innerHTML = icon(paused ? 'play' : 'pause')
-    toggle.setAttribute('aria-label', title)
-    toggle.title = title
+  function describePlayback() {
+    if (period) {
+      viewport.setAttribute('aria-keyshortcuts', 'Space')
+      viewport.setAttribute('aria-description', paused ? labels.resume : labels.pause)
+    } else {
+      viewport.removeAttribute('aria-keyshortcuts')
+      viewport.removeAttribute('aria-description')
+    }
   }
 
   function defer() {
@@ -117,11 +121,13 @@ export function createRecentMealsStrip(items, labels, { paused, onPause, onOpen 
     sync()
   }
 
-  updateToggle()
-  listen(toggle, 'click', () => {
+  listen(viewport, 'keydown', event => {
+    if (event.target !== viewport || event.key !== ' ' || !period) return
+    event.preventDefault()
+    if (event.repeat) return
     paused = !paused
     onPause(paused)
-    updateToggle()
+    describePlayback()
     sync()
   })
   listen(viewport, 'click', event => {
@@ -165,12 +171,12 @@ export function createRecentMealsStrip(items, labels, { paused, onPause, onOpen 
     hovered = event === 'pointerenter'
     sync()
   })
-  listen(viewport, 'focusin', () => {
-    focused = true
+  listen(viewport, 'focusin', event => {
+    focused = event.target !== viewport
     sync()
   })
   listen(viewport, 'focusout', event => {
-    focused = viewport.contains(event.relatedTarget)
+    focused = event.relatedTarget !== viewport && viewport.contains(event.relatedTarget)
     sync()
   })
   listen(document, 'visibilitychange', sync)
@@ -183,6 +189,7 @@ export function createRecentMealsStrip(items, labels, { paused, onPause, onOpen 
   const size = new ResizeObserver(measure)
   visibility.observe(strip)
   size.observe(strip)
+  size.observe(document.documentElement)
 
   return {
     placeAfter(anchor) {
