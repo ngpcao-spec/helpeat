@@ -3,6 +3,7 @@ import { icon } from './icons.mjs'
 import { outingSpecialties, outingWaitMessages, slots, translations } from './copy.mjs'
 import { createDemoApi, samplePhoto, staticDemo } from './demo.mjs'
 import { journalCatalogue } from './journal.mjs'
+import { addOutingPage, currentOutingPage, moreOutingRequest, moveOutingPage, readOutingHistory, saveOutingHistory } from './outing-history.mjs'
 import { defaultOutingVisit, outingMoments, outingVisit, outingVisitLabel } from './outing-time.mjs'
 import { preloadOutingVideo, revealOutingCards, startOutingWait } from './outing-wait.mjs'
 import { nextMeal, notificationMeal } from './time.mjs'
@@ -37,7 +38,7 @@ const state = {
   locale: localStorage.getItem(locationPreference) === 'fr' ? 'fr' : 'vi',
   session: null, preferences: null, preferencesStatus: '', target: null, coordinates: null, position: null, locating: null, locationError: '',
   daily: null, dailyDetail: null, exclude: [], journal: null, outing: null, outingInput: null, form: null,
-  outingAccess: 'idle', outingZones: null, outingPending: false, stopOutingWait: null,
+  outingAccess: 'idle', outingZones: null, outingPending: false, stopOutingWait: null, outingHistory: null, outingError: '',
   loading: '', toastTimer: 0, dailyRequest: 0, notificationLink: null, notificationTarget: false, checkedAt: 0, habits: null,
   push: null, pushSync: null, pushInviteShown: false,
   recommendationOrigin: null,
@@ -522,8 +523,8 @@ function outingReportPoints(title, points, full = false) {
 }
 
 function openOutingReport(id) {
-  const place = state.outing?.main?.find(result => result.id === id)
-    ?? state.outing?.alternatives?.find(result => result.id === id)
+  const page = currentOutingPage(state.outingHistory)
+  const place = page?.main.find(result => result.id === id) ?? page?.alternatives.find(result => result.id === id)
   const report = place?.report
   if (!report) return
   const hasValue = [...report.positive, ...report.negative].some(point => point.category === 'price')
@@ -610,7 +611,8 @@ function outingV12() {
   const values = state.outingInput ?? { party: 2, mode: state.preferences.zone ? 'zone' : 'gps', zone: state.preferences.zone,
     ...defaultOutingVisit(), wish: '' }
   const visitDateTime = values.visitDateTime ?? outingVisit(values)?.visitDateTime
-  const data = state.outing
+  const history = state.outingHistory
+  const data = currentOutingPage(history)
   const busy = state.outingPending
   const options = (name, valuesList) => valuesList.map(value=>'<option value="' + value + '"'
     + (values[name] === value ? ' selected' : '') + '>' + t('outing_' + value) + '</option>').join('')
@@ -637,16 +639,26 @@ function outingV12() {
     + esc(t('outingWishExample')) + '">' + esc(values.wish) + '</textarea></label></fieldset>'
     + '<button class="button primary"' + (busy?' disabled':'') + '>' + icon('search')
     + t('find') + '</button></form>'
+    + (state.outingError ? '<div class="outing-results" role="alert">' + empty('group', t(state.outingError), '') + '</div>' : '')
     + (data ? '<div class="outing-results" aria-live="polite">'
-      + (data.error ? '<div role="alert">' + empty('group', t(data.error), '') + '</div>'
-        : data.unresolved ? empty('group', t('outingRephrase'), '')
+      + (data.unresolved ? empty('group', t('outingRephrase'), '')
         : !data.main.length && !data.alternatives.length ? empty('group', t('outingEmptyV12'), '')
           : (data.source==='ai'||data.source==='cache'?'':'<p class="muted">' + t('outingPresel') + '</p>')
             + (data.radius > 5 ? '<p class="muted">' + t('outingExpanded').replace('{km}',esc(data.radius)) + '</p>' : '')
             + section('outingMain', data.main) + section('outingAlternatives', data.alternatives)
-            + (data.more ? button('outing-more', t(busy?'loading':'outingMore'), '', 'secondary', busy?'disabled':'')
-            : '<p class="muted">' + t('outingNoMore') + '</p>')) + '</div>' : '')
+            + outingPageActions(history, busy)) + '</div>' : '')
     + (outingPilot ? '<div class="action-row">' + button('outing-logout', t('logout')) + '</div>' : '')
+}
+
+function outingPageActions(history, busy) {
+  const page = currentOutingPage(history)
+  const later = history.index < history.pages.length - 1
+  const disabled = busy ? 'disabled' : ''
+  const controls = (history.index ? button('outing-previous', t('outingPrevious'), '', 'secondary', disabled) : '')
+    + (later ? button('outing-next', t('outingNextResults'), '', 'secondary', disabled)
+      : page.more ? button('outing-more', t(busy ? 'loading' : 'outingMore'), '', 'secondary', disabled) : '')
+  return (controls ? '<div class="action-row">' + controls + '</div>' : '')
+    + (later || page.more ? '' : '<p class="muted" role="status">' + t('outingNoMore') + '</p>')
 }
 
 function outingTimeSummary(visitDateTime) {
@@ -698,49 +710,75 @@ async function loadOutingZones() {
   }
 }
 
-async function searchOutingV12(values, more = false, trigger) {
+function outingHistoryKey() {
+  return 'helpeat-outing-history-v1:' + location.pathname + ':' + state.session.account.id
+}
+
+function updateOutingHistory(history) {
+  state.outingHistory = history
+  if (signedIn()) saveOutingHistory(outingHistoryKey(), history)
+}
+
+function showOutingPage(reveal = false) {
+  const target = main.querySelector('.outing-result-group h2') ?? main.querySelector('.outing-results')
+  if (!target) return
+  target.tabIndex = -1
+  target.focus({ preventScroll: true })
+  target.scrollIntoView({ block: 'start' })
+  if (reveal) revealOutingCards(main.querySelector('.outing-results'), nav)
+}
+
+function browseOutingPages(offset) {
+  if (state.outingPending || !state.outingHistory) return
+  updateOutingHistory(moveOutingPage(state.outingHistory, offset))
+  render()
+  showOutingPage()
+}
+
+async function searchOutingV12(values, trigger) {
   if (state.outingPending) return
-  state.outingInput = values
-  const previous = more ? state.outing : null
+  const previous = state.outingHistory
+  const more = !values
+  let request = more ? moreOutingRequest(previous) : null
+  if (more && !request) return
+  const locale = state.locale
+  if (!more) state.outingInput = values
   state.outingPending = true
-  state.stopOutingWait = more ? null : startOutingWait(outingWaitMessages[state.locale], trigger)
-  state.outing = previous
+  state.outingError = ''
+  state.stopOutingWait = more ? null : startOutingWait(outingWaitMessages[locale], trigger)
+  let changedPage = false
   try {
     render()
-    let origin = more ? state.outingPosition : null
-    if (!more && values.mode === 'gps') {
-      try {
-        const { coords } = await readPosition({ enableHighAccuracy: true, maximumAge: 30_000, timeout: 8_000 })
-        origin = { latitude: coords.latitude, longitude: coords.longitude }
-      } catch { throw new Error('outingGpsUnavailable') }
+    if (!more) {
+      let origin = null
+      if (values.mode === 'gps') {
+        try {
+          const { coords } = await readPosition({ enableHighAccuracy: true, maximumAge: 30_000, timeout: 8_000 })
+          origin = { latitude: coords.latitude, longitude: coords.longitude }
+        } catch { throw new Error('outingGpsUnavailable') }
+      }
+      request = { ...values, origin, locale }
     }
-    const seen = previous ? [...previous.main,...previous.alternatives].map(x=>x.id) : []
-    const data = await requestOuting({ ...values, origin, locale: state.locale, seen })
-    state.outingPosition = origin
-    state.outing = previous ? { ...data, source: previous.source === data.source ? data.source : 'mixed',
-      main: [...previous.main,...data.main], alternatives: [...previous.alternatives,...data.alternatives] } : data
+    const data = await requestOuting(more ? request : { ...request, seen: [] })
+    if (!more && previous && (['fallback', 'pending'].includes(data.source)
+      || data.source === 'presel' && (data.main?.length || data.alternatives?.length))) throw Error('outingUnavailable')
+    const history = addOutingPage(more ? previous : null, request, data)
+    updateOutingHistory(history)
+    changedPage = !more || history.index !== previous.index
   } catch (error) {
     if (previous) announce(t(error.message), true)
-    else state.outing = { error: error.message }
+    else state.outingError = error.message
   } finally {
     const onOuting = route().screen === 'outing'
-    const result = state.outing
-    const found = onOuting && !more && result && !result.error && !result.unresolved
+    const result = currentOutingPage(state.outingHistory)
+    const found = onOuting && changedPage && !more && result && !result.unresolved
       && (result.main.length > 0 || result.alternatives.length > 0)
     const reveal = state.stopOutingWait?.(found ? t('outingFound') : undefined)
     state.stopOutingWait = null
     state.outingPending = false
     if (onOuting) {
       render()
-      if (!more) {
-        const target = main.querySelector('.outing-result-group h2') ?? main.querySelector('.outing-results')
-        if (target) {
-          target.tabIndex = -1
-          target.focus({ preventScroll: true })
-          target.scrollIntoView({ block: 'start' })
-        }
-        if (reveal) revealOutingCards(main.querySelector('.outing-results'), nav)
-      }
+      if (changedPage) showOutingPage(reveal)
     }
   }
 }
@@ -1401,12 +1439,15 @@ async function action(element) {
     google: () => realClient?.signIn(),
     'outing-logout': async () => {
       await api('logout', 'POST')
+      updateOutingHistory(null)
       location.reload()
     },
     area: areaDialog,
     'outing-area': () => document.querySelector('#outing-form [name="zone"]')?.focus(),
     position: () => geolocate(true),
-    'outing-more': () => searchOutingV12(state.outingInput, true),
+    'outing-more': () => searchOutingV12(),
+    'outing-previous': () => browseOutingPages(-1),
+    'outing-next': () => browseOutingPages(1),
     'outing-report': () => openOutingReport(id),
     'outing-retry': async () => {
       state.outingAccess = 'idle'
@@ -1502,11 +1543,13 @@ async function action(element) {
       localStorage.removeItem(gpsPreferenceKey())
       await detachPush()
       await api('logout', 'POST')
+      updateOutingHistory(null)
       location.replace(location.pathname)
     },
     logout: async () => {
       await detachPush()
       await api('logout', 'POST')
+      updateOutingHistory(null)
       const url = new URL(location.pathname, location.origin)
       location.replace(url.href)
     },
@@ -1564,7 +1607,7 @@ document.addEventListener('submit', async event => {
       dialog.close()
       state.exclude = []
       state.outing = null
-      state.outingInput = null
+      if (!state.outingHistory) state.outingInput = null
       if (route().screen === 'today') await daily()
       else render()
     } else if (form.id === 'meal-form') {
@@ -1584,7 +1627,7 @@ document.addEventListener('submit', async event => {
         return
       }
       await searchOutingV12({ ...Object.fromEntries(values), party: Number(values.get('party')) },
-        false, submitter ?? form.querySelector('button.primary'))
+        submitter ?? form.querySelector('button.primary'))
     } else if (form.id === 'outing-form') {
       const party = Number(values.get('party'))
       const budget = Number(values.get('budget'))
@@ -1625,11 +1668,14 @@ document.addEventListener('change', event => {
   } else if (['date', 'moment', 'time'].includes(field.name)) {
     updateOutingVisit(field.form)
   }
+  state.outingInput = Object.fromEntries(new FormData(field.form))
 })
 
 document.addEventListener('input', event => {
-  const field = event.target.closest('#outing-v12-form input:is([name="date"], [name="time"])')
-  if (field) updateOutingVisit(field.form)
+  const field = event.target.closest('#outing-v12-form [name]')
+  if (!field) return
+  if (['date', 'time'].includes(field.name)) updateOutingVisit(field.form)
+  state.outingInput = Object.fromEntries(new FormData(field.form))
 })
 
 const lookupTimers = new WeakMap()
@@ -1740,6 +1786,10 @@ async function initialize() {
     }
     if (signedIn()) {
       state.preferences = state.session.account.preferences
+      if (productionOuting || localOuting || outingPilot) {
+        state.outingHistory = readOutingHistory(outingHistoryKey())
+        state.outingInput = state.outingHistory?.criteria ?? null
+      }
       state.preferencesStatus = state.session.preferencesDeferred ? 'loading' : ''
       if (!state.preferencesStatus) {
         state.locale = state.session.preview || outingPilot
