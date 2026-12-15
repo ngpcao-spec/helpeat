@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { addOutingPage, currentOutingPage, moreOutingRequest, moveOutingPage, readOutingHistory, saveOutingHistory } from '../public/outing-history.mjs'
+import { addOutingPage, findOutingRestaurant, lastOutingPage, moreOutingRequest, readOutingHistory, saveOutingHistory } from '../public/outing-history.mjs'
 
 const restaurant = (id, placeId = null) => ({ id, placeId })
 const results = (main, alternatives = [], more = true, source = 'ai') => ({ main, alternatives, more, source })
 const criteria = () => ({ mode: 'gps', origin: { latitude: 12.24, longitude: 109.19 }, zone: '',
   party: 6, wish: 'Hải sản tươi, yên tĩnh', visitDateTime: '2026-12-19T19:00', moment: 'dinner', locale: 'vi' })
 
-test('only displayed restaurants are excluded across three pages, by either identity', () => {
+test('new results follow earlier results and only displayed restaurants are excluded by either identity', () => {
   const original = criteria()
   const first = addOutingPage(null, original, results([restaurant('UUID-A', 'Place-A')], [restaurant('uuid-b')]))
   original.wish = 'Pizza'
@@ -18,24 +18,24 @@ test('only displayed restaurants are excluded across three pages, by either iden
     [restaurant('uuid-a-new', 'Place-A'), restaurant('uuid-c', 'Place-C')],
     [restaurant('UUID-B', 'Place-B'), restaurant('uuid-d', 'Place-D'), restaurant('uuid-c-copy', 'Place-C')],
   ))
-  assert.deepEqual(currentOutingPage(second).main.map(item => item.id), ['uuid-c'])
-  assert.deepEqual(currentOutingPage(second).alternatives.map(item => item.id), ['uuid-d'])
+  assert.deepEqual(lastOutingPage(second).main.map(item => item.id), ['uuid-c'])
+  assert.deepEqual(lastOutingPage(second).alternatives.map(item => item.id), ['uuid-d'])
   assert.deepEqual(moreOutingRequest(second), { ...criteria(), seen: ['uuid-a', 'uuid-b', 'uuid-c', 'uuid-d'],
     seenPlaceIds: ['Place-A', 'Place-C', 'Place-D'] })
 
   const third = addOutingPage(second, null, results([restaurant('uuid-e')], [], false, 'cache'))
   assert.equal(moreOutingRequest(third), null)
-  const previous = moveOutingPage(third, -1)
-  assert.equal(currentOutingPage(previous), currentOutingPage(second))
-  assert.equal(moreOutingRequest(previous), null)
-  const firstAgain = moveOutingPage(previous, -1)
-  assert.equal(currentOutingPage(firstAgain), currentOutingPage(first))
-  assert.equal(moveOutingPage(firstAgain, -1), firstAgain)
-  assert.equal(currentOutingPage(moveOutingPage(previous, 1)), currentOutingPage(third))
+  assert.deepEqual(third.pages.flatMap(page => [...page.main, ...page.alternatives]).map(item => item.id),
+    ['UUID-A', 'uuid-b', 'uuid-c', 'uuid-d', 'uuid-e'])
+  assert.equal(third.pages[0], first.pages[0])
+  assert.equal(third.pages[1], second.pages[1])
+  assert.equal(findOutingRestaurant(third, 'uuid-b'), first.pages[0].alternatives[0])
+  assert.equal(findOutingRestaurant(third, 'uuid-e'), lastOutingPage(third).main[0])
 })
 
-test('failures retain the current page and exclusions, exhaustion retains the cards without a new page', () => {
-  const history = addOutingPage(null, criteria(), results([restaurant('first', 'place')]))
+test('failures and exhaustion retain all displayed restaurants', () => {
+  const first = addOutingPage(null, criteria(), results([restaurant('first', 'place')]))
+  const history = addOutingPage(first, null, results([restaurant('second')]))
   const retry = moreOutingRequest(history)
   for (const source of ['pending', 'fallback', 'presel']) {
     assert.throws(() => addOutingPage(history, null, results([restaurant('unshown')], [], true, source)), /outingUnavailable/)
@@ -44,8 +44,9 @@ test('failures retain the current page and exclusions, exhaustion retains the ca
   assert.throws(() => addOutingPage(history, null, results([restaurant('alias', 'place')])), /outingUnavailable/)
   assert.deepEqual(moreOutingRequest(history), retry)
   const exhausted = addOutingPage(history, null, results([], [], false, 'presel'))
-  assert.equal(exhausted.pages.length, 1)
-  assert.deepEqual(currentOutingPage(exhausted).main, currentOutingPage(history).main)
+  assert.equal(exhausted.pages.length, 2)
+  assert.equal(exhausted.pages[0], history.pages[0])
+  assert.deepEqual(lastOutingPage(exhausted).main, lastOutingPage(history).main)
   assert.equal(moreOutingRequest(exhausted), null)
 })
 
@@ -57,7 +58,7 @@ test('an explicit new search starts with fresh criteria and can show a restauran
   assert.equal(history.pages.length, 1)
 })
 
-test('session history restores the selected page, and missing storage does not prevent a search', () => {
+test('session history restores all results from before the continuous list and supports older builds', () => {
   const items = new Map()
   const storage = {
     getItem: key => items.get(key) ?? null,
@@ -66,12 +67,16 @@ test('session history restores the selected page, and missing storage does not p
   }
   const first = addOutingPage(null, criteria(), results([restaurant('first')]))
   const second = addOutingPage(first, null, results([restaurant('second')]))
-  const history = moveOutingPage(second, -1)
-  saveOutingHistory('account-a', history, storage)
-  assert.deepEqual(readOutingHistory('account-a', storage), history)
+  storage.setItem('account-a', JSON.stringify({ ...second, index: 0 }))
+  const restored = readOutingHistory('account-a', storage)
+  assert.deepEqual(restored, second)
+  assert.deepEqual(moreOutingRequest(restored).seen, ['first', 'second'])
+  saveOutingHistory('account-a', restored, storage)
+  assert.equal(JSON.parse(storage.getItem('account-a')).index, 1)
+  assert.deepEqual(readOutingHistory('account-a', storage), second)
   assert.equal(readOutingHistory('account-b', storage), null)
   saveOutingHistory('account-a', null, storage)
   assert.equal(readOutingHistory('account-a', storage), null)
-  assert.doesNotThrow(() => saveOutingHistory('account-a', history, {}))
+  assert.doesNotThrow(() => saveOutingHistory('account-a', second, {}))
   assert.equal(readOutingHistory('account-a', { getItem: () => 'invalid JSON' }), null)
 })

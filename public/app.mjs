@@ -3,7 +3,7 @@ import { icon } from './icons.mjs'
 import { outingSpecialties, outingWaitMessages, slots, translations } from './copy.mjs'
 import { createDemoApi, samplePhoto, staticDemo } from './demo.mjs'
 import { journalCatalogue } from './journal.mjs'
-import { addOutingPage, currentOutingPage, moreOutingRequest, moveOutingPage, readOutingHistory, saveOutingHistory } from './outing-history.mjs'
+import { addOutingPage, findOutingRestaurant, lastOutingPage, moreOutingRequest, readOutingHistory, saveOutingHistory } from './outing-history.mjs'
 import { defaultOutingVisit, outingMoments, outingVisit, outingVisitLabel } from './outing-time.mjs'
 import { preloadOutingVideo, revealOutingCards, startOutingWait } from './outing-wait.mjs'
 import { nextMeal, notificationMeal } from './time.mjs'
@@ -523,8 +523,7 @@ function outingReportPoints(title, points, full = false) {
 }
 
 function openOutingReport(id) {
-  const page = currentOutingPage(state.outingHistory)
-  const place = page?.main.find(result => result.id === id) ?? page?.alternatives.find(result => result.id === id)
+  const place = findOutingRestaurant(state.outingHistory, id)
   const report = place?.report
   if (!report) return
   const hasValue = [...report.positive, ...report.negative].some(point => point.category === 'price')
@@ -607,17 +606,30 @@ function outingV12Card(place) {
     + '</div></article>'
 }
 
+function outingResultBatch(page) {
+  const section = (label, places) => places.length ? '<section class="outing-result-group"><h2>' + t(label) + '</h2>'
+    + places.map(outingV12Card).join('') + '</section>' : ''
+  return '<div class="outing-result-batch">'
+    + (page.source==='ai'||page.source==='cache'?'':'<p class="muted">' + t('outingPresel') + '</p>')
+    + (page.radius > 5 ? '<p class="muted">' + t('outingExpanded').replace('{km}',esc(page.radius)) + '</p>' : '')
+    + section('outingMain', page.main) + section('outingAlternatives', page.alternatives) + '</div>'
+}
+
+function outingMoreActions(page, busy) {
+  return page.more ? '<div class="action-row">'
+    + button('outing-more', t(busy ? 'loading' : 'outingMore'), '', 'secondary', busy ? 'disabled' : '') + '</div>'
+    : '<p class="muted" role="status">' + t('outingNoMore') + '</p>'
+}
+
 function outingV12() {
   const values = state.outingInput ?? { party: 2, mode: state.preferences.zone ? 'zone' : 'gps', zone: state.preferences.zone,
     ...defaultOutingVisit(), wish: '' }
   const visitDateTime = values.visitDateTime ?? outingVisit(values)?.visitDateTime
   const history = state.outingHistory
-  const data = currentOutingPage(history)
+  const data = lastOutingPage(history)
   const busy = state.outingPending
   const options = (name, valuesList) => valuesList.map(value=>'<option value="' + value + '"'
     + (values[name] === value ? ' selected' : '') + '>' + t('outing_' + value) + '</option>').join('')
-  const section = (label, places) => places.length ? '<section class="outing-result-group"><h2>' + t(label) + '</h2>'
-    + places.map(outingV12Card).join('') + '</section>' : ''
   return heading(t('outingTitle'), t(localOuting ? 'outingPreview' : 'outingIntro'), 'group')
     + '<form id="outing-v12-form" class="panel form-panel"><fieldset class="form-grid"' + (busy?' disabled':'') + '>'
     + '<label>' + t('party') + '<input name="party" type="number" min="2" max="100" required value="' + esc(values.party) + '"></label>'
@@ -643,22 +655,9 @@ function outingV12() {
     + (data ? '<div class="outing-results" aria-live="polite">'
       + (data.unresolved ? empty('group', t('outingRephrase'), '')
         : !data.main.length && !data.alternatives.length ? empty('group', t('outingEmptyV12'), '')
-          : (data.source==='ai'||data.source==='cache'?'':'<p class="muted">' + t('outingPresel') + '</p>')
-            + (data.radius > 5 ? '<p class="muted">' + t('outingExpanded').replace('{km}',esc(data.radius)) + '</p>' : '')
-            + section('outingMain', data.main) + section('outingAlternatives', data.alternatives)
-            + outingPageActions(history, busy)) + '</div>' : '')
+          : history.pages.map(outingResultBatch).join('')
+            + '<div data-outing-more-controls>' + outingMoreActions(data, busy) + '</div>') + '</div>' : '')
     + (outingPilot ? '<div class="action-row">' + button('outing-logout', t('logout')) + '</div>' : '')
-}
-
-function outingPageActions(history, busy) {
-  const page = currentOutingPage(history)
-  const later = history.index < history.pages.length - 1
-  const disabled = busy ? 'disabled' : ''
-  const controls = (history.index ? button('outing-previous', t('outingPrevious'), '', 'secondary', disabled) : '')
-    + (later ? button('outing-next', t('outingNextResults'), '', 'secondary', disabled)
-      : page.more ? button('outing-more', t(busy ? 'loading' : 'outingMore'), '', 'secondary', disabled) : '')
-  return (controls ? '<div class="action-row">' + controls + '</div>' : '')
-    + (later || page.more ? '' : '<p class="muted" role="status">' + t('outingNoMore') + '</p>')
 }
 
 function outingTimeSummary(visitDateTime) {
@@ -719,20 +718,26 @@ function updateOutingHistory(history) {
   if (signedIn()) saveOutingHistory(outingHistoryKey(), history)
 }
 
-function showOutingPage(reveal = false) {
-  const target = main.querySelector('.outing-result-group h2') ?? main.querySelector('.outing-results')
+function showOutingResults(reveal = false) {
+  const results = main.querySelector('.outing-results')
+  const batch = results?.querySelector('[data-outing-more-controls]')?.previousElementSibling
+  const target = batch?.querySelector('h2') ?? results
   if (!target) return
   target.tabIndex = -1
   target.focus({ preventScroll: true })
   target.scrollIntoView({ block: 'start' })
-  if (reveal) revealOutingCards(main.querySelector('.outing-results'), nav)
+  if (reveal) revealOutingCards(results, nav)
 }
 
-function browseOutingPages(offset) {
-  if (state.outingPending || !state.outingHistory) return
-  updateOutingHistory(moveOutingPage(state.outingHistory, offset))
-  render()
-  showOutingPage()
+function updateOutingMore(append = false) {
+  const controls = main.querySelector('[data-outing-more-controls]')
+  if (!controls) return render()
+  const page = lastOutingPage(state.outingHistory)
+  if (append) controls.insertAdjacentHTML('beforebegin', outingResultBatch(page))
+  controls.innerHTML = outingMoreActions(page, state.outingPending)
+  for (const input of main.querySelectorAll('#outing-v12-form fieldset, #outing-v12-form button.primary')) {
+    input.disabled = state.outingPending
+  }
 }
 
 async function searchOutingV12(values, trigger) {
@@ -746,10 +751,11 @@ async function searchOutingV12(values, trigger) {
   state.outingPending = true
   state.outingError = ''
   state.stopOutingWait = more ? null : startOutingWait(outingWaitMessages[locale], trigger)
-  let changedPage = false
+  let addedResults = false
   try {
-    render()
-    if (!more) {
+    if (more) updateOutingMore()
+    else {
+      render()
       let origin = null
       if (values.mode === 'gps') {
         try {
@@ -764,21 +770,22 @@ async function searchOutingV12(values, trigger) {
       || data.source === 'presel' && (data.main?.length || data.alternatives?.length))) throw Error('outingUnavailable')
     const history = addOutingPage(more ? previous : null, request, data)
     updateOutingHistory(history)
-    changedPage = !more || history.index !== previous.index
+    addedResults = !more || history.pages.length > previous.pages.length
   } catch (error) {
     if (previous) announce(t(error.message), true)
     else state.outingError = error.message
   } finally {
     const onOuting = route().screen === 'outing'
-    const result = currentOutingPage(state.outingHistory)
-    const found = onOuting && changedPage && !more && result && !result.unresolved
+    const result = lastOutingPage(state.outingHistory)
+    const found = onOuting && addedResults && !more && result && !result.unresolved
       && (result.main.length > 0 || result.alternatives.length > 0)
     const reveal = state.stopOutingWait?.(found ? t('outingFound') : undefined)
     state.stopOutingWait = null
     state.outingPending = false
     if (onOuting) {
-      render()
-      if (changedPage) showOutingPage(reveal)
+      if (more) updateOutingMore(addedResults)
+      else render()
+      if (addedResults && !dialog.open) showOutingResults(reveal)
     }
   }
 }
@@ -1446,8 +1453,6 @@ async function action(element) {
     'outing-area': () => document.querySelector('#outing-form [name="zone"]')?.focus(),
     position: () => geolocate(true),
     'outing-more': () => searchOutingV12(),
-    'outing-previous': () => browseOutingPages(-1),
-    'outing-next': () => browseOutingPages(1),
     'outing-report': () => openOutingReport(id),
     'outing-retry': async () => {
       state.outingAccess = 'idle'

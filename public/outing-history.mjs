@@ -4,8 +4,12 @@ const hasIdentity = restaurant => typeof restaurant?.id === 'string' && restaura
 const isPage = page => Array.isArray(page?.main) && Array.isArray(page?.alternatives)
   && cards(page).every(hasIdentity) && typeof page.more === 'boolean'
 
-export function currentOutingPage(history) {
-  return history?.pages[history.index] ?? null
+export function lastOutingPage(history) {
+  return history?.pages.at(-1) ?? null
+}
+
+export function findOutingRestaurant(history, id) {
+  return history?.pages.flatMap(cards).find(restaurant => restaurant.id === id)
 }
 
 function presentedRestaurants(pages) {
@@ -17,7 +21,7 @@ function presentedRestaurants(pages) {
 }
 
 export function moreOutingRequest(history) {
-  if (!currentOutingPage(history)?.more || history.index !== history.pages.length - 1) return null
+  if (!lastOutingPage(history)?.more) return null
   const { ids, places } = presentedRestaurants(history.pages)
   return { ...history.criteria, seen: [...ids], seenPlaceIds: [...places] }
 }
@@ -40,26 +44,19 @@ export function addOutingPage(history, criteria, page) {
     if (!exhausted && !['ai', 'cache'].includes(page.source)) throw Error('outingUnavailable')
     if (!cards(next).length) {
       if (page.more) throw Error('outingUnavailable')
-      const pages = history.pages.slice()
-      pages[history.index] = { ...currentOutingPage(history), more: false }
-      return { ...history, pages }
+      const last = { ...lastOutingPage(history), more: false }
+      return { ...history, pages: [...history.pages.slice(0, -1), last] }
     }
-    return { ...history, pages: [...history.pages, next], index: history.pages.length }
+    return { ...history, pages: [...history.pages, next] }
   }
-  return { criteria: { ...criteria, origin: criteria.origin ? { ...criteria.origin } : null }, pages: [next], index: 0 }
-}
-
-export function moveOutingPage(history, offset) {
-  const index = history.index + offset
-  return history.pages[index] ? { ...history, index } : history
+  return { criteria: { ...criteria, origin: criteria.origin ? { ...criteria.origin } : null }, pages: [next] }
 }
 
 export function readOutingHistory(key, storage) {
   try {
     const saved = JSON.parse((storage ?? globalThis.sessionStorage).getItem(key))
-    if (Array.isArray(saved?.pages) && saved.pages.every(isPage)
-      && Number.isInteger(saved.index) && saved.pages[saved.index]
-      && typeof saved.criteria?.visitDateTime === 'string') return saved
+    if (Array.isArray(saved?.pages) && saved.pages.length && saved.pages.every(isPage)
+      && typeof saved.criteria?.visitDateTime === 'string') return { criteria: saved.criteria, pages: saved.pages }
   } catch { /* Browsers may disable session storage. */ }
   return null
 }
@@ -67,7 +64,9 @@ export function readOutingHistory(key, storage) {
 export function saveOutingHistory(key, history, storage) {
   try {
     const target = storage ?? globalThis.sessionStorage
-    if (history) target.setItem(key, JSON.stringify(history))
-    else target.removeItem(key)
+    if (history) {
+      // Older app builds need an index to restore the same session.
+      target.setItem(key, JSON.stringify({ ...history, index: history.pages.length - 1 }))
+    } else target.removeItem(key)
   } catch { /* Keep the active history in memory if storage is unavailable. */ }
 }
