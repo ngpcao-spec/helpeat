@@ -79,9 +79,7 @@ main { min-height: 65vh; padding: 2rem 0 calc(7rem + env(safe-area-inset-bottom)
 .recent-meals {
   --meal-tile: clamp(4rem, 22vw, 6.25rem);
   --meal-gap: .55rem;
-  width: var(--meal-strip-width, 100%);
-  margin: .9rem calc((100% - var(--meal-strip-width, 100%)) / 2) 0;
-  padding-inline: var(--safe-left) var(--safe-right);
+  grid-area: recent; min-width: 0;
 }
 .recent-meals-viewport {
   display: flex; overflow: auto hidden; scrollbar-width: none;
@@ -97,7 +95,19 @@ main { min-height: 65vh; padding: 2rem 0 calc(7rem + env(safe-area-inset-bottom)
 .recent-meals-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .recent-meals-viewport:focus-visible, .recent-meals-tile:focus-visible { outline-offset: -4px; }
 .recent-meal-dishes { margin-block: .9rem 0; padding-left: 1.5rem; }
-.daily-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 1.4rem; margin-top: 1.8rem; align-items: start; }
+.daily-grid {
+  display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  grid-template-areas: "recommendations journal" "refresh .";
+  gap: 1.4rem; margin-top: 1.8rem; align-items: start;
+}
+.daily-grid:has(> .recent-meals:not([hidden])) {
+  grid-template-areas: "recent ." "recommendations journal" "refresh .";
+  margin-top: .9rem;
+}
+.daily-recommendations { grid-area: recommendations; min-width: 0; }
+.daily-grid > .journal-card { grid-area: journal; }
+.daily-refresh { grid-area: refresh; display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+.daily-refresh > .button { margin-inline-start: auto; }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: .9rem; margin-bottom: .75rem; }
 .section-heading p { margin-top: .15rem; font-size: .875rem; }
 h2 { font-size: 1.4rem; font-weight: 650; letter-spacing: -.025em; }
@@ -393,7 +403,11 @@ dialog:modal ~ .toast.visible { position: fixed; }
   .hero::before { background: linear-gradient(90deg, #171310ee, #17131033 90%), linear-gradient(0deg, #171310d9, transparent 74%); }
   .hero-body { padding: 1.25rem; }
   .hero-copy { max-width: 18rem; }
-  .daily-grid { grid-template-columns: 1fr; gap: .9rem; margin-top: 1.1rem; }
+  .daily-grid {
+    grid-template-columns: minmax(0, 1fr); grid-template-areas: "recommendations" "journal" "refresh";
+    gap: .9rem; margin-top: 1.1rem;
+  }
+  .daily-grid:has(> .recent-meals:not([hidden])) { grid-template-areas: "recent" "recommendations" "journal" "refresh"; }
   .journal-card { padding: 1rem; }
   .preview-label { display: none; }
   #nav { bottom: max(.55rem, env(safe-area-inset-bottom)); }

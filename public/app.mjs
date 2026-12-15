@@ -255,9 +255,10 @@ function showRecentMeal({ meal, dish, photos }) {
 }
 
 function renderRecentMeals() {
-  const hero = signedIn() && route().screen === 'today' ? main.querySelector('.hero') : null
+  const recommendations = signedIn() && route().screen === 'today'
+    ? main.querySelector('.daily-recommendations') : null
   const items = state.recentMeals
-  if (!hero || !items?.length) {
+  if (!recommendations || !items?.length) {
     recentMealsView?.strip.destroy()
     recentMealsView = null
     return
@@ -274,7 +275,7 @@ function renderRecentMeals() {
     recentMealsView = { items, locale: state.locale, strip }
     strip.setModalOpen(dialog.open)
   }
-  recentMealsView.strip.placeAfter(hero)
+  recentMealsView.strip.placeBefore(recommendations)
 }
 
 function dailySuggestions() {
@@ -321,12 +322,12 @@ function dailySuggestions() {
 
 function today() {
   const waitingForArea = realMode && !state.preferences.zone && !state.coordinates
-  return hero(true) + '<div class="daily-grid"><section><div class="section-heading"><div><h2>' + t('recommendations') + '</h2>'
-    + '<p>' + t(state.session.demo ? 'demoSource' : 'source') + '</p></div>'
+  return hero(true) + '<div class="daily-grid"><section class="daily-recommendations" aria-label="'
+    + esc(t('recommendations')) + '"><div class="panel recommendation-panel">' + dailySuggestions() + '</div></section>'
+    + currentMeal() + '<div class="daily-refresh"><small>' + t(state.session.demo ? 'demoSource' : 'source') + '</small>'
     + button('refresh', t(realMode ? 'aiRefresh' : 'refresh'), 'redo', 'secondary',
       state.loading === 'today' || waitingForArea ? 'disabled' : '')
-    + '</div><div class="panel recommendation-panel">' + dailySuggestions() + '</div></section>'
-    + currentMeal() + '</div>'
+    + '</div></div>'
 }
 
 function weeklyHours(hours, summary = t('weeklyHours')) {

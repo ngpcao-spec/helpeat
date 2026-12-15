@@ -83,7 +83,6 @@ export function createRecentMealsStrip(items, labels, { paused, onPause, onOpen 
   }
 
   function measure() {
-    strip.style.setProperty('--meal-strip-width', document.documentElement.clientWidth + 'px')
     const width = original.getBoundingClientRect().width
     const spacing = parseFloat(getComputedStyle(original).paddingRight)
     const available = viewport.clientWidth
@@ -189,12 +188,11 @@ export function createRecentMealsStrip(items, labels, { paused, onPause, onOpen 
   const size = new ResizeObserver(measure)
   visibility.observe(strip)
   size.observe(strip)
-  size.observe(document.documentElement)
 
   return {
-    placeAfter(anchor) {
-      if (anchor.nextElementSibling === strip) return
-      anchor.after(strip)
+    placeBefore(anchor) {
+      if (anchor.previousElementSibling === strip) return
+      anchor.before(strip)
       viewport.scrollLeft = offset
       measure()
     },
