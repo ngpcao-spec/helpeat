@@ -66,9 +66,9 @@ const shiftDay = (day, shift) => new Date(Date.parse(day) + shift * 86_400_000).
 
 function route() {
   if (outingPilot) return { screen: 'outing' }
-  const [screen, id, slot, position] = location.hash.slice(1).split('/')
+  const [screen, id, slot, position, from] = location.hash.slice(1).split('/')
   return { screen: among(screen, [...Object.keys(pages), 'dish', 'addresses', 'journal-restaurants'])
-    ? screen : 'today', id, slot, position }
+    ? screen : 'today', id, slot, position, from }
 }
 
 function formatDate(date) {
@@ -146,7 +146,8 @@ function renderChrome() {
     + '</div></div>'
   nav.hidden = outingPilot || !signedIn()
   if (nav.hidden) return
-  const active = route().screen
+  const { screen, from } = route()
+  const active = screen === 'journal-restaurants' && from === 'today' ? 'today' : screen
   nav.setAttribute('aria-label', 'Helpeat')
   nav.innerHTML = Object.entries(pages).map(([key, symbol]) => {
     const chosen = key === active || (key === 'today' && among(active, ['dish', 'addresses']))
@@ -200,14 +201,16 @@ function suggestionMedia(dish, detail = false) {
   return dishMedia(dishIllustrations(dish), detail)
 }
 
-function dishMedia([image, ...backups], detail) {
+function dishMedia([image, ...backups], detail, link) {
   if (!image) return ''
-  return '<div class="suggestion-media' + (detail ? ' detail-dish-media' : '') + '"><div class="suggestion-thumbnail">'
+  const thumbnail = link ? '<a class="suggestion-thumbnail recent-meal-restaurant-link" href="'
+    + esc(link.href) + '" aria-label="' + esc(link.label) + '">' : '<div class="suggestion-thumbnail">'
+  return '<div class="suggestion-media' + (detail ? ' detail-dish-media' : '') + '">' + thumbnail
     + '<span class="dish-placeholder" aria-hidden="true">' + icon('bowl') + '</span>'
     + '<img class="suggestion-image" src="' + esc(image.url) + '" alt="" decoding="async"'
       + (detail ? ' fetchpriority="high"' : ' loading="lazy"')
       + ' referrerpolicy="no-referrer"' + (backups.length ? ' data-backup="' + esc(JSON.stringify(backups)) + '"' : '') + '>'
-    + '</div>' + (image.caption || backups.some(source => source.caption)
+    + (link ? '</a>' : '</div>') + (image.caption || backups.some(source => source.caption)
       ? '<small class="suggestion-photo-label"' + (image.caption ? '' : ' hidden') + '>'
         + (image.caption ? t(image.caption) : '') + '</small>' : '')
     + '</div>'
@@ -246,12 +249,20 @@ function handleDishImageError({ target: image }) {
 main.addEventListener('error', handleDishImageError, true)
 dialog.addEventListener('error', handleDishImageError, true)
 
-function showRecentMeal({ meal, dish, photos }) {
+function journalRestaurantHref(date, slot, position) {
+  return '#journal-restaurants/' + date + '/' + slot + '/' + position
+}
+
+function showRecentMeal({ meal, dish, position, photos }) {
   const media = state.session.demo ? photos.map(photo => photo.caption === 'recentMealCataloguePhoto'
     ? { ...photo, caption: 'dishIllustration' } : photo) : photos
+  const link = {
+    href: journalRestaurantHref(meal.date, meal.meal, position) + '/today',
+    label: t(dish.restaurantId ? 'recentMealRestaurant' : 'journalViewRestaurant'),
+  }
   const dishes = meal.dishes.length > 1 ? '<ul class="recent-meal-dishes">'
     + meal.dishes.map(item => '<li>' + esc(item.name) + '</li>').join('') + '</ul>' : ''
-  showDialog(dish.name, formatDate(meal.date) + ' · ' + t(meal.meal), dishMedia(media, true) + dishes)
+  showDialog(dish.name, formatDate(meal.date) + ' · ' + t(meal.meal), dishMedia(media, true, link) + dishes)
 }
 
 function renderRecentMeals() {
@@ -464,7 +475,7 @@ function journal() {
         return '<article class="panel journal-meal">' + entry.dishes.map((dish, index) => {
           const { images: [image, ...backups], restaurant } = lookup(dish)
           const restaurantName = name(restaurant?.name)
-          const href = '#journal-restaurants/' + date + '/' + meal + '/' + index
+          const href = journalRestaurantHref(date, meal, index)
           return '<div class="journal-dish"><a class="journal-media" href="' + href + '" aria-label="'
             + esc(t('journalViewRestaurant') + ' · ' + dish.name) + '">'
             + '<span class="dish-placeholder">' + icon('bowl') + '</span>'
@@ -483,13 +494,15 @@ function journal() {
 }
 
 function journalRestaurants() {
-  const back = '<a class="back" href="#journal">' + icon('back') + t('back') + '</a>'
+  const fromToday = route().from === 'today'
+  const back = '<a class="back" href="#' + (fromToday ? 'today' : 'journal') + '">' + icon('back') + t('back') + '</a>'
   const selected = state.journalAddress
   if (selected?.key !== location.hash) return back + empty('clock', t('loading'), '')
   if (selected.error) return back + empty('pin', t(selected.error), '',
     button('journal-address-retry', t('retry'), 'redo'))
   if (!selected.dish) return back + empty('bowl', t('dishUnavailable'), '')
-  const title = back + heading(selected.dish.name, '', 'pin')
+  const title = back + heading(selected.dish.name,
+    fromToday && !selected.dish.restaurantId ? t('recentMealRestaurantChoices') : '', 'pin')
   const catalogue = state.journalCatalogue
   if (!catalogue) return title + empty('clock', t('loading'), '')
   if (catalogue.status !== 'ready') return title + empty('pin', t(catalogue.status), '',
@@ -1097,7 +1110,7 @@ async function loadJournalCatalogue() {
 
 async function loadJournalAddress() {
   const key = location.hash
-  const { id: date, slot, position } = route()
+  const { id: date, slot, position, from } = route()
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') && Number.isFinite(Date.parse(date))
     && new Date(date).toISOString().startsWith(date) && slots.includes(slot)
     && /^(?:[0-9]|1[01])$/.test(position ?? '')
@@ -1105,7 +1118,9 @@ async function loadJournalAddress() {
   else {
     try {
       const matches = entries => entries.find(entry => entry.date === date && entry.meal === slot)
-      const entry = matches(state.journal?.entries ?? []) ?? matches((await api('journal?before=' + shiftDay(date, 1))).entries)
+      const recent = from === 'today' ? state.recentMeals?.find(({ meal }) => meal.date === date && meal.meal === slot) : null
+      const entry = recent?.meal ?? matches(state.journal?.entries ?? [])
+        ?? matches((await api('journal?before=' + shiftDay(date, 1))).entries)
       if (location.hash !== key) return
       state.journalAddress = { key, dish: entry?.dishes[Number(position)] }
       if (state.journalAddress.dish) void loadJournalCatalogue()

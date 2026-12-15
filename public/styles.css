@@ -225,6 +225,8 @@ select {
   line-height: 1.18; overflow-wrap: anywhere;
 }
 .detail-dish-media .suggestion-thumbnail { aspect-ratio: 2.4; max-height: 308px; border-radius: 18px; }
+.recent-meal-restaurant-link { display: block; }
+.recent-meal-restaurant-link:focus-visible { outline-offset: -4px; z-index: 1; }
 .detail-dish-media .suggestion-photo-label { margin: .35rem .4rem 0; font-size: .75rem; font-style: italic; }
 html:has(.dish-detail) { scroll-padding-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }
 main:has(.dish-detail) { padding-top: .8rem; padding-bottom: calc(8rem + env(safe-area-inset-bottom, 0px)); }

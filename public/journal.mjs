@@ -66,7 +66,7 @@ export function recentConfirmedDishes(entries, today) {
   return entries.filter(entry => entry.status === 'confirmed' && entry.date <= today && entry.dishes.length)
     .sort((a, b) => b.date.localeCompare(a.date) || slots.indexOf(b.meal) - slots.indexOf(a.meal))
     .slice(0, recentMealLimit)
-    .flatMap(meal => meal.dishes.map(dish => ({ meal, dish })))
+    .flatMap(meal => meal.dishes.map((dish, position) => ({ meal, dish, position })))
     .slice(0, recentMealLimit)
 }
 
