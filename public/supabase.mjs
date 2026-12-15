@@ -144,7 +144,18 @@ export function createRealApi(config, base, client = createClient(config.url, co
     return catalogRequest
   }
 
-  async function session(signal) {
+  async function readPreferences(userId, signal) {
+    const [profileResult, settingsResult] = await Promise.all([
+      withSignal(client.from('helpeat_profiles').select('locale,zone').eq('user_id', userId).maybeSingle(), signal),
+      withSignal(client.from('helpeat_notification_settings').select('breakfast,lunch,dinner').eq('user_id', userId).maybeSingle(), signal),
+    ])
+    const profile = unwrap(profileResult)
+    const settings = unwrap(settingsResult)
+    const times = settings ? Object.fromEntries(Object.keys(initialTimes).map(meal => [meal, settings[meal].slice(0, 5)])) : initialTimes
+    return { locale: profile?.locale || 'vi', zone: profile?.zone || '', times, notify: false }
+  }
+
+  async function session(signal, deferPreferences = false) {
     const { session } = unwrap(await client.auth.getSession())
     signal.throwIfAborted()
     const common = {
@@ -166,24 +177,19 @@ export function createRealApi(config, base, client = createClient(config.url, co
       }
       return { ...common, account: { id: claims.sub, preferences: { zone: '', locale: 'vi' } } }
     }
-    const [profileResult, settingsResult] = await Promise.all([
-      withSignal(client.from('helpeat_profiles').select('locale,zone').eq('user_id', claims.sub).maybeSingle(), signal),
-      withSignal(client.from('helpeat_notification_settings').select('breakfast,lunch,dinner').eq('user_id', claims.sub).maybeSingle(), signal),
-    ])
-    const profile = unwrap(profileResult)
-    const settings = unwrap(settingsResult)
     const name = session.user.user_metadata?.full_name || session.user.user_metadata?.name || ''
-    const times = settings ? Object.fromEntries(Object.keys(initialTimes).map(meal => [meal, settings[meal].slice(0, 5)])) : initialTimes
+    const preferences = deferPreferences ? { locale: 'vi', zone: '', times: initialTimes, notify: false }
+      : await readPreferences(claims.sub, signal)
     return {
-      ...common,
-      journalPhoto: true, account: { id: claims.sub, name, preferences: {
-        locale: profile?.locale || 'vi', zone: profile?.zone || '', times, notify: false,
-      } },
+      ...common, journalPhoto: true, account: { id: claims.sub, name, preferences },
+      ...(deferPreferences ? { preferencesDeferred: true } : {}),
     }
   }
 
   async function api(path, method, body = {}) {
-    if (path === 'session') return bounded(session, 30_000)
+    if (path === 'session' || path === 'startup-session') {
+      return bounded(signal => session(signal, path === 'startup-session'), 30_000)
+    }
     if (path === 'catalog-status') {
       const { status, restaurants } = await getCatalog()
       return { catalog: status, zones: [...new Set(restaurants.map(place => place.zone).filter(Boolean))].sort() }
@@ -345,6 +351,7 @@ export function createRealApi(config, base, client = createClient(config.url, co
 
   return {
     api,
+    preferences: userId => bounded(signal => readPreferences(userId, signal)),
     async signIn() {
       unwrap(await client.auth.signInWithOAuth({ provider: 'google', options: googleOptions(base) }))
     },

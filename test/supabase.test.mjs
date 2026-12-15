@@ -194,6 +194,41 @@ test('startup stops waiting when Supabase has not answered after thirty seconds'
   await failure
 })
 
+test('startup opens for a verified account before preferences, which can recover after a timeout', async context => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  const pending = Promise.withResolvers()
+  const reads = []
+  let profile = pending.promise
+  const client = {
+    auth: {
+      getSession: async () => ({ data: { session: { user: { id: userA } } } }),
+      getClaims: async () => ({ data: { claims: claims(userA) } }),
+    },
+    from: table => ({
+      select() { return this },
+      eq(key, id) { reads.push([table, key, id]); return this },
+      maybeSingle: () => table === 'helpeat_profiles' ? profile : Promise.resolve({
+        data: { breakfast: '06:30:00', lunch: '11:15:00', dinner: '17:00:00' },
+      }),
+    }),
+  }
+  const real = createRealApi({}, 'https://example.test', client)
+  const opening = await real.api('startup-session')
+  assert.equal(opening.account.id, userA)
+  assert.equal(opening.preferencesDeferred, true)
+  assert.deepEqual(reads, [])
+  const failed = assert.rejects(real.preferences(userA), { message: 'serverUnavailable' })
+  context.mock.timers.tick(8000)
+  await failed
+  pending.resolve({ data: { locale: 'vi', zone: '' } })
+  profile = Promise.resolve({ data: { locale: 'fr', zone: 'Nha Trang' } })
+  assert.deepEqual(await real.preferences(userA), {
+    locale: 'fr', zone: 'Nha Trang', times: { breakfast: '06:30', lunch: '11:15', dinner: '17:00' }, notify: false,
+  })
+  assert.equal(reads.length, 4)
+  assert(reads.every(([, key, id]) => key === 'user_id' && id === userA))
+})
+
 test('the restaurant pilot checks server access and uses its own OAuth callback', async () => {
   const base = 'https://ngpcao-spec.github.io/helpeat/pilot-v12/'
   let id = userB

@@ -29,12 +29,13 @@ const pushInstallationKey = 'helpeat-push-installation'
 const pushOwnerKey = 'helpeat-push-owner'
 const demoApi = staticDemo && !realMode ? createDemoApi(localStorage) : null
 let realClient
+let startupPreferences
 const slotIcons = { breakfast: 'sun', lunch: 'sun', dinner: 'moon' }
 const journalIcons = { ...slotIcons, lunch: 'cloche' }
 const pages = { today: 'navToday', outing: 'navOuting', journal: 'navJournal', account: 'navAccount' }
 const state = {
   locale: localStorage.getItem(locationPreference) === 'fr' ? 'fr' : 'vi',
-  session: null, preferences: null, target: null, coordinates: null, position: null, locating: null, locationError: '',
+  session: null, preferences: null, preferencesStatus: '', target: null, coordinates: null, position: null, locating: null, locationError: '',
   daily: null, dailyDetail: null, exclude: [], journal: null, outing: null, outingInput: null, form: null,
   outingAccess: 'idle', outingZones: null, outingPending: false, stopOutingWait: null,
   loading: '', toastTimer: 0, dailyRequest: 0, notificationLink: null, notificationTarget: false, checkedAt: 0, habits: null,
@@ -235,6 +236,10 @@ main.addEventListener('error', ({ target: image }) => {
 
 function dailySuggestions() {
   const data = state.daily
+  if (state.preferencesStatus === 'loading') return empty('clock', t('loading'), '')
+  if (state.preferencesStatus === 'unavailable') {
+    return empty('clock', t('preferencesUnavailable'), '', button('retry-preferences', t('retry')))
+  }
   if (!state.preferences.zone && !state.coordinates) {
     if (state.locating) return empty('pin', t('locating'), '', button('area', t('chooseArea'), 'pin'))
     if (realMode) return empty('pin', t('noAreaTitle'), t('noArea'),
@@ -847,8 +852,12 @@ function render() {
     return
   }
   const { screen, id } = route()
-  main.innerHTML = screen === 'dish' || screen === 'addresses' ? dishPage(id, screen === 'addresses')
+  const page = screen === 'dish' || screen === 'addresses' ? dishPage(id, screen === 'addresses')
     : { today, outing, journal, 'journal-restaurants': journalRestaurants, account }[screen]()
+  const preferencesNotice = state.preferencesStatus === 'unavailable' && screen !== 'today'
+    ? '<section class="panel form-panel" role="status"><p>' + t('preferencesUnavailable') + '</p>'
+      + button('retry-preferences', t('retry')) + '</section>' : ''
+  main.innerHTML = preferencesNotice + page
   if (screen === 'outing' && main.querySelector('#outing-v12-form')) preloadOutingVideo()
   watchRecommendationViews()
 }
@@ -858,6 +867,7 @@ function zoneOptions() {
 }
 
 async function daily(exclude = false) {
+  if (state.preferencesStatus) return
   const request = ++state.dailyRequest
   const last = state.daily
   const previous = state.daily?.suggestions ?? []
@@ -976,6 +986,7 @@ async function loadHabits() {
 }
 
 async function savePreferences(update) {
+  if (state.preferencesStatus) throw new Error('preferencesUnavailable')
   state.preferences = await api('preferences', 'PUT', { ...state.preferences, ...update })
   state.locale = state.preferences.locale
   localStorage.setItem(locationPreference, state.locale)
@@ -1006,6 +1017,7 @@ async function locateAtStartup() {
 }
 
 async function geolocate(selectPosition = false) {
+  if (selectPosition && state.preferencesStatus) throw new Error('preferencesUnavailable')
   if (state.locating) {
     state.locating.selectPosition ||= selectPosition
     return
@@ -1385,6 +1397,7 @@ async function action(element) {
   const attributed = origin?.dish === id && origin?.venue === dish?.restaurants[0]?.id
     ? origin : null
   const actions = {
+    'retry-preferences': loadStartupPreferences,
     google: () => realClient?.signIn(),
     'outing-logout': async () => {
       await api('logout', 'POST')
@@ -1708,7 +1721,7 @@ async function initialize() {
       realClient = createRealApi(realConfig, new URL(location.pathname, location.origin))
       waiting = setTimeout(() => showStartupRetry('serverSlow', 'status'), 8000)
     }
-    state.session = await api('session')
+    state.session = await api(realMode && !outingPilot ? 'startup-session' : 'session')
     clearTimeout(waiting)
     if (callback) {
       history.replaceState(history.state, '', callback.href)
@@ -1727,15 +1740,18 @@ async function initialize() {
     }
     if (signedIn()) {
       state.preferences = state.session.account.preferences
-      state.locale = state.session.preview || outingPilot
-        ? localStorage.getItem(locationPreference) || state.preferences.locale : state.preferences.locale
+      state.preferencesStatus = state.session.preferencesDeferred ? 'loading' : ''
+      if (!state.preferencesStatus) {
+        state.locale = state.session.preview || outingPilot
+          ? localStorage.getItem(locationPreference) || state.preferences.locale : state.preferences.locale
+      }
       localStorage.setItem(locationPreference, state.locale)
       const date = search.get('date')
       const meal = search.get('meal')
       const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') && Number.isFinite(Date.parse(date))
         && new Date(date).toISOString().startsWith(date)
       if (realMode && validDate && slots.includes(meal)) state.notificationLink = { date, meal }
-      const notified = outingPilot ? null : notificationMeal(state.notificationLink, state.preferences.times)
+      const notified = outingPilot || state.preferencesStatus ? null : notificationMeal(state.notificationLink, state.preferences.times)
       state.notificationTarget = Boolean(notified)
       state.target = notified ?? state.session.upcoming
       state.checkedAt = Date.now()
@@ -1749,12 +1765,9 @@ async function initialize() {
         void loadOutingZones()
         return
       }
-      void syncPush()
-      if (realMode) {
-        void loadAreaCatalogue()
-        if (!state.preferences.zone && !state.coordinates) void locateAtStartup()
-      }
-      if (['today', 'dish', 'addresses'].includes(route().screen)) void daily()
+      if (realMode) void loadAreaCatalogue()
+      if (state.preferencesStatus) void loadStartupPreferences()
+      else if (['today', 'dish', 'addresses'].includes(route().screen)) void daily()
       if (route().screen === 'journal') void loadJournal()
       if (route().screen === 'journal-restaurants') void loadJournalAddress()
       if (route().screen === 'account') void loadHabits()
@@ -1769,6 +1782,32 @@ async function initialize() {
   }
 }
 
+async function loadStartupPreferences() {
+  if (!signedIn() || !state.preferencesStatus) return
+  if (!startupPreferences) {
+    const account = state.session.account
+    startupPreferences = realClient.preferences(account.id).then(preferences => {
+      if (state.session.account?.id !== account.id) return
+      account.preferences = state.preferences = preferences
+      state.preferencesStatus = ''
+      state.locale = preferences.locale
+      localStorage.setItem(locationPreference, state.locale)
+      const notified = notificationMeal(state.notificationLink, preferences.times)
+      state.notificationTarget = Boolean(notified)
+      state.target = notified ?? nextMeal()
+      render()
+      void syncPush()
+      if (!preferences.zone && !state.coordinates) void locateAtStartup()
+      if (['today', 'dish', 'addresses'].includes(route().screen)) void daily()
+    }, () => {
+      if (state.session.account?.id !== account.id) return
+      state.preferencesStatus = 'unavailable'
+      render()
+    }).finally(() => { startupPreferences = null })
+  }
+  return startupPreferences
+}
+
 async function loadAreaCatalogue() {
   const account = state.session.account.id
   const metadata = await api('catalog-status')
@@ -1781,6 +1820,7 @@ async function loadAreaCatalogue() {
 async function syncVisibleApp() {
   if (outingPilot || document.hidden || !signedIn() || Date.now() - state.checkedAt < (realMode ? 8000 : 60_000)) return
   state.checkedAt = Date.now()
+  if (state.preferencesStatus) return loadStartupPreferences()
   try {
     const fresh = await api('session')
     if (!fresh.account) {
