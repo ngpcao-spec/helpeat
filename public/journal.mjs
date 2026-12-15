@@ -1,10 +1,9 @@
-import { inArea, normalize, publicRestaurant } from './catalog.mjs'
+import { dishIllustrations, inArea, normalize, publicRestaurant } from './catalog.mjs'
+import { slots } from './time.mjs'
 
 const exactName = value => value.normalize('NFC').toLowerCase().trim().replace(/\s+/g, ' ')
 
-export function journalCatalogue(restaurants, zone, coordinates) {
-  const byVenue = new Map(restaurants.map(place => [place.id, place]))
-  const area = new Set(inArea(restaurants, zone, coordinates).map(place => place.id))
+function journalOffers(restaurants) {
   const byId = new Map()
   const byName = new Map()
   const withoutAccents = new Map()
@@ -24,11 +23,20 @@ export function journalCatalogue(restaurants, zone, coordinates) {
   }
 
   return entry => {
-    const primary = byVenue.get(entry.restaurantId)
     const exact = byName.get(exactName(entry.name))
     const accentless = [...(withoutAccents.get(normalize(entry.name)) ?? [])]
     const unambiguous = new Set(accentless.map(offer => offer.dish.id)).size === 1 ? accentless : []
-    const offers = [...(byId.get(entry.id) ?? exact ?? unambiguous)]
+    return [...(byId.get(entry.id) ?? exact ?? unambiguous)]
+  }
+}
+
+export function journalCatalogue(restaurants, zone, coordinates) {
+  const byVenue = new Map(restaurants.map(place => [place.id, place]))
+  const area = new Set(inArea(restaurants, zone, coordinates).map(place => place.id))
+  const offersFor = journalOffers(restaurants)
+  return entry => {
+    const primary = byVenue.get(entry.restaurantId)
+    const offers = offersFor(entry)
     const ownOffer = offers.find(offer => offer.place === primary)
     const listed = offers.filter(offer => offer.dish.source !== 'restaurant_name')
     const nearby = listed.filter(offer => area.has(offer.place.id))
@@ -49,5 +57,31 @@ export function journalCatalogue(restaurants, zone, coordinates) {
       } : { restaurants: nearby.map(offer => publicRestaurant(offer.place, offer.dish, coordinates))
         .filter((place, index, all) => all.findIndex(other => other.id === place.id) === index) }),
     }
+  }
+}
+
+export const recentMealLimit = 10
+
+export function recentConfirmedDishes(entries, today) {
+  return entries.filter(entry => entry.status === 'confirmed' && entry.date <= today && entry.dishes.length)
+    .sort((a, b) => b.date.localeCompare(a.date) || slots.indexOf(b.meal) - slots.indexOf(a.meal))
+    .slice(0, recentMealLimit)
+    .flatMap(meal => meal.dishes.map(dish => ({ meal, dish })))
+    .slice(0, recentMealLimit)
+}
+
+export function journalDishPhotos(restaurants) {
+  const offersFor = journalOffers(restaurants)
+  return ({ meal, dish }) => {
+    const personal = [dish.photoUrl, meal.photoUrl].flatMap(image =>
+      dishIllustrations({ image }).map(photo => ({ ...photo, caption: 'recentMealPersonalPhoto' })))
+    const matches = offersFor(dish)
+    const recordedRestaurant = matches.filter(offer => offer.place.id === dish.restaurantId)
+    const sameDishElsewhere = matches.filter(offer => offer.place.id !== dish.restaurantId && offer.dish.id === dish.id)
+    const offers = recordedRestaurant.length ? [...recordedRestaurant, ...sameDishElsewhere] : matches
+    const catalogue = offers.flatMap(offer => dishIllustrations(offer.dish))
+      .map(photo => ({ ...photo, caption: photo.caption || 'recentMealCataloguePhoto' }))
+    return [...personal, ...catalogue].filter((photo, index, all) =>
+      all.findIndex(source => source.url === photo.url) === index)
   }
 }

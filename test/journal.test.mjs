@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { journalCatalogue } from '../public/journal.mjs'
+import { journalCatalogue, journalDishPhotos, recentConfirmedDishes } from '../public/journal.mjs'
 import { journalPhotoHandler } from '../supabase/functions/helpeat-ai/journal-photo.mjs'
 
 const image = name => 'https://images.example/' + name + '.webp'
@@ -27,6 +27,42 @@ test('journal preserves the image for a known venue and only lists documented di
   assert.deepEqual(lookup({ name: 'Món tự ghi' }), { images: [], restaurants: [] })
   assert.deepEqual(lookup({ name: 'Món tự ghi', restaurantId: 'gone' }), { images: [], restaurant: null })
   assert.deepEqual(lookup({ name: 'Món tự ghi', restaurantId: 'old-venue' }).images, [])
+})
+
+test('recent dishes follow meal chronology, exclude plans and stop at the ten latest consumed dishes', () => {
+  const meal = (date, slot, names, status = 'confirmed') => ({
+    date, meal: slot, status, dishes: names.map(name => ({ name })),
+  })
+  const entries = [
+    meal('2026-12-14', 'dinner', ['Planned'], 'planned'),
+    meal('2026-12-14', 'breakfast', ['Breakfast']),
+    meal('2026-11-01', 'dinner', ['Last eligible', 'Beyond limit']),
+    meal('2026-12-14', 'lunch', ['Lunch 1', 'Lunch 2']),
+    meal('2026-12-15', 'dinner', ['Dinner 1', 'Dinner 2', 'Dinner 3', 'Dinner 4', 'Dinner 5', 'Dinner 6']),
+    meal('2026-12-16', 'lunch', ['Future']),
+  ]
+  const recent = recentConfirmedDishes(entries, '2026-12-15')
+  assert.deepEqual(recent.map(({ dish }) => dish.name), [
+    'Dinner 1', 'Dinner 2', 'Dinner 3', 'Dinner 4', 'Dinner 5', 'Dinner 6',
+    'Lunch 1', 'Lunch 2', 'Breakfast', 'Last eligible',
+  ])
+  assert.equal(recent[0].meal, entries[4])
+})
+
+test('recent meals prefer personal photos, preserve provenance and never use a picture of the restaurant', () => {
+  const bun = { ...dish('bun', 'Bún bò', image('bun')), imageSource: 'ai_generated',
+    imageReference: { id: 'bun-ref', imageUrl: image('shared') } }
+  const lookup = journalDishPhotos([venue('venue', 'Nha Trang', image('unrelated-specialty'), [bun])])
+  assert.deepEqual(lookup({ meal: { photoUrl: image('meal') }, dish: {
+    name: 'Bún bò', id: 'bun', restaurantId: 'venue', photoUrl: image('personal'),
+  } }), [
+    { url: image('personal'), caption: 'recentMealPersonalPhoto' },
+    { url: image('meal'), caption: 'recentMealPersonalPhoto' },
+    { url: image('bun'), caption: 'dishIllustration' },
+    { url: image('shared'), caption: 'preparationIllustration' },
+  ])
+  assert.deepEqual(lookup({ meal: {}, dish: { name: 'Autre plat', restaurantId: 'venue' } }), [])
+  assert.deepEqual(lookup({ meal: {}, dish: { name: 'Autre plat', photoUrl: 'javascript:alert(1)' } }), [])
 })
 
 test('the photo route authenticates Google, enforces quotas and keeps images out of quota requests', async () => {

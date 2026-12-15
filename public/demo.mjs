@@ -100,6 +100,11 @@ export function createDemoApi(storage) {
       return Object.entries(names).filter(([, name]) => Object.values(name).some(value => normalize(value).includes(q)))
         .map(([id, name]) => ({ id, name: label(name, preferences.locale), family: dishes[id].family }))
     }
+    if (path.startsWith('journal-confirmed-dates?')) {
+      const query = new URLSearchParams(path.split('?')[1])
+      return entries.filter(entry => entry.status === 'confirmed' && entry.date < query.get('before'))
+        .map(entry => entry.date).sort((a, b) => b.localeCompare(a)).slice(0, Number(query.get('limit')))
+    }
     if (path.startsWith('journal')) {
       const before = new URLSearchParams(path.split('?')[1]).get('before') ?? entriesBefore(today, 2)
       const from = entriesBefore(before, -16)

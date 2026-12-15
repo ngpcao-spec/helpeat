@@ -2,10 +2,11 @@ import { dailyCandidateLimit, dishIllustrations } from './catalog.mjs'
 import { icon } from './icons.mjs'
 import { outingSpecialties, outingWaitMessages, slots, translations } from './copy.mjs'
 import { createDemoApi, samplePhoto, staticDemo } from './demo.mjs'
-import { journalCatalogue } from './journal.mjs'
+import { journalCatalogue, journalDishPhotos, recentConfirmedDishes, recentMealLimit } from './journal.mjs'
 import { addOutingPage, findOutingRestaurant, lastOutingPage, moreOutingRequest, readOutingHistory, saveOutingHistory } from './outing-history.mjs'
 import { defaultOutingVisit, outingMoments, outingVisit, outingVisitLabel } from './outing-time.mjs'
 import { preloadOutingVideo, revealOutingCards, startOutingWait } from './outing-wait.mjs'
+import { createRecentMealsStrip } from './recent-meals-strip.mjs'
 import { nextMeal, notificationMeal } from './time.mjs'
 
 const main = document.querySelector('#content')
@@ -31,6 +32,9 @@ const pushOwnerKey = 'helpeat-push-owner'
 const demoApi = staticDemo && !realMode ? createDemoApi(localStorage) : null
 let realClient
 let startupPreferences
+let journalHeadRequest
+let recentMealsRequest
+let recentMealsView
 const slotIcons = { breakfast: 'sun', lunch: 'sun', dinner: 'moon' }
 const journalIcons = { ...slotIcons, lunch: 'cloche' }
 const pages = { today: 'navToday', outing: 'navOuting', journal: 'navJournal', account: 'navAccount' }
@@ -43,6 +47,7 @@ const state = {
   push: null, pushSync: null, pushInviteShown: false,
   recommendationOrigin: null,
   journalCatalogue: null, journalCatalogueRequest: null, journalAddress: null, journalReturn: null,
+  recentMeals: null, recentMealsPaused: false,
 }
 const recordedViews = new Map()
 let viewObserver
@@ -192,7 +197,10 @@ function currentMeal() {
 }
 
 function suggestionMedia(dish, detail = false) {
-  const [image, ...backups] = dishIllustrations(dish)
+  return dishMedia(dishIllustrations(dish), detail)
+}
+
+function dishMedia([image, ...backups], detail) {
   if (!image) return ''
   return '<div class="suggestion-media' + (detail ? ' detail-dish-media' : '') + '"><div class="suggestion-thumbnail">'
     + '<span class="dish-placeholder" aria-hidden="true">' + icon('bowl') + '</span>'
@@ -205,7 +213,7 @@ function suggestionMedia(dish, detail = false) {
     + '</div>'
 }
 
-main.addEventListener('error', ({ target: image }) => {
+function handleDishImageError({ target: image }) {
   if (image.matches?.('.journal-dish-image')) {
     const [next, ...rest] = JSON.parse(image.dataset.images ?? '[]')
     if (next) {
@@ -233,7 +241,41 @@ main.addEventListener('error', ({ target: image }) => {
   } else {
     media.remove()
   }
-}, true)
+}
+
+main.addEventListener('error', handleDishImageError, true)
+dialog.addEventListener('error', handleDishImageError, true)
+
+function showRecentMeal({ meal, dish, photos }) {
+  const media = state.session.demo ? photos.map(photo => photo.caption === 'recentMealCataloguePhoto'
+    ? { ...photo, caption: 'dishIllustration' } : photo) : photos
+  const dishes = meal.dishes.length > 1 ? '<ul class="recent-meal-dishes">'
+    + meal.dishes.map(item => '<li>' + esc(item.name) + '</li>').join('') + '</ul>' : ''
+  showDialog(dish.name, formatDate(meal.date) + ' · ' + t(meal.meal), dishMedia(media, true) + dishes)
+}
+
+function renderRecentMeals() {
+  const hero = signedIn() && route().screen === 'today' ? main.querySelector('.hero') : null
+  const items = state.recentMeals
+  if (!hero || !items?.length) {
+    recentMealsView?.strip.destroy()
+    recentMealsView = null
+    return
+  }
+  if (recentMealsView?.items !== items || recentMealsView.locale !== state.locale) {
+    recentMealsView?.strip.destroy()
+    const strip = createRecentMealsStrip(items, {
+      title: t('recentMeals'), open: t('recentMealOpen'), pause: t('recentMealsPause'), resume: t('recentMealsResume'),
+    }, {
+      paused: state.recentMealsPaused,
+      onPause: paused => { state.recentMealsPaused = paused },
+      onOpen: showRecentMeal,
+    })
+    recentMealsView = { items, locale: state.locale, strip }
+    strip.setModalOpen(dialog.open)
+  }
+  recentMealsView.strip.placeAfter(hero)
+}
 
 function dailySuggestions() {
   const data = state.daily
@@ -894,6 +936,7 @@ function render() {
   renderChrome()
   if (!signedIn()) {
     main.innerHTML = signIn()
+    renderRecentMeals()
     return
   }
   const { screen, id } = route()
@@ -903,6 +946,7 @@ function render() {
     ? '<section class="panel form-panel" role="status"><p>' + t('preferencesUnavailable') + '</p>'
       + button('retry-preferences', t('retry')) + '</section>' : ''
   main.innerHTML = preferencesNotice + page
+  renderRecentMeals()
   if (screen === 'outing' && main.querySelector('#outing-v12-form')) preloadOutingVideo()
   watchRecommendationViews()
 }
@@ -969,11 +1013,64 @@ async function returnToDaily() {
   if (route().screen === 'today' && state.daily === current && revision !== current.revision) await daily()
 }
 
-async function loadJournal(older = false) {
+function readJournalHead(refresh = false) {
+  if (refresh || !journalHeadRequest) {
+    const request = api('journal')
+    journalHeadRequest = request
+    const clear = () => { if (journalHeadRequest === request) journalHeadRequest = null }
+    request.then(clear, clear)
+  }
+  return journalHeadRequest
+}
+
+async function recentJournalDishes(today, refresh) {
+  const first = !refresh && !journalHeadRequest && state.journal?.entries ? state.journal : await readJournalHead(refresh)
+  const recent = recentConfirmedDishes(first.entries, today)
+  if (recent.length === recentMealLimit || !first.from) return recent
+  const query = new URLSearchParams({ before: first.from, limit: recentMealLimit - recent.length })
+  const older = await api('journal-confirmed-dates?' + query).catch(() => [])
+  const requests = []
+  let from = first.from
+  for (const date of older) {
+    if (date >= from) continue
+    const before = shiftDay(date, 1)
+    from = shiftDay(before, -16)
+    requests.push(api('journal?before=' + before).catch(() => ({ entries: [] })))
+  }
+  const pages = await Promise.all(requests)
+  return recentConfirmedDishes([...first.entries, ...pages.flatMap(page => page.entries)], today)
+}
+
+async function loadRecentMeals(refresh = false) {
+  if (!signedIn() || outingPilot || !refresh && (state.recentMeals || recentMealsRequest)) return
+  const { id } = state.session.account
+  const request = (async () => {
+    const recent = await recentJournalDishes(state.session.today, refresh)
+    if (!recent.length) return []
+    const catalogue = state.journalCatalogue?.status === 'ready' ? state.journalCatalogue
+      : await api('journal-catalog', 'GET', { allowCached: true }).catch(() => null)
+    const photosFor = journalDishPhotos(catalogue?.restaurants ?? [])
+    return recent.map(item => ({ ...item, photos: photosFor(item) })).filter(item => item.photos.length)
+  })()
+  recentMealsRequest = request
+  try {
+    const items = await request
+    if (recentMealsRequest === request && signedIn() && state.session.account.id === id) {
+      state.recentMeals = items
+      renderRecentMeals()
+    }
+  } catch {
+    // The home page remains available when the journal cannot be loaded.
+  } finally {
+    if (recentMealsRequest === request) recentMealsRequest = null
+  }
+}
+
+async function loadJournal(older = false, refresh = false) {
   const previous = state.journal
   if (older && !previous?.from) return
   try {
-    const data = await api('journal' + (older ? '?before=' + previous.from : ''))
+    const data = older ? await api('journal?before=' + previous.from) : await readJournalHead(refresh)
     state.journal = older ? { ...data, before: previous.before, entries: [...previous.entries, ...data.entries] } : data
   } catch (error) {
     state.journal = previous?.entries ? previous : { error: error.message }
@@ -1114,6 +1211,7 @@ function showDialog(title, copy, content) {
     + icon('close') + '</button></div>' + (copy ? '<p>' + esc(copy) + '</p>' : '') + content
   dialog.setAttribute('aria-labelledby', 'dialog-title')
   if (!dialog.open) dialog.showModal()
+  recentMealsView?.strip.setModalOpen(true)
   sizeDialog()
 }
 
@@ -1251,7 +1349,11 @@ async function finishPhoto(form, images) {
 async function refreshAfterMeal() {
   state.habits = null
   state.exclude = []
-  if (route().screen === 'journal') return loadJournal()
+  state.journal = null
+  state.recentMeals = null
+  recentMealsRequest = null
+  if (route().screen === 'journal') return loadJournal(false, true)
+  void loadRecentMeals(true)
   if (route().screen !== 'today') location.hash = 'today'
   else await daily()
 }
@@ -1712,6 +1814,7 @@ function sizeDialog() {
 window.visualViewport?.addEventListener('resize', sizeDialog)
 window.visualViewport?.addEventListener('scroll', sizeDialog)
 dialog.addEventListener('close', () => {
+  recentMealsView?.strip.setModalOpen(false)
   state.form = null
   if (dialog.dataset.pushInvite) {
     delete dialog.dataset.pushInvite
@@ -1734,7 +1837,10 @@ window.addEventListener('hashchange', () => {
   if (!['dish', 'addresses'].includes(screen) || id !== state.recommendationOrigin?.dish) {
     state.recommendationOrigin = null
   }
-  if (screen === 'today') void returnToDaily()
+  if (screen === 'today') {
+    void returnToDaily()
+    void loadRecentMeals()
+  }
   if (['dish', 'addresses'].includes(screen)
     && (realMode || !state.daily?.suggestions?.some(item => item.id === id))) void daily()
   if (screen === 'journal') {
@@ -1821,6 +1927,7 @@ async function initialize() {
         return
       }
       if (realMode) void loadAreaCatalogue()
+      if (route().screen === 'today') void loadRecentMeals()
       if (state.preferencesStatus) void loadStartupPreferences()
       else if (['today', 'dish', 'addresses'].includes(route().screen)) void daily()
       if (route().screen === 'journal') void loadJournal()

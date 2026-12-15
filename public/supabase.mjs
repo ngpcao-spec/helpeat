@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { dailyCandidates, dailyRecommendationLimit, dailyRecommendationVersion, groupCandidates, homeCatalog, inArea, label, normalize, selectDailyRestaurant } from './catalog.mjs'
-import { initialTimes, mealServiceTime, nextMeal, vietnamTime } from './time.mjs'
+import { initialTimes, isDate, mealServiceTime, nextMeal, vietnamTime } from './time.mjs'
 
 const storageKey = 'helpeat-supabase-auth-v1'
 const moveDate = (date, shift) => new Date(Date.parse(date) + shift * 86_400_000).toISOString().slice(0, 10)
@@ -67,8 +67,10 @@ export function googleReturn(href) {
 function mapMeal(row) {
   return {
     date: row.meal_date, meal: row.meal_slot, status: row.status,
+    ...(typeof row.photo_url === 'string' ? { photoUrl: row.photo_url } : {}),
     dishes: [...row.helpeat_meal_items].sort((a, b) => a.position - b.position)
-      .map(item => ({ name: item.name, ...(item.dish_id ? { id: item.dish_id, restaurantId: item.venue_id } : {}) })),
+      .map(item => ({ name: item.name, ...(item.dish_id ? { id: item.dish_id, restaurantId: item.venue_id } : {}),
+        ...(typeof item.photo_url === 'string' ? { photoUrl: item.photo_url } : {}) })),
   }
 }
 
@@ -194,7 +196,7 @@ export function createRealApi(config, base, client = createClient(config.url, co
       const { status, restaurants } = await getCatalog()
       return { catalog: status, zones: [...new Set(restaurants.map(place => place.zone).filter(Boolean))].sort() }
     }
-    if (path === 'journal-catalog') return getCatalog()
+    if (path === 'journal-catalog') return (body.allowCached && lastCatalogue?.result) || getCatalog()
     if (path === 'catalog-revision') return (await getCatalog()).revision ?? null
     if (path === 'photo' && method === 'POST') {
       const { data, error } = await client.functions.invoke('helpeat-ai/photo', {
@@ -310,6 +312,15 @@ export function createRealApi(config, base, client = createClient(config.url, co
       const area = inArea(restaurants, body.zone, body.coordinates)
       const suggestions = groupCandidates(area, body.party, body.budget, body.wish, body.coordinates).slice(0, 3)
       return { status, suggestions, hasCatalog: restaurants.length > 0 }
+    }
+    if (path.startsWith('journal-confirmed-dates?')) {
+      const query = new URLSearchParams(path.split('?')[1])
+      const before = query.get('before')
+      const limit = Number(query.get('limit'))
+      if (!isDate(before) || !Number.isInteger(limit) || limit < 1 || limit > 10) throw new Error('invalid')
+      const rows = unwrap(await bounded(signal => withSignal(client.from('helpeat_meals').select('meal_date')
+        .eq('status', 'confirmed').lt('meal_date', before).order('meal_date', { ascending: false }).limit(limit), signal)))
+      return rows.map(row => row.meal_date)
     }
     if (path.startsWith('journal')) {
       const today = vietnamTime().date
