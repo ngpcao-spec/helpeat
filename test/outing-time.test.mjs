@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { defaultOutingVisit, outingVisit, outingVisitLabel } from '../public/outing-time.mjs'
+import { defaultOutingVisit, outingDateLabel, outingVisit, outingVisitLabel } from '../public/outing-time.mjs'
 
 test('uses Vietnamese dates and defaults to tomorrow at lunch from 21:30', () => {
   const date = '2026-12-31'
@@ -14,6 +14,8 @@ test('uses Vietnamese dates and defaults to tomorrow at lunch from 21:30', () =>
 test('the displayed slot can be transmitted unchanged at all meal times', () => {
   const now = new Date('2026-12-10T15:23:27Z')
   const date = '2026-12-11'
+  assert.equal(outingDateLabel(date, 'vi-VN'), '11/12/2026')
+  assert.equal(outingDateLabel(date, 'fr-FR'), '11/12/2026')
   for (const [moment, time] of [['breakfast', '07:00'], ['lunch', '12:00'], ['dinner', '19:00'], ['custom', '15:47']]) {
     const visitDateTime = `${date}T${time}`
     assert.deepEqual(outingVisit({ date, moment, time }, now), { date, time, visitDateTime })

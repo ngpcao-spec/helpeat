@@ -22,6 +22,13 @@ export function outingVisit({ date, moment, time }, now = new Date()) {
   return { date: day, time: hour, visitDateTime }
 }
 
+export function outingDateLabel(date, locale) {
+  if (!isDate(date)) return ''
+  return new Intl.DateTimeFormat(locale, {
+    timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric',
+  }).format(new Date(date))
+}
+
 export function outingVisitLabel(visitDateTime, locale) {
   return new Intl.DateTimeFormat(locale, {
     timeZone: 'Asia/Ho_Chi_Minh', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',

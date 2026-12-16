@@ -163,7 +163,11 @@ h3 { font-size: 1.1rem; letter-spacing: -.016em; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
 #outing-v12-form [hidden] { display: none; }
 #outing-v12-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-#outing-v12-form .outing-wish { grid-column: 1 / -1; }
+#outing-v12-form :is(.outing-wish, .outing-schedule, [data-outing-field="zone"]) { grid-column: 1 / -1; }
+#outing-v12-form label { min-width: 0; }
+.outing-schedule {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr)); gap: inherit;
+}
 #outing-v12-form textarea {
   width: 100%; min-width: 0; padding: .65rem .75rem; font: inherit;
   color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; resize: vertical;
@@ -171,9 +175,29 @@ h3 { font-size: 1.1rem; letter-spacing: -.016em; }
 .outing-result-group { display: grid; gap: 1.15rem; margin: 1.25rem 0; }
 .form-grid.times { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 1rem; }
 label { display: grid; gap: .35rem; color: var(--muted); font-size: .88rem; }
-input:not([type="file"]), select {
+input:not([type="file"]), select, .outing-date-display {
   width: 100%; min-height: 44px; border: 1px solid #575044; border-radius: 11px;
   background: #161411; padding: .55rem .75rem; color: var(--ink); font-size: 1rem; min-width: 0;
+}
+.outing-date-control { position: relative; display: block; min-width: 0; }
+.outing-date-control input {
+  position: absolute; inset: 0; height: 100%; max-width: 100%; opacity: 0; z-index: 1;
+}
+.outing-date-control input:not([readonly]) { cursor: pointer; }
+.outing-date-control input:not(:focus-visible)::-webkit-calendar-picker-indicator {
+  position: absolute; inset: 0; width: auto; height: auto; margin: 0; padding: 0; cursor: pointer;
+}
+.outing-date-display {
+  display: flex; align-items: center; justify-content: space-between; gap: .4rem; font-variant-numeric: tabular-nums;
+}
+.outing-date-display .icon { width: 1rem; height: 1rem; color: var(--accent); }
+.outing-date-control input[readonly] + .outing-date-display .icon { visibility: hidden; }
+.outing-date-control input:focus-visible + .outing-date-display {
+  outline: 2px solid var(--accent-light); outline-offset: 4px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .outing-date-control input:focus-visible { opacity: 1; }
+  .outing-date-control input:focus-visible + .outing-date-display { visibility: hidden; }
 }
 input[type="file"] { width: 100%; min-width: 0; min-height: 44px; color: var(--muted); }
 input[type="file"]::file-selector-button {

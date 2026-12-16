@@ -4,7 +4,7 @@ import { outingSpecialties, outingWaitMessages, slots, translations } from './co
 import { createDemoApi, samplePhoto, staticDemo } from './demo.mjs'
 import { journalCatalogue, journalDishPhotos, recentConfirmedDishes, recentMealLimit } from './journal.mjs'
 import { addOutingPage, findOutingRestaurant, lastOutingPage, moreOutingRequest, readOutingHistory, saveOutingHistory } from './outing-history.mjs'
-import { defaultOutingVisit, outingMoments, outingVisit, outingVisitLabel } from './outing-time.mjs'
+import { defaultOutingVisit, outingDateLabel, outingMoments, outingVisit, outingVisitLabel } from './outing-time.mjs'
 import { preloadOutingVideo, revealOutingCards, startOutingWait } from './outing-wait.mjs'
 import { createRecentMealsStrip } from './recent-meals-strip.mjs'
 import { nextMeal, notificationMeal } from './time.mjs'
@@ -694,13 +694,16 @@ function outingV12() {
     + '<input name="zone" maxlength="150" list="outing-zones" value="' + esc(values.zone) + '"'
     + (values.mode==='zone'?' required':'') + '></label><datalist id="outing-zones">'
     + [...new Set([...(state.outingZones ?? []),...state.session.zones])].map(zone=>'<option value="' + esc(zone) + '"></option>').join('')
-    + '</datalist><label>' + t('outingDate') + '<input type="date" name="date" value="' + esc(values.date) + '"'
-    + (values.moment==='now'?' readonly':' required') + '></label>'
+    + '</datalist><div class="outing-schedule"><label>' + t('outingDate')
+    + '<span class="outing-date-control"><input type="date" name="date" value="' + esc(values.date) + '"'
+    + (values.moment==='now'?' readonly':' required') + '>'
+    + '<span class="outing-date-display" aria-hidden="true"><span data-outing-date>'
+    + esc(displayOutingDate(values.date)) + '</span>' + icon('today') + '</span></span></label>'
     + '<label>' + t('outingMoment') + '<select name="moment">'
     + options('moment', outingMoments) + '</select></label>'
     + '<label data-outing-field="time"' + (values.moment==='custom'?'':' hidden') + '>' + t('outingCustomTime')
     + '<input type="time" name="time" value="' + esc(values.time) + '"'
-    + (values.moment==='custom'?' required':'') + '></label>'
+    + (values.moment==='custom'?' required':'') + '></label></div>'
     + '<input type="hidden" name="visitDateTime" value="' + esc(visitDateTime) + '">'
     + '<output class="outing-wish" data-outing-visit aria-live="polite">' + outingTimeSummary(visitDateTime) + '</output>'
     + '<label class="outing-wish">' + t('wish') + '<textarea name="wish" maxlength="500" rows="2" placeholder="'
@@ -720,6 +723,10 @@ function outingTimeSummary(visitDateTime) {
   return visitDateTime ? t('outingVisitSummary').replace('{visit}', outingVisitLabel(visitDateTime, lang())) : t('invalidOutingTime')
 }
 
+function displayOutingDate(date) {
+  return outingDateLabel(date, lang()) || t('outingChooseDate')
+}
+
 function updateOutingVisit(form) {
   const { date, moment, time, visitDateTime } = form.elements
   const visit = outingVisit({ date: date.value, moment: moment.value, time: time.value })
@@ -733,6 +740,7 @@ function updateOutingVisit(form) {
   time.setCustomValidity('')
   if (!visit) timeField.setCustomValidity(t('invalidOutingTime'))
   visitDateTime.value = visit?.visitDateTime ?? ''
+  form.querySelector('[data-outing-date]').textContent = displayOutingDate(date.value)
   form.querySelector('[data-outing-visit]').textContent = outingTimeSummary(visitDateTime.value)
 }
 
