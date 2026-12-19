@@ -1,0 +1,151 @@
+.daily-map {
+  min-width: 0;
+  color: var(--ink);
+}
+
+.daily-map-scene {
+  position: relative;
+  height: clamp(280px, 46svh, 450px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #191813;
+  overflow: clip;
+  isolation: isolate;
+}
+
+.daily-map-canvas { position: absolute; inset: 0; }
+.daily-map-canvas .maplibregl-ctrl-top-right { inset: .25rem .25rem auto auto; }
+.daily-map-canvas .maplibregl-ctrl-group { border: 1px solid #55483b; background: #24211df5; }
+.daily-map-canvas .maplibregl-ctrl-group button {
+  width: 42px;
+  height: 43px;
+}
+.daily-map-canvas .maplibregl-ctrl-group button + button { border-top-color: var(--line); }
+.daily-map-canvas .maplibregl-ctrl-icon { filter: invert(94%) sepia(17%) saturate(542%) hue-rotate(347deg); }
+
+.daily-map-tools {
+  position: absolute;
+  z-index: 2;
+  inset: auto .85rem .85rem auto;
+  display: flex;
+  gap: .45rem;
+}
+
+.daily-map-tools button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--accent-light);
+  border: 1px solid #675642;
+  border-radius: 12px;
+  background: #24211df5;
+}
+
+.daily-map[data-state]:not([data-state="ready"]) .daily-map-tools { visibility: hidden; }
+
+.daily-map-status {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+  padding: 1.25rem;
+  gap: .5rem;
+  background: #191813f4;
+}
+
+.daily-map-credits {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .15rem .4rem;
+  padding: .35rem .15rem .55rem;
+  color: var(--muted);
+  font-size: .68rem;
+}
+.daily-map-credits a { text-decoration: underline; text-underline-offset: .15em; }
+
+.daily-map-pin {
+  position: absolute;
+  width: 48px;
+  height: 59px;
+  pointer-events: none;
+}
+.daily-map-pin::before, .daily-map-pin::after { content: ""; position: absolute; left: 50%; }
+.daily-map-pin::before {
+  bottom: 2px;
+  width: 2px;
+  height: var(--pin-stem, 10px);
+  background: var(--accent);
+  transform: translateX(-50%) rotate(var(--pin-angle, 0rad));
+  transform-origin: bottom;
+}
+.daily-map-pin::after {
+  bottom: -2px;
+  width: 6px;
+  height: 6px;
+  margin-inline-start: -3px;
+  border-radius: 50%;
+  background: var(--accent-light);
+}
+.daily-map-pin button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  inset: auto auto 10px 0;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 2px solid var(--accent-light);
+  border-radius: 50%;
+  overflow: hidden;
+  background: #30261c;
+  color: var(--ink);
+  font-weight: 750;
+  transform: translateX(var(--pin-shift, 0));
+  box-shadow: 0 2px 8px #0008;
+  pointer-events: auto;
+}
+.daily-map-pin button[aria-pressed="true"] { box-shadow: 0 0 0 3px #f2d9a8, 0 2px 8px #0008; }
+.daily-map-pin button:focus-visible { outline-offset: 1px; }
+.daily-map-pin img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.daily-map-user {
+  width: 16px;
+  height: 16px;
+  background: #4a9bfc;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 5px #4a9bfc55;
+  pointer-events: none;
+}
+
+.daily-map-selection {
+  padding: .8rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+}
+.daily-map-hint, .daily-map-notice, .daily-map-location { font-size: .88rem; }
+.daily-map-notice, .daily-map-location { margin: 0 .15rem .65rem; }
+.daily-map-dish-choice label { display: grid; gap: .3rem; margin-bottom: .8rem; }
+.daily-map-dish-choice select { width: 100%; min-width: 0; }
+.daily-map-dish { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
+.daily-map-dish:has(.suggestion-media) { grid-template-columns: clamp(64px, 22vw, 108px) minmax(0, 1fr); }
+.daily-map-dish .suggestion-photo-label { overflow-wrap: anywhere; }
+.daily-map-dish .review-rating { margin-top: .3rem; }
+.daily-map-dish .suggestion-restaurant { overflow-wrap: anywhere; }
+.daily-map-facts { display: flex; flex-wrap: wrap; gap: .25rem .7rem; margin-top: .35rem; font-size: .83rem; }
+.daily-map-facts strong { color: var(--accent-light); }
+.daily-map-facts span { display: flex; align-items: center; gap: .3rem; }
+.daily-map-facts .icon { width: .95rem; height: .95rem; }
+.daily-map-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.daily-map-card .daily-map-actions { margin-top: .8rem; }
+.daily-map-card .daily-map-actions .button { flex: 1 0 auto; }
+
+@media (max-width: 420px) {
+  .daily-map-credits { justify-content: flex-start; }
+}

@@ -217,7 +217,10 @@ select {
 .sign-in .button { margin-top: .8rem; }
 .inline-error { color: #efb7a7; }
 .back { display: inline-flex; gap: .35rem; align-items: center; color: var(--accent); margin-bottom: 1rem; }
-.recommendation-panel:has(.suggestions) { border: 0; background: transparent; }
+.recommendation-panel:has(.suggestions, [data-daily-map]) { border: 0; background: transparent; }
+.daily-view-control { display: flex; gap: .25rem; margin-bottom: .75rem; }
+.daily-view-control .button { padding-inline: .8rem; }
+.daily-view-control .button[aria-pressed="true"] { background: #392f24; }
 .recommendation-panel > p[role="status"] { margin-bottom: .65rem; }
 .suggestions { display: grid; gap: .75rem; }
 .suggestion {

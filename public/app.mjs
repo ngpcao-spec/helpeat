@@ -1,4 +1,5 @@
 import { dailyCandidateLimit, dishIllustrations } from './catalog.mjs'
+import { dailyMapPlaces } from './daily-map-positions.mjs'
 import { icon } from './icons.mjs'
 import { outingSpecialties, outingWaitMessages, slots, translations } from './copy.mjs'
 import { createDemoApi, samplePhoto, staticDemo } from './demo.mjs'
@@ -20,28 +21,32 @@ const onExpectedOrigin = !config?.origin || config.origin === location.origin
 const realConfig = onExpectedOrigin ? config : null
 const outingMode = typeof __HELPEAT_OUTING_V12__ === 'undefined' ? null : __HELPEAT_OUTING_V12__
 const outingPilot = outingMode === 'pilot'
-const realMode = Boolean(realConfig && (outingPilot || search.get('mode') !== 'demo'))
+const mapValidation = typeof __HELPEAT_DAILY_MAP_PREVIEW__ !== 'undefined' && __HELPEAT_DAILY_MAP_PREVIEW__
+const dailyMapEnabled = typeof __HELPEAT_DAILY_MAP__ !== 'undefined' && __HELPEAT_DAILY_MAP__
+const realMode = mapValidation || Boolean(realConfig && (outingPilot || search.get('mode') !== 'demo'))
 const localOuting = outingMode === 'local' && ['localhost', '127.0.0.1'].includes(location.hostname)
 const productionOuting = outingMode === 'production' && realMode
 const onIOS = /\b(iPhone|iPad|iPod)\b/.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-const locationPreference = outingPilot ? 'helpeat-light-v12-language'
+const locationPreference = mapValidation ? 'helpeat-map-validation-language' : outingPilot ? 'helpeat-light-v12-language'
   : staticDemo && !realMode ? 'helpeat-demo-language' : 'helpeat-language'
-const pushInstallationKey = 'helpeat-push-installation'
-const pushOwnerKey = 'helpeat-push-owner'
+const pushInstallationKey = mapValidation ? 'helpeat-map-validation-push-installation' : 'helpeat-push-installation'
+const pushOwnerKey = mapValidation ? 'helpeat-map-validation-push-owner' : 'helpeat-push-owner'
 const demoApi = staticDemo && !realMode ? createDemoApi(localStorage) : null
 let realClient
 let startupPreferences
 let journalHeadRequest
 let recentMealsRequest
 let recentMealsView
+let dailyMapView
+let dailyMapLoad
 const slotIcons = { breakfast: 'sun', lunch: 'sun', dinner: 'moon' }
 const journalIcons = { ...slotIcons, lunch: 'cloche' }
 const pages = { today: 'navToday', outing: 'navOuting', journal: 'navJournal', account: 'navAccount' }
 const state = {
   locale: localStorage.getItem(locationPreference) === 'fr' ? 'fr' : 'vi',
   session: null, preferences: null, preferencesStatus: '', target: null, coordinates: null, position: null, locating: null, locationError: '',
-  daily: null, dailyDetail: null, exclude: [], journal: null, outing: null, outingInput: null, form: null,
+  daily: null, dailyDetail: null, dailyView: 'list', exclude: [], journal: null, outing: null, outingInput: null, form: null,
   outingAccess: 'idle', outingZones: null, outingPending: false, stopOutingWait: null, outingHistory: null, outingError: '',
   loading: '', toastTimer: 0, dailyRequest: 0, notificationLink: null, notificationTarget: false, checkedAt: 0, habits: null,
   push: null, pushSync: null, pushInviteShown: false,
@@ -140,7 +145,7 @@ function renderChrome() {
     + icon('bowl') + '</span><span>Helpeat</span></a><div class="header-actions">'
     + (outingPilot ? '<span class="preview-label">Light V12</span>'
       : state.session?.demo ? '<span class="demo-mode">' + t('demoMode') + '</span>'
-      : state.session?.preview ? '<span class="preview-label">' + t('preview') + '</span>' : '')
+      : state.session?.preview ? '<span class="preview-label">' + t(mapValidation ? 'dailyMapPreview' : 'preview') + '</span>' : '')
     + (signedIn() && !outingPilot ? button('area', state.preferences.zone || (state.coordinates ? t('near') : t('chooseArea')), 'pin', 'location-button')
       : button('language', state.locale === 'fr' ? 'Tiếng Việt' : 'Français', 'language', 'location-button'))
     + '</div></div>'
@@ -289,6 +294,12 @@ function renderRecentMeals() {
   recentMealsView.strip.placeBefore(recommendations)
 }
 
+function recommendationTracking(dish, restaurant, target) {
+  return target ? ' data-recommendation="' + esc(JSON.stringify({
+    date: target.date, slot: target.meal, dish: dish.id, venue: restaurant.id,
+  })) + '"' : ''
+}
+
 function dailySuggestions() {
   const data = state.daily
   if (state.preferencesStatus === 'loading') return empty('clock', t('loading'), '')
@@ -311,15 +322,17 @@ function dailySuggestions() {
   if (data.source === 'pending') return empty('clock', t('dailyPending'), '', button('daily-retry', t('retry'), 'redo'))
   if (!data.suggestions.length) return empty('bowl', t('catalogTitle'), t('empty'),
     realMode ? button('area', t('changeArea'), 'pin') : '')
-  return (data.exhausted ? '<p role="status">' + t('noMoreDishes') + '</p>' : '')
+  const notice = (data.exhausted ? '<p role="status">' + t('noMoreDishes') + '</p>' : '')
     + (data.source === 'fallback' && realMode ? '<p role="status">' + t('classicSuggestions') + '</p>' : '')
-    + '<div class="suggestions">' + data.suggestions.map(dish => {
+  const switcher = dailyMapEnabled && realMode ? '<div class="daily-view-control" role="group" aria-label="'
+    + esc(t('dailyView')) + '">' + ['list', 'map'].map(view => button('daily-' + view,
+    t(view === 'map' ? 'dailyMap' : 'dailyList'), view === 'map' ? 'map' : 'list', 'secondary',
+    'aria-pressed="' + (state.dailyView === view) + '"')).join('') + '</div>' : ''
+  if (switcher && state.dailyView === 'map') return switcher + notice + '<div data-daily-map></div>'
+  return switcher + notice + '<div class="suggestions">' + data.suggestions.map(dish => {
     const first = dish.restaurants[0]
-    const target = data.recommendationTarget
-    const tracking = target ? ' data-recommendation="' + esc(JSON.stringify({
-      date: target.date, slot: target.meal, dish: dish.id, venue: first.id,
-    })) + '"' : ''
-    return '<a class="suggestion" href="#dish/' + esc(dish.id) + '"' + tracking + '>'
+    return '<a class="suggestion" href="#dish/' + esc(dish.id) + '"'
+      + recommendationTracking(dish, first, data.recommendationTarget) + '>'
       + suggestionMedia(dish)
       + '<div class="suggestion-info"><h3>' + esc(name(dish.name)) + '</h3>'
       + '<p class="suggestion-restaurant">' + esc(name(first.name)) + '</p>'
@@ -329,6 +342,68 @@ function dailySuggestions() {
       + (dish.reason ? '<p class="suggestion-reason">' + esc(dish.reason) + '</p>' : '')
       + (realMode && first.score == null ? '<small>' + t('scoreUnavailable') + '</small>' : '') + demoTag() + '</div></a>'
   }).join('') + '</div>'
+}
+
+function setDailyView(view) {
+  if (state.dailyView !== view) {
+    state.dailyView = view
+    render()
+  }
+  main.querySelector('[data-action="daily-' + view + '"]')?.focus({ preventScroll: true })
+}
+
+function dailyMapPhotos(dish) {
+  return dishIllustrations(dish).filter(asset => {
+    const url = new URL(asset.url)
+    if (mapValidation) return url.origin === 'https://ngpcao-spec.github.io'
+      && url.pathname.startsWith('/helpeat-openfreemap-test/assets/') && Boolean(asset.caption)
+    return url.origin === realConfig?.url && url.pathname.startsWith('/storage/v1/object/public/dish-images/')
+      && Boolean(asset.caption)
+  })
+}
+
+function dailyMapCard(dish, restaurant) {
+  const distance = Number.isFinite(restaurant.distanceKm) ? new Intl.NumberFormat(lang(), {
+    style: 'unit', unit: 'kilometer', maximumFractionDigits: 1,
+  }).format(restaurant.distanceKm) : ''
+  return '<div class="daily-map-dish" data-daily-map-dish="' + esc(dish.id) + '">'
+    + dishMedia(dailyMapPhotos(dish), false) + '<div><h3>' + esc(name(dish.name)) + '</h3>'
+    + '<p class="suggestion-restaurant">' + esc(name(restaurant.name)) + '</p>'
+    + reviewRating(restaurant) + (restaurant.price == null && !distance ? '' : '<p class="daily-map-facts">'
+      + (restaurant.price == null ? '' : '<strong>' + esc(priceRange(restaurant)) + '</strong>')
+      + (distance ? '<span>' + icon('near') + esc(distance + ' ' + t('dailyMapDistance')) + '</span>' : '') + '</p>')
+    + '</div></div><div class="daily-map-actions"><a class="button primary" href="#dish/' + esc(dish.id) + '"'
+    + recommendationTracking(dish, restaurant, state.daily.recommendationTarget) + '>' + esc(t('dailyMapDetail')) + '</a>'
+    + (restaurant.maps ? '<a class="button secondary" href="' + esc(restaurant.maps)
+      + '" target="_blank" rel="noopener noreferrer">' + icon('external') + esc(t('dailyMapDirections')) + '</a>' : '') + '</div>'
+}
+
+function renderDailyMap() {
+  const outlet = main.querySelector('[data-daily-map]')
+  if (!outlet) return dailyMapView?.suspend()
+  const suggestions = state.daily.suggestions
+  const { places, missing } = dailyMapPlaces(suggestions)
+  if (!places.length) {
+    dailyMapView?.suspend()
+    outlet.innerHTML = empty('pin', t('dailyMapNoPositions'), '', button('daily-list', t('dailyList'), 'list'))
+    return
+  }
+  if (dailyMapView) {
+    dailyMapView.mount(outlet, { places, missing, suggestions, coordinates: state.coordinates, locale: state.locale })
+    return
+  }
+  outlet.innerHTML = empty('map', t('dailyMapLoading'), '')
+  dailyMapLoad ??= import('./daily-map.mjs').then(({ createDailyMap }) => {
+    dailyMapView = createDailyMap({ t, name, icon, photos: dailyMapPhotos, card: dailyMapCard,
+      onCard: watchRecommendationViews, locate: () => readPosition({ timeout: 8000, maximumAge: 60_000 }),
+    })
+    renderDailyMap()
+  }).catch(() => {
+    dailyMapLoad = null
+    const current = main.querySelector('[data-daily-map]')
+    if (current) current.innerHTML = empty('map', t('dailyMapError'), t('dailyMapErrorHelp'),
+      button('daily-list', t('dailyList'), 'list'))
+  })
 }
 
 function today() {
@@ -958,6 +1033,7 @@ function render() {
   renderChrome()
   if (!signedIn()) {
     main.innerHTML = signIn()
+    if (dailyMapEnabled) dailyMapView?.suspend()
     renderRecentMeals()
     return
   }
@@ -969,6 +1045,7 @@ function render() {
       + button('retry-preferences', t('retry')) + '</section>' : ''
   main.innerHTML = preferencesNotice + page
   renderRecentMeals()
+  if (dailyMapEnabled) renderDailyMap()
   if (screen === 'outing' && main.querySelector('#outing-v12-form')) preloadOutingVideo()
   watchRecommendationViews()
 }
@@ -1468,7 +1545,7 @@ function showPushInvite() {
 }
 
 async function syncPush() {
-  if (!realMode || !signedIn()) return
+  if (mapValidation || !realMode || !signedIn()) return
   if (state.pushSync) return state.pushSync
   state.pushSync = (async () => {
     try {
@@ -1593,6 +1670,7 @@ async function action(element) {
     },
     'select-language': () => savePreferences({ locale }),
     'daily-retry': () => daily(),
+    ...(dailyMapEnabled ? { 'daily-list': () => setDailyView('list'), 'daily-map': () => setDailyView('map') } : {}),
     refresh: () => daily(true),
     'add-current': () => openEditor(),
     'confirm-current': async () => {
@@ -1891,12 +1969,15 @@ function showStartupRetry(message, role) {
 }
 
 async function initialize() {
-  if (realMode && !outingPilot && search.get('mode') === 'pilot') document.querySelector('link[rel="manifest"]').href = './manifest-pilot.webmanifest'
+  if (realMode && !mapValidation && !outingPilot && search.get('mode') === 'pilot') document.querySelector('link[rel="manifest"]').href = './manifest-pilot.webmanifest'
   let callback
   let waiting
   try {
     if (outingPilot && !realMode) throw new Error('outingUnavailable')
-    if (realMode) {
+    if (mapValidation) {
+      const { createMapValidationApi } = await import('./daily-map-validation.mjs')
+      realClient = createMapValidationApi(state.locale)
+    } else if (realMode) {
       const { createRealApi, googleReturn } = await import('./supabase.mjs')
       callback = googleReturn(location.href)
       realClient = createRealApi(realConfig, new URL(location.pathname, location.origin))
