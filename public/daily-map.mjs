@@ -3,7 +3,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './daily-map.css'
 
-const darkStyle = 'https://tiles.openfreemap.org/styles/dark'
+const libertyStyle = 'https://tiles.openfreemap.org/styles/liberty'
 const lngLat = ({ lng, lat }) => [lng, lat]
 const samePosition = (a, b) => a?.lat === b?.lat && a?.lng === b?.lng
 
@@ -189,7 +189,7 @@ export function createDailyMap({ t, name, icon, photos, card, onCard, locate }) 
     loadTimeout()
     try {
       map = new LibreMap({
-        container: canvas, style: darkStyle, attributionControl: false,
+        container: canvas, style: libertyStyle, attributionControl: false,
         center: lngLat(places[0].restaurant.mapPosition), zoom: 14, maxZoom: 19, maxPitch: 0,
         cooperativeGestures: true, dragRotate: false, pitchWithRotate: false,
         locale: {
