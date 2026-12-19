@@ -263,7 +263,7 @@ export function createDailyMap({ t, name, icon, photos, card, onCard, locate }) 
       const changed = suggestions !== update.suggestions
       const newLanguage = locale !== update.locale
       const reattach = root.parentNode !== outlet
-      if (reattach) outlet.append(root)
+      if (reattach) outlet.replaceChildren(root)
       if (changed) {
         suggestions = update.suggestions
         places = update.places
