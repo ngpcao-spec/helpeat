@@ -355,10 +355,10 @@ function setDailyView(view) {
 function dailyMapPhotos(dish) {
   return dishIllustrations(dish).filter(asset => {
     const url = new URL(asset.url)
-    if (mapValidation) return url.origin === 'https://ngpcao-spec.github.io'
-      && url.pathname.startsWith('/helpeat-openfreemap-test/assets/') && Boolean(asset.caption)
-    return url.origin === realConfig?.url && url.pathname.startsWith('/storage/v1/object/public/dish-images/')
-      && Boolean(asset.caption)
+    return Boolean(asset.caption) && (
+      url.origin === realConfig?.url && url.pathname.startsWith('/storage/v1/object/public/dish-images/')
+      || mapValidation && url.origin === 'https://ngpcao-spec.github.io'
+        && url.pathname.startsWith('/helpeat-openfreemap-test/assets/'))
   })
 }
 
@@ -385,6 +385,14 @@ function renderDailyMap() {
   const { places, missing } = dailyMapPlaces(suggestions)
   if (!places.length) {
     dailyMapView?.suspend()
+    if (mapValidation && state.daily.mapAccess !== 'ready') {
+      const signIn = state.daily.mapAccess === 'signInRequired'
+      outlet.innerHTML = empty('pin', t(signIn ? 'dailyMapPreviewSignIn' : 'dailyMapPreviewUnavailable'),
+        t('dailyMapPreviewAccessHelp'), '<div class="action-row"><a class="button secondary" href="/helpeat/#account">'
+        + esc(t('dailyMapPreviewOpen')) + '</a>' + button('daily-retry', t('retry'), 'redo')
+        + button('daily-list', t('dailyList'), 'list') + '</div>')
+      return
+    }
     outlet.innerHTML = empty('pin', t('dailyMapNoPositions'), '', button('daily-list', t('dailyList'), 'list'))
     return
   }
@@ -1976,7 +1984,7 @@ async function initialize() {
     if (outingPilot && !realMode) throw new Error('outingUnavailable')
     if (mapValidation) {
       const { createMapValidationApi } = await import('./daily-map-validation.mjs')
-      realClient = createMapValidationApi(state.locale)
+      realClient = createMapValidationApi(state.locale, realConfig)
     } else if (realMode) {
       const { createRealApi, googleReturn } = await import('./supabase.mjs')
       callback = googleReturn(location.href)

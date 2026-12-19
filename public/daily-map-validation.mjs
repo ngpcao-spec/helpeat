@@ -1,19 +1,18 @@
 import { dailyCandidates, homeCatalog, inArea, selectDailyRestaurant } from './catalog.mjs'
-import { verifiedDailyMapPosition, withDailyMapPositions } from './daily-map-positions.mjs'
+import { withDailyMapPositions } from './daily-map-positions.mjs'
 import { initialTimes, nextMeal, vietnamTime } from './time.mjs'
 
 const zone = 'Nha Trang'
-const revision = 'map-validation-v1'
+const revision = 'map-validation-catalogue-v1'
 const imageRoot = 'https://ngpcao-spec.github.io/helpeat-openfreemap-test/assets/'
 const dish = (id, name, options) => ({ id, name, enabled: true, ...options })
 const illustration = file => ({ imageUrl: imageRoot + file + '.webp', imageSource: 'ai_generated' })
 const restaurant = (id, name, address, placeId, homeScore, homeReviewCount, dishes, specialty) => {
   const maps = new URL('https://www.google.com/maps/dir/')
   maps.search = new URLSearchParams({ api: '1', destination: name + ', ' + address, destination_place_id: placeId })
-  const position = verifiedDailyMapPosition(id, address)
   return {
     id, name, zone, address, venueType: 'street_food', mapsUrl: maps.href, dishes, specialty,
-    homeScore, homeScoreMax: 5, homeReviewCount, latitude: position?.lat, longitude: position?.lng,
+    homeScore, homeScoreMax: 5, homeReviewCount,
   }
 }
 
@@ -64,15 +63,59 @@ const order = [
   ...catalogue.slice(4).flatMap(place => place.dishes.filter(item => item.id !== catalogue[4].dishes[0].id).map(item => item.id)),
 ]
 
-export function createMapValidationApi(locale) {
-  const noPositions = new URLSearchParams(location.search).get('positions') === 'none'
+async function readCatalogue(config) {
+  const session = JSON.parse(localStorage.getItem('helpeat-supabase-auth-v1') ?? 'null')
+  if (typeof session?.access_token !== 'string' || !Number.isFinite(session.expires_at)
+    || session.expires_at <= Date.now() / 1000) return { status: 'signInRequired', restaurants: [] }
+
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 8000)
+  try {
+    const response = await fetch(new URL('/rest/v1/rpc/helpeat_catalog_state', config.url), {
+      method: 'POST', signal: controller.signal, cache: 'no-store',
+      headers: {
+        apikey: config.key, Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ p_revision: null }),
+    })
+    if (response.status === 401 || response.status === 403) return { status: 'signInRequired', restaurants: [] }
+    if (!response.ok) return { status: 'unavailable', restaurants: [] }
+    return { status: 'ready', restaurants: homeCatalog((await response.json()).catalog) }
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
+export function createMapValidationApi(locale, config) {
+  const scenario = new URLSearchParams(location.search)
+  const distinct = scenario.get('scenario') === 'distinct'
+  const missing = scenario.get('positions')
   const metadata = { catalog: 'ready', zones: [zone] }
   let preferences = { locale, zone, times: initialTimes }
+  let catalogueRead
+
+  function readPositions() {
+    catalogueRead ??= readCatalogue(config).catch(() => ({ status: 'unavailable', restaurants: [] })).then(result => {
+      if (result.status !== 'ready') catalogueRead = null
+      return result
+    })
+    return catalogueRead
+  }
 
   async function api(path, method, body = {}) {
-    if (path === 'startup-session' || path === 'session') return {
-      account: { id: 'helpeat-map-validation', preferences }, preview: true, ...metadata,
-      today: vietnamTime().date, upcoming: nextMeal(),
+    if (path === 'startup-session' || path === 'session') {
+      if (path === 'startup-session' && distinct) {
+        const { restaurants } = await readPositions()
+        const catalogueZone = restaurants.find(place => place.id === catalogue[0].id)?.zone
+        if (catalogueZone) {
+          preferences.zone = catalogueZone
+          metadata.zones = [catalogueZone]
+        }
+      }
+      return {
+        account: { id: 'helpeat-map-validation', preferences }, preview: true, ...metadata,
+        today: vietnamTime().date, upcoming: nextMeal(),
+      }
     }
     if (path === 'preferences' && method === 'PUT') return preferences = body
     if (path === 'catalog-status') return metadata
@@ -82,16 +125,29 @@ export function createMapValidationApi(locale) {
     if (path === 'recommendation-views') return { ok: true }
     if (path !== 'today') throw new Error('unexpected')
 
-    const area = inArea(catalogue, body.zone, body.coordinates)
+    const { restaurants, status: mapAccess } = await readPositions()
+    const byVenue = new Map(restaurants.map(place => [place.id, place]))
+    const places = distinct && mapAccess === 'ready' ? restaurants : catalogue.map(place => {
+      const source = byVenue.get(place.id)
+      return source ? { ...place, lat: source.lat, lng: source.lng } : place
+    })
+    const area = inArea(places, body.zone, body.coordinates)
     const candidates = dailyCandidates(area, body.meal, [], body.coordinates, [], Infinity)
-    const result = { status: 'ready', revision, entry: null, hasArea: Boolean(body.zone || body.coordinates), hasCatalog: true }
-    const show = suggestions => noPositions ? suggestions : withDailyMapPositions(suggestions)
+    const result = { status: 'ready', revision, entry: null, hasArea: Boolean(body.zone || body.coordinates), hasCatalog: true, mapAccess }
+    const mapCatalogue = missing === 'partial' ? restaurants.filter(place => place.id !== catalogue.at(-1).id) : restaurants
+    const show = suggestions => missing === 'none' ? suggestions : withDailyMapPositions(suggestions, mapCatalogue)
     if (body.detailId) {
       const match = candidates.find(item => item.id === body.detailId)
       return { ...result, suggestions: show(match ? [selectDailyRestaurant(match, body.restaurantId) ?? match] : []) }
     }
     const byId = new Map(candidates.map(item => [item.id, item]))
-    const eligible = order.filter(id => byId.has(id) && !body.exclude?.includes(id))
+    const seen = new Set()
+    const eligible = (distinct ? candidates.map(item => item.id) : order).filter(id => {
+      const restaurant = byId.get(id)?.restaurants[0]
+      if (!restaurant || body.exclude?.includes(id) || (distinct && seen.has(restaurant.id))) return false
+      if (distinct) seen.add(restaurant.id)
+      return true
+    })
     const exhausted = Boolean(body.refresh && !eligible.length && candidates.length)
     const ids = exhausted ? body.previousIds : eligible.slice(0, 10)
     return { ...result, exhausted, suggestions: show(ids.map(id => byId.get(id)).filter(Boolean)) }

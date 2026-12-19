@@ -17,12 +17,12 @@ const googleTest = googleTestPreview(process.env)
 const mapValidation = process.env.VITE_HELPEAT_DAILY_MAP_PREVIEW === 'true'
 const dailyMap = mapValidation || (realEnabled && !outingPilot && process.env.VITE_HELPEAT_DAILY_MAP === 'true')
 const productionUrl = 'https://ihuztjkblywzjdruusdj.supabase.co'
-if (realEnabled && !/^sb_publishable_[\w-]+$/.test(realKey ?? '')) {
+if ((realEnabled || mapValidation) && !/^sb_publishable_[\w-]+$/.test(realKey ?? '')) {
   throw new Error('A Supabase publishable key is required for an approved real-mode build')
 }
 if (outingPilot && (!realEnabled || googleTest)) throw new Error('The outing pilot requires a real Supabase build')
 if (mapValidation && (realEnabled || googleTest || outingV12)) {
-  throw new Error('The map validation build uses only local fixtures')
+  throw new Error('The map validation build must use only the read-only catalogue preview')
 }
 
 export default defineConfig({
@@ -40,7 +40,7 @@ export default defineConfig({
     __HELPEAT_DAILY_MAP_PREVIEW__: JSON.stringify(mapValidation),
     __HELPEAT_OUTING_V12__: JSON.stringify(outingCatalogueC ? 'production'
       : ['local', 'pilot', 'production'].includes(outingV12) ? outingV12 : null),
-    __HELPEAT_REAL_CONFIG__: JSON.stringify(googleTest?.client ?? (realEnabled ? {
+    __HELPEAT_REAL_CONFIG__: JSON.stringify(googleTest?.client ?? (realEnabled || mapValidation ? {
       url: productionUrl, key: realKey,
       ...(outingPilot ? { outingPilot: true, origin: 'https://ngpcao-spec.github.io' } : {}),
       ...(outingCatalogueC ? { outingCatalogueC: true } : {}),

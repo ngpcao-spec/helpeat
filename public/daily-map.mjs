@@ -19,8 +19,7 @@ export function createDailyMap({ t, name, icon, photos, card, onCard, locate }) 
     + '<button type="button" class="button secondary" data-action="daily-list"></button></div></div></div>'
     + '<div class="daily-map-credits"><a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a>'
     + '<span>·</span><a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a>'
-    + '<span>·</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>'
-    + '<span>·</span><a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener noreferrer">Overture Maps · Meta</a></div>'
+    + '<span>·</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></div>'
     + '<p class="daily-map-notice" hidden></p><p class="daily-map-location" role="status" hidden></p>'
     + '<section class="daily-map-selection"><div class="daily-map-dish-choice"></div><div class="daily-map-card"></div></section>'
   const find = selector => root.querySelector(selector)
@@ -141,8 +140,7 @@ export function createDailyMap({ t, name, icon, photos, card, onCard, locate }) 
   }
 
   function pinLabel({ restaurant, dishes }) {
-    const precision = restaurant.mapPosition.precision === 'address' ? ' · ' + t('dailyMapBuilding') : ''
-    return name(restaurant.name) + precision + ' · ' + dishes.map(dish => name(dish.name)).join(', ')
+    return name(restaurant.name) + ' · ' + dishes.map(dish => name(dish.name)).join(', ')
   }
 
   function clearPins() {

@@ -1,20 +1,29 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { dailyMapPlaces, verifiedDailyMapPosition } from '../public/daily-map-positions.mjs'
+import { dailyMapPlaces, withDailyMapPositions } from '../public/daily-map-positions.mjs'
 import { createRealApi } from '../public/supabase.mjs'
 
-const venue = '79141498-9ff5-4d2f-af60-c66446566346'
-const address = 'Chung cư 09, Nguyễn Thiện Thuật, Nha Trang, Khánh Hòa 650000, Việt Nam'
-const recognized = verifiedDailyMapPosition(venue, address)
+const venue = 'future-venue'
+const address = 'Same address in the test catalogue'
+const recognized = { lat: 12.24, lng: 109.18 }
 const meal = (id, primary, alternate) => ({ id, restaurants: [{ id: primary, mapPosition: primary === venue ? recognized : null },
   ...(alternate ? [{ id: alternate, mapPosition: recognized }] : [])] })
 
-test('a verified map position requires the establishment ID and the same published address', () => {
-  assert.equal(recognized.precision, 'address')
-  assert.equal(recognized.sourceId, 'd7a8c92f-fb34-438f-8c69-8ce098b2ebab')
-  assert.deepEqual(verifiedDailyMapPosition(venue, ' ' + address.normalize('NFD') + ' '), recognized)
-  assert.equal(verifiedDailyMapPosition(venue, address.replace('09', '19')), null)
-  assert.equal(verifiedDailyMapPosition('different-establishment', address), null)
+test('only finite in-range catalogue coordinates for the selected establishment can be plotted', () => {
+  const suggestions = ['bad-latitude', 'bad-longitude', 'missing', 'different-establishment', venue].map(id => ({
+    id, restaurants: [{ id, address }],
+  }))
+  const result = withDailyMapPositions(suggestions, [
+    { id: 'bad-latitude', lat: 91, lng: 80 },
+    { id: 'bad-longitude', lat: 0, lng: '12' },
+    { id: 'missing', lat: null, lng: 2 },
+    { id: venue, ...recognized },
+  ])
+  assert.deepEqual(result.slice(0, 4), suggestions.slice(0, 4))
+  assert.deepEqual(result[4].restaurants[0].mapPosition, recognized)
+  assert.equal(suggestions[4].restaurants[0].mapPosition, undefined)
+  assert.deepEqual(withDailyMapPositions(suggestions, [{ id: venue, lat: 0, lng: 0 }])[4]
+    .restaurants[0].mapPosition, { lat: 0, lng: 0 })
 })
 
 test('only primary addresses from the current recommendations get markers', () => {
@@ -27,14 +36,27 @@ test('only primary addresses from the current recommendations get markers', () =
   assert.deepEqual(dailyMapPlaces([withoutPosition]), { places: [], missing: 1 })
 })
 
-test('normal Daily hydration preserves AI picks and the existing distance while passing independent positions', async () => {
+test('ten distinct future restaurants get a marker without consulting a fixed list or including other venues', () => {
+  const restaurants = Array.from({ length: 11 }, (_, index) => ({ id: 'catalogue-' + index,
+    lat: 12.24 + index / 1000, lng: 109.18 }))
+  const recommendations = restaurants.slice(0, 10).reverse().map(({ id }) => ({
+    id: 'dish-' + id, restaurants: [{ id, address }],
+  }))
+  const results = dailyMapPlaces(withDailyMapPositions(recommendations, restaurants))
+  assert.equal(results.places.length, 10)
+  assert.deepEqual(results.places.map(place => place.restaurant.id), recommendations.map(dish => dish.restaurants[0].id))
+  assert.equal(results.missing, 0)
+})
+
+test('normal Daily hydration preserves AI picks, score, price and distance while passing catalogue positions', async () => {
   const dishes = [{ id: 'quang', name: 'Mì Quảng', enabled: true }, { id: 'rice', name: 'Cơm gà', enabled: true }]
   const source = {
     source: 'HOME Reviews', version: 1, restaurants: [
       { id: venue, name: 'Cảm Động', venueType: 'street_food', zone: 'Nha Trang',
-        address, latitude: 12.24, longitude: 109.18, dishes },
+        address, latitude: 12.24, longitude: 109.18, homeScore: 4.5, homeScoreMax: 5, homeReviewCount: 12,
+        dishes: dishes.map(dish => ({ ...dish, priceVnd: 45000 })) },
       { id: 'unverified', name: 'Autre adresse', venueType: 'street_food', zone: 'Nha Trang',
-        address, latitude: 12.24, longitude: 109.19, dishes, mapPosition: recognized },
+        address, latitude: 12.24, longitude: null, dishes, mapPosition: recognized },
     ],
   }
   const recommendations = [
@@ -43,9 +65,14 @@ test('normal Daily hydration preserves AI picks and the existing distance while 
   ]
   const builder = { select: () => builder, eq: () => builder, maybeSingle: async () => ({ data: null }) }
   const calls = []
+  const catalogReads = []
   const client = {
     from: () => builder,
-    rpc: async name => ({ data: name === 'helpeat_catalog_state' ? { revision: 'test', catalog: source } : [] }),
+    rpc: async (name, params) => {
+      if (name !== 'helpeat_catalog_state') return { data: [] }
+      catalogReads.push(params)
+      return { data: { revision: 'test', catalog: params.p_revision === 'test' ? null : source } }
+    },
     functions: { invoke: async name => {
       calls.push(name)
       return { data: { state: 'ai', recommendations, catalogueRevision: 'test' } }
@@ -60,8 +87,13 @@ test('normal Daily hydration preserves AI picks and the existing distance while 
   assert.equal(primary[0].mapPosition, undefined)
   assert.deepEqual(primary[1].mapPosition, recognized)
   assert.equal(primary[1].distanceKm, 0)
+  assert.equal(primary[1].score, 4.5)
+  assert.equal(primary[1].reviewCount, 12)
+  assert.equal(primary[1].price, 45000)
   assert.equal(primary[1].lat, undefined)
+  assert.deepEqual(catalogReads, [{ p_revision: null }])
   const detail = await api('today', 'POST', { ...body, detailId: 'quang', restaurantId: venue })
   assert.deepEqual(detail.suggestions[0].restaurants[0].mapPosition, recognized)
+  assert.deepEqual(catalogReads, [{ p_revision: null }, { p_revision: 'test' }])
   assert.deepEqual(calls, ['helpeat-daily'])
 })

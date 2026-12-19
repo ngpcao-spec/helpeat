@@ -268,7 +268,7 @@ export function createRealApi(config, base, client = createClient(config.url, co
       const response = { status, revision, entry: row ? mapMeal(row) : null, suggestions: [],
         hasArea: Boolean(body.zone || body.coordinates), hasCatalog: restaurants.length > 0 }
       const show = (suggestions, properties) => ({ ...response, ...properties,
-        suggestions: dailyMapEnabled ? withDailyMapPositions(suggestions) : suggestions })
+        suggestions: dailyMapEnabled ? withDailyMapPositions(suggestions, area) : suggestions })
       if (!area.length) return response
       if (body.detailId) {
         const places = area.map(place => ({ ...place, dishes: place.dishes.filter(dish => dish.id === body.detailId) }))
