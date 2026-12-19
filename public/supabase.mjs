@@ -1,8 +1,10 @@
 import { createClient } from '@supabase/supabase-js'
 import { dailyCandidates, dailyRecommendationLimit, dailyRecommendationVersion, groupCandidates, homeCatalog, inArea, label, normalize, selectDailyRestaurant } from './catalog.mjs'
+import { withDailyMapPositions } from './daily-map-positions.mjs'
 import { initialTimes, isDate, mealServiceTime, nextMeal, vietnamTime } from './time.mjs'
 
 const storageKey = 'helpeat-supabase-auth-v1'
+const dailyMapEnabled = typeof __HELPEAT_DAILY_MAP__ === 'undefined' || __HELPEAT_DAILY_MAP__
 const moveDate = (date, shift) => new Date(Date.parse(date) + shift * 86_400_000).toISOString().slice(0, 10)
 const columns = 'meal_date,meal_slot,status,helpeat_meal_items(position,name)'
 const publicErrors = new Set(['alreadyConfirmed', 'invalid', 'signInRequired'])
@@ -265,12 +267,14 @@ export function createRealApi(config, base, client = createClient(config.url, co
       let area = inArea(restaurants, body.zone, body.coordinates)
       const response = { status, revision, entry: row ? mapMeal(row) : null, suggestions: [],
         hasArea: Boolean(body.zone || body.coordinates), hasCatalog: restaurants.length > 0 }
+      const show = (suggestions, properties) => ({ ...response, ...properties,
+        suggestions: dailyMapEnabled ? withDailyMapPositions(suggestions) : suggestions })
       if (!area.length) return response
       if (body.detailId) {
         const places = area.map(place => ({ ...place, dishes: place.dishes.filter(dish => dish.id === body.detailId) }))
         const suggestions = dailyCandidates(places, body.meal, [], body.coordinates, [], Infinity, mealServiceTime(body))
           .map(dish => selectDailyRestaurant(dish, body.restaurantId) ?? dish)
-        return { ...response, suggestions }
+        return show(suggestions)
       }
       const [habits, selection] = await Promise.all([
         client.rpc('helpeat_habits'),
@@ -297,15 +301,15 @@ export function createRealApi(config, base, client = createClient(config.url, co
           if (dish) suggestions.set(pick.dish_id, { ...dish, reason: pick.reason })
           if (suggestions.size === dailyRecommendationLimit) break
         }
-        if (suggestions.size) return { ...response, source: 'ai', aiId: result.id, suggestions: [...suggestions.values()] }
+        if (suggestions.size) return show([...suggestions.values()], { source: 'ai', aiId: result.id })
       }
       const fresh = eligible.filter(dish => !body.exclude?.includes(dish.id))
       if (body.refresh && (result?.state === 'exhausted' || (!fresh.length && eligible.length))) {
-        return { ...response, source: 'fallback', exhausted: true, preserveAI: result?.state === 'exhausted',
-          suggestions: [...new Set(body.previousIds ?? [])].filter(id => byId.has(id)).slice(0, dailyRecommendationLimit)
-            .map(id => selectDailyRestaurant(byId.get(id), body.previousRestaurants?.[id]) ?? byId.get(id)) }
+        const suggestions = [...new Set(body.previousIds ?? [])].filter(id => byId.has(id)).slice(0, dailyRecommendationLimit)
+          .map(id => selectDailyRestaurant(byId.get(id), body.previousRestaurants?.[id]) ?? byId.get(id))
+        return show(suggestions, { source: 'fallback', exhausted: true, preserveAI: result?.state === 'exhausted' })
       }
-      return { ...response, source: 'fallback', suggestions: (fresh.length ? fresh : eligible).slice(0, dailyRecommendationLimit) }
+      return show((fresh.length ? fresh : eligible).slice(0, dailyRecommendationLimit), { source: 'fallback' })
     }
     if (path === 'outing') {
       const { status, restaurants } = await getCatalog()

@@ -1,9 +1,7 @@
 import { restaurantHoursAt } from './time.mjs'
-import { verifiedDailyMapPosition } from './daily-map-positions.mjs'
 
 const meals = new Set(['breakfast', 'lunch', 'dinner'])
 const key = /^[a-zA-Z0-9_-]{1,96}$/
-const dailyMapCoordinates = typeof __HELPEAT_DAILY_MAP__ === 'undefined' || __HELPEAT_DAILY_MAP__
 
 export const dailyRecommendationLimit = 10
 export const dailyCandidateLimit = 120
@@ -284,11 +282,7 @@ export function dailyCandidates(restaurants, meal, history, coordinates, exclude
       id: dish.id, name: dish.name, family: dish.family, image: recommendedDish.image, imageSource: recommendedDish.imageSource,
       imageReference: recommendedDish.imageReference ?? null,
       mainDishImage: restaurant.mainDishImage,
-      restaurants: places.map(({ restaurant, dish }) => {
-        const result = publicRestaurant(restaurant, dish, coordinates)
-        const position = dailyMapCoordinates && verifiedDailyMapPosition(restaurant.id, restaurant.address)
-        return position ? { ...result, mapPosition: position } : result
-      }),
+      restaurants: places.map(place => publicRestaurant(place.restaurant, place.dish, coordinates)),
       score: score + Math.min(habit, 8) + (habit === 0 ? 2 : 0),
       familiar: habit > 0,
       near: distance(coordinates, restaurant) < 3,

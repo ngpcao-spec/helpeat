@@ -1,5 +1,5 @@
 import { dailyCandidates, homeCatalog, inArea, selectDailyRestaurant } from './catalog.mjs'
-import { verifiedDailyMapPosition } from './daily-map-positions.mjs'
+import { verifiedDailyMapPosition, withDailyMapPositions } from './daily-map-positions.mjs'
 import { initialTimes, nextMeal, vietnamTime } from './time.mjs'
 
 const zone = 'Nha Trang'
@@ -84,19 +84,17 @@ export function createMapValidationApi(locale) {
 
     const area = inArea(catalogue, body.zone, body.coordinates)
     const candidates = dailyCandidates(area, body.meal, [], body.coordinates, [], Infinity)
-    if (noPositions) {
-      for (const candidate of candidates) for (const place of candidate.restaurants) delete place.mapPosition
-    }
     const result = { status: 'ready', revision, entry: null, hasArea: Boolean(body.zone || body.coordinates), hasCatalog: true }
+    const show = suggestions => noPositions ? suggestions : withDailyMapPositions(suggestions)
     if (body.detailId) {
       const match = candidates.find(item => item.id === body.detailId)
-      return { ...result, suggestions: match ? [selectDailyRestaurant(match, body.restaurantId) ?? match] : [] }
+      return { ...result, suggestions: show(match ? [selectDailyRestaurant(match, body.restaurantId) ?? match] : []) }
     }
     const byId = new Map(candidates.map(item => [item.id, item]))
     const eligible = order.filter(id => byId.has(id) && !body.exclude?.includes(id))
     const exhausted = Boolean(body.refresh && !eligible.length && candidates.length)
     const ids = exhausted ? body.previousIds : eligible.slice(0, 10)
-    return { ...result, exhausted, suggestions: ids.map(id => byId.get(id)).filter(Boolean) }
+    return { ...result, exhausted, suggestions: show(ids.map(id => byId.get(id)).filter(Boolean)) }
   }
 
   return { api, watch() {} }

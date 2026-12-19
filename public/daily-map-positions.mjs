@@ -32,6 +32,14 @@ export function verifiedDailyMapPosition(id, address) {
   return addressKey(checkedAddress) === addressKey(address) ? { lat, lng, sourceId, precision } : null
 }
 
+export function withDailyMapPositions(suggestions) {
+  return suggestions.map(dish => {
+    const [primary, ...alternates] = dish.restaurants
+    const mapPosition = verifiedDailyMapPosition(primary?.id, primary?.address)
+    return mapPosition ? { ...dish, restaurants: [{ ...primary, mapPosition }, ...alternates] } : dish
+  })
+}
+
 export function dailyMapPlaces(suggestions) {
   const groups = new Map()
   for (const dish of suggestions) {

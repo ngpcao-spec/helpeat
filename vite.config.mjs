@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { copyFile, readFile, readdir, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
@@ -52,6 +52,11 @@ export default defineConfig({
     apply: 'build',
     async closeBundle() {
       await Promise.all(pwaAssets.map(file => copyFile(resolve(root, file), resolve(outDir, file))))
+      if (dailyMap) {
+        const licenses = resolve(outDir, 'licenses')
+        await mkdir(licenses, { recursive: true })
+        await copyFile(resolve(root, '../node_modules/maplibre-gl/LICENSE.txt'), resolve(licenses, 'MapLibre-GL-JS.txt'))
+      }
       if (googleTest || outingPilot || mapValidation) {
         const file = resolve(outDir, 'manifest.webmanifest')
         const manifest = JSON.parse(await readFile(file, 'utf8'))
@@ -80,7 +85,7 @@ export default defineConfig({
       const worker = template.replace("const release = 'source'", "const release = '" + release + "'")
         .replace(/const assetFiles = \[[\s\S]*?\]\r?\n/,
           'const assetFiles = ' + JSON.stringify(files.filter(file => !file.endsWith('.mp4')
-            && !/^assets\/(?:daily-map-|maplibre-gl-)(?!validation-)/.test(file))) + '\n')
+            && !file.startsWith('licenses/') && !/^assets\/(?:daily-map-|maplibre-gl-)(?!validation-)/.test(file))) + '\n')
         .replace(/const mediaFiles = \[[\s\S]*?\]\r?\n/,
           'const mediaFiles = ' + JSON.stringify(files.filter(file => file.endsWith('.mp4'))) + '\n')
       await writeFile(resolve(outDir, 'sw.js'), worker)
