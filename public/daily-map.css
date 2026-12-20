@@ -106,7 +106,7 @@
   background: #30261c;
   color: var(--ink);
   font-weight: 750;
-  transform: translateX(var(--pin-shift, 0));
+  transform: translate(var(--pin-shift, 0), var(--pin-rise, 0));
   box-shadow: 0 2px 8px #0008;
   pointer-events: auto;
 }

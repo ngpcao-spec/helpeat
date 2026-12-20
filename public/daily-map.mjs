@@ -8,7 +8,7 @@ const lngLat = ({ lng, lat }) => [lng, lat]
 const samePosition = (a, b) => a?.lat === b?.lat && a?.lng === b?.lng
 
 export function createRestaurantMap({ t, name, icon, photos, card, onCard, locate, listAction,
-  selectMessage = 'dailyMapSelect', keepSelection = true }) {
+  selectMessage = 'dailyMapSelect', keepSelection = true, stackPins = false }) {
   setWorkerUrl(workerUrl)
   const root = document.createElement('div')
   root.className = 'daily-map'
@@ -83,18 +83,29 @@ export function createRestaurantMap({ t, name, icon, photos, card, onCard, locat
     const reserve = pins.values().next().value.button.offsetWidth + 4
     const margin = reserve / 2
     const width = canvas.clientWidth
+    const rows = stackPins ? [0, -reserve, -2 * reserve, -3 * reserve] : [0]
     for (const { group, element } of pins.values()) {
       const { x, y } = map.project(lngLat(group.restaurant.mapPosition))
-      const row = occupied.filter(point => Math.abs(y - point.y) < reserve)
-      const offsets = [0, ...row.flatMap(point => [
-        Math.floor(point.x - x - reserve), Math.ceil(point.x - x + reserve),
-      ])].sort((a, b) => Math.abs(a) - Math.abs(b))
-      const shift = offsets.find(offset => x + offset >= margin && x + offset <= width - margin
-        && row.every(point => Math.abs(x + offset - point.x) >= reserve)) ?? 0
-      occupied.push({ x: x + shift, y })
+      let shift = 0
+      let rise = 0
+      for (const rowOffset of rows) {
+        if (rowOffset && y + rowOffset < reserve + 10) continue
+        const row = occupied.filter(point => Math.abs(y + rowOffset - point.y) < reserve)
+        const offsets = [0, ...row.flatMap(point => [
+          Math.floor(point.x - x - reserve), Math.ceil(point.x - x + reserve),
+        ])].sort((a, b) => Math.abs(a) - Math.abs(b))
+        const available = offsets.find(offset => x + offset >= margin && x + offset <= width - margin
+          && row.every(point => Math.abs(x + offset - point.x) >= reserve))
+        if (available === undefined) continue
+        shift = available
+        rise = rowOffset
+        break
+      }
+      occupied.push({ x: x + shift, y: y + rise })
       element.style.setProperty('--pin-shift', shift + 'px')
-      element.style.setProperty('--pin-stem', Math.hypot(10, shift) + 'px')
-      element.style.setProperty('--pin-angle', Math.atan2(shift, 10) + 'rad')
+      element.style.setProperty('--pin-rise', rise + 'px')
+      element.style.setProperty('--pin-stem', Math.hypot(10 - rise, shift) + 'px')
+      element.style.setProperty('--pin-angle', Math.atan2(shift, 10 - rise) + 'rad')
     }
   }
 
