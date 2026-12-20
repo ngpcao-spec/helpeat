@@ -195,7 +195,7 @@ export function catalogClient(url, token) {
   }
 }
 
-function distance(coordinates, restaurant) {
+export function distance(coordinates, restaurant) {
   if (!coordinates || restaurant.lat == null || restaurant.lng == null) return Infinity
   const radians = Math.PI / 180
   const { lat, lng } = coordinates

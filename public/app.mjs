@@ -1,5 +1,5 @@
-import { dailyCandidateLimit, dishIllustrations } from './catalog.mjs'
-import { dailyMapPlaces } from './daily-map-positions.mjs'
+import { dailyCandidateLimit, dishIllustrations, distance } from './catalog.mjs'
+import { dailyMapPlaces, outingMapPlaces } from './daily-map-positions.mjs'
 import { icon } from './icons.mjs'
 import { outingSpecialties, outingWaitMessages, slots, translations } from './copy.mjs'
 import { createDemoApi, samplePhoto, staticDemo } from './demo.mjs'
@@ -23,6 +23,7 @@ const outingMode = typeof __HELPEAT_OUTING_V12__ === 'undefined' ? null : __HELP
 const outingPilot = outingMode === 'pilot'
 const mapValidation = typeof __HELPEAT_DAILY_MAP_PREVIEW__ !== 'undefined' && __HELPEAT_DAILY_MAP_PREVIEW__
 const dailyMapEnabled = typeof __HELPEAT_DAILY_MAP__ !== 'undefined' && __HELPEAT_DAILY_MAP__
+const outingMapEnabled = typeof __HELPEAT_OUTING_MAP__ !== 'undefined' && __HELPEAT_OUTING_MAP__
 const realMode = mapValidation || Boolean(realConfig && (outingPilot || search.get('mode') !== 'demo'))
 const localOuting = outingMode === 'local' && ['localhost', '127.0.0.1'].includes(location.hostname)
 const productionOuting = outingMode === 'production' && realMode
@@ -38,8 +39,6 @@ let startupPreferences
 let journalHeadRequest
 let recentMealsRequest
 let recentMealsView
-let dailyMapView
-let dailyMapLoad
 const slotIcons = { breakfast: 'sun', lunch: 'sun', dinner: 'moon' }
 const journalIcons = { ...slotIcons, lunch: 'cloche' }
 const pages = { today: 'navToday', outing: 'navOuting', journal: 'navJournal', account: 'navAccount' }
@@ -48,6 +47,7 @@ const state = {
   session: null, preferences: null, preferencesStatus: '', target: null, coordinates: null, position: null, locating: null, locationError: '',
   daily: null, dailyDetail: null, dailyView: 'list', exclude: [], journal: null, outing: null, outingInput: null, form: null,
   outingAccess: 'idle', outingZones: null, outingPending: false, stopOutingWait: null, outingHistory: null, outingError: '',
+  outingView: 'list', outingDetail: false, outingCoordinates: null,
   loading: '', toastTimer: 0, dailyRequest: 0, notificationLink: null, notificationTarget: false, checkedAt: 0, habits: null,
   push: null, pushSync: null, pushInviteShown: false,
   recommendationOrigin: null,
@@ -230,7 +230,7 @@ function handleDishImageError({ target: image }) {
     } else image.remove()
     return
   }
-  if (image.matches?.('.dish-detail-restaurant-photo')) {
+  if (image.matches?.('.dish-detail-restaurant-photo, .outing-map-photo')) {
     image.remove()
     return
   }
@@ -324,10 +324,7 @@ function dailySuggestions() {
     realMode ? button('area', t('changeArea'), 'pin') : '')
   const notice = (data.exhausted ? '<p role="status">' + t('noMoreDishes') + '</p>' : '')
     + (data.source === 'fallback' && realMode ? '<p role="status">' + t('classicSuggestions') + '</p>' : '')
-  const switcher = dailyMapEnabled && realMode ? '<div class="daily-view-control" role="group" aria-label="'
-    + esc(t('dailyView')) + '">' + ['list', 'map'].map(view => button('daily-' + view,
-    t(view === 'map' ? 'dailyMap' : 'dailyList'), view === 'map' ? 'map' : 'list', 'secondary',
-    'aria-pressed="' + (state.dailyView === view) + '"')).join('') + '</div>' : ''
+  const switcher = dailyMapEnabled && realMode ? restaurantViewControl('daily', state.dailyView, 'dailyView') : ''
   if (switcher && state.dailyView === 'map') return switcher + notice + '<div data-daily-map></div>'
   return switcher + notice + '<div class="suggestions">' + data.suggestions.map(dish => {
     const first = dish.restaurants[0]
@@ -352,6 +349,12 @@ function setDailyView(view) {
   main.querySelector('[data-action="daily-' + view + '"]')?.focus({ preventScroll: true })
 }
 
+function restaurantViewControl(prefix, selected, label) {
+  return '<div class="daily-view-control" data-' + prefix + '-view role="group" aria-label="' + esc(t(label)) + '">'
+    + ['list', 'map'].map(view => button(prefix + '-' + view, t(view === 'map' ? 'dailyMap' : 'dailyList'),
+      view, 'secondary', 'aria-pressed="' + (selected === view) + '"')).join('') + '</div>'
+}
+
 function dailyMapPhotos(dish) {
   return dishIllustrations(dish).filter(asset => {
     const url = new URL(asset.url)
@@ -374,9 +377,41 @@ function dailyMapCard(dish, restaurant) {
       + (distance ? '<span>' + icon('near') + esc(distance + ' ' + t('dailyMapDistance')) + '</span>' : '') + '</p>')
     + '</div></div><div class="daily-map-actions"><a class="button primary" href="#dish/' + esc(dish.id) + '"'
     + recommendationTracking(dish, restaurant, state.daily.recommendationTarget) + '>' + esc(t('dailyMapDetail')) + '</a>'
-    + (restaurant.maps ? '<a class="button secondary" href="' + esc(restaurant.maps)
-      + '" target="_blank" rel="noopener noreferrer">' + icon('external') + esc(t('dailyMapDirections')) + '</a>' : '') + '</div>'
+    + mapDirectionsButton(restaurant.maps) + '</div>'
 }
+
+function mapDirectionsButton(maps) {
+  return maps ? '<a class="button secondary" href="' + esc(maps)
+    + '" target="_blank" rel="noopener noreferrer">' + icon('external') + esc(t('dailyMapDirections')) + '</a>' : ''
+}
+
+function mapOutlet(selector, options, refresh) {
+  let view
+  let loading
+  return {
+    mount(outlet, update) {
+      if (view) return view.mount(outlet, update)
+      outlet.innerHTML = empty('map', t('dailyMapLoading'), '')
+      loading ??= import('./daily-map.mjs').then(({ createRestaurantMap }) => {
+        view = createRestaurantMap({ t, icon, locate: () => readPosition({ timeout: 8000, maximumAge: 60_000 }),
+          ...options })
+        refresh()
+      }).catch(() => {
+        loading = null
+        const current = main.querySelector(selector)
+        if (current) current.innerHTML = empty('map', t('dailyMapError'), t('dailyMapErrorHelp'),
+          button(options.listAction, t('dailyList'), 'list'))
+      })
+    },
+    suspend() { view?.suspend() },
+  }
+}
+
+const dailyMapView = dailyMapEnabled ? mapOutlet('[data-daily-map]', {
+  name, photos: ({ dishes }) => dishes.flatMap(dish => dailyMapPhotos(dish).map(image => image.url)),
+  card: (_restaurant, dish) => dailyMapCard(dish, dish.restaurants[0]),
+  onCard: watchRecommendationViews, listAction: 'daily-list',
+}, renderDailyMap) : null
 
 function renderDailyMap() {
   const outlet = main.querySelector('[data-daily-map]')
@@ -396,22 +431,7 @@ function renderDailyMap() {
     outlet.innerHTML = empty('pin', t('dailyMapNoPositions'), '', button('daily-list', t('dailyList'), 'list'))
     return
   }
-  if (dailyMapView) {
-    dailyMapView.mount(outlet, { places, missing, suggestions, coordinates: state.coordinates, locale: state.locale })
-    return
-  }
-  outlet.innerHTML = empty('map', t('dailyMapLoading'), '')
-  dailyMapLoad ??= import('./daily-map.mjs').then(({ createDailyMap }) => {
-    dailyMapView = createDailyMap({ t, name, icon, photos: dailyMapPhotos, card: dailyMapCard,
-      onCard: watchRecommendationViews, locate: () => readPosition({ timeout: 8000, maximumAge: 60_000 }),
-    })
-    renderDailyMap()
-  }).catch(() => {
-    dailyMapLoad = null
-    const current = main.querySelector('[data-daily-map]')
-    if (current) current.innerHTML = empty('map', t('dailyMapError'), t('dailyMapErrorHelp'),
-      button('daily-list', t('dailyList'), 'list'))
-  })
+  dailyMapView.mount(outlet, { places, missing, suggestions, coordinates: state.coordinates, locale: state.locale })
 }
 
 function today() {
@@ -686,6 +706,17 @@ function reviewRating({ score, scoreMax, reviewCount }) {
     + '<small>HOME Reviews · ' + esc(reviewCount) + ' ' + t('outingReportReviews') + '</small></div>'
 }
 
+function outingDirectionsUrl(place) {
+  const destination = place.coordinates ? place.coordinates.latitude + ',' + place.coordinates.longitude
+    : [place.name, place.address].filter(Boolean).join(', ')
+  if (!destination) return ''
+  const maps = new URL('https://www.google.com/maps/dir/')
+  maps.searchParams.set('api', '1')
+  maps.searchParams.set('destination', destination)
+  if (place.placeId) maps.searchParams.set('destination_place_id', place.placeId)
+  return maps.href
+}
+
 function outingV12Card(place) {
   const distance = place.distanceKm == null ? '' : new Intl.NumberFormat(lang(), {
     style: 'unit', unit: 'kilometer', maximumFractionDigits: 1,
@@ -701,13 +732,10 @@ function outingV12Card(place) {
   const scheduledOpen = place.opening === 'scheduled_open'
   const hoursLabel = icon('clock') + '<span class="' + (scheduledOpen ? 'outing-scheduled-open' : '') + '">'
     + t(scheduledOpen ? 'outingScheduledOpen' : 'outingHoursUnknown') + '</span>'
-  const destination = place.coordinates ? place.coordinates.latitude + ',' + place.coordinates.longitude
-    : [place.name, place.address].filter(Boolean).join(', ')
-  const maps = new URL('https://www.google.com/maps/dir/')
-  maps.searchParams.set('api', '1')
-  maps.searchParams.set('destination', destination)
-  if (place.placeId) maps.searchParams.set('destination_place_id', place.placeId)
-  return '<article class="outing-restaurant"><div class="outing-cover' + (place.photo ? ' has-photo' : '') + '">'
+  const maps = outingDirectionsUrl(place)
+  return '<article class="outing-restaurant"'
+    + (outingMapEnabled ? ' id="outing-restaurant-' + esc(place.id) + '"' : '')
+    + '><div class="outing-cover' + (place.photo ? ' has-photo' : '') + '">'
     + (place.photo ? '<img class="outing-photo" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'
       + esc(place.photo) + '" alt="">' : '') + '<h3>' + esc(place.name) + '</h3></div>'
     + '<div class="outing-card-body"><div class="outing-overview"><div class="outing-overview-top">'
@@ -715,7 +743,7 @@ function outingV12Card(place) {
     + '<div class="outing-location">'
     + (distance ? '<p>' + icon('pin') + '<strong>' + esc(distance) + '</strong></p>' : '')
     + (place.address ? '<p>' + icon('map') + '<span>' + esc(place.address) + '</span></p>' : '')
-    + (destination ? '<div class="outing-directions">' + restaurantDirections(maps.href, t('outingDirections')) + '</div>' : '')
+    + (maps ? '<div class="outing-directions">' + restaurantDirections(maps, t('outingDirections')) + '</div>' : '')
     + '</div></div><div class="outing-overview-bottom">'
     + (specialties.length ? '<p>' + icon('utensils') + '<span>' + t('specialty') + ' · '
       + esc(specialties.join(', ')) + '</span></p>' : '')
@@ -745,6 +773,63 @@ function outingV12Card(place) {
     + '</div></article>'
 }
 
+function outingMapCard(place, _dish, coordinates) {
+  const km = place.distanceKm ?? distance(coordinates, place.mapPosition)
+  const distanceLabel = Number.isFinite(km) && km >= 0 ? new Intl.NumberFormat(lang(), {
+    style: 'unit', unit: 'kilometer', maximumFractionDigits: 1,
+  }).format(km) : ''
+  const budget = place.budgetPerPersonVnd ?? realClient?.catalogueBudget?.(place.id)
+  const budgetLabel = Number.isFinite(budget) && budget > 0 ? t('outingMapBudget').replace('{price}', price(budget)) : ''
+  const rating = reviewRating(place) || '<small>' + esc(place.reviewCount > 0
+    ? 'HOME Reviews · ' + place.reviewCount + ' ' + t('outingReportReviews') : t('scoreUnavailable')) + '</small>'
+  return '<div class="daily-map-dish outing-map-restaurant" data-outing-map-restaurant="' + esc(place.id) + '">'
+    + (place.photo ? '<img class="outing-map-photo" src="' + esc(place.photo)
+      + '" alt="" decoding="async" referrerpolicy="no-referrer">' : '')
+    + '<div><h3>' + esc(place.name) + '</h3>' + rating
+    + (place.address ? '<p class="outing-map-address">' + icon('pin') + '<span>' + esc(place.address) + '</span></p>' : '')
+    + (distanceLabel || budgetLabel ? '<p class="daily-map-facts">'
+      + (distanceLabel ? '<span>' + icon('near') + esc(distanceLabel + ' ' + t('dailyMapDistance')) + '</span>' : '')
+      + (budgetLabel ? '<strong>' + esc(budgetLabel) + '</strong>' : '') + '</p>' : '')
+    + '</div></div><div class="daily-map-actions">'
+    + button('outing-map-detail', t('dailyMapDetail'), '', 'primary', 'data-id="' + esc(place.id) + '"')
+    + mapDirectionsButton(outingDirectionsUrl(place)) + '</div>'
+}
+
+const outingMapView = outingMapEnabled ? mapOutlet('[data-outing-map]', {
+  name: value => value, photos: ({ restaurant }) => restaurant.photo ? [restaurant.photo] : [],
+  card: outingMapCard, listAction: 'outing-list', selectMessage: 'outingMapSelect', keepSelection: false,
+}, renderOutingMap) : null
+
+function renderOutingMap() {
+  const outlet = main.querySelector('[data-outing-map]')
+  if (!outlet) return outingMapView?.suspend()
+  const pages = state.outingHistory.pages
+  const { places, missing } = outingMapPlaces(pages)
+  if (!places.length) {
+    outingMapView.suspend()
+    outlet.innerHTML = empty('pin', t('dailyMapNoPositions'), '', button('outing-list', t('dailyList'), 'list'))
+    return
+  }
+  outingMapView.mount(outlet, { places, missing, suggestions: pages,
+    coordinates: state.outingCoordinates ?? state.coordinates, locale: state.locale })
+}
+
+function setOutingView(view, id) {
+  if (id || state.outingDetail || state.outingView !== view) {
+    state.outingDetail = Boolean(id)
+    if (!id) state.outingView = view
+    render()
+  }
+  const place = id && document.getElementById('outing-restaurant-' + id)
+  if (place) {
+    place.tabIndex = -1
+    place.focus({ preventScroll: true })
+    place.scrollIntoView({ block: 'start' })
+    return
+  }
+  main.querySelector('[data-outing-view] [data-action="outing-' + view + '"]')?.focus({ preventScroll: true })
+}
+
 function outingResultBatch(page) {
   const section = (label, places) => places.length ? '<section class="outing-result-group"><h2>' + t(label) + '</h2>'
     + places.map(outingV12Card).join('') + '</section>' : ''
@@ -760,6 +845,16 @@ function outingMoreActions(page, busy) {
     : '<p class="muted" role="status">' + t('outingNoMore') + '</p>'
 }
 
+function outingResultsContent(history, page, busy) {
+  if (page.unresolved) return empty('group', t('outingRephrase'), '')
+  if (!page.main.length && !page.alternatives.length) return empty('group', t('outingEmptyV12'), '')
+  const view = state.outingDetail ? 'list' : state.outingView
+  const switcher = outingMapEnabled ? restaurantViewControl('outing', view, 'outingMapView') : ''
+  return switcher + (switcher && view === 'map' ? '<div data-outing-map></div>'
+    : history.pages.map(outingResultBatch).join(''))
+    + '<div data-outing-more-controls>' + outingMoreActions(page, busy) + '</div>'
+}
+
 function outingV12() {
   const values = state.outingInput ?? { party: 2, mode: state.preferences.zone ? 'zone' : 'gps', zone: state.preferences.zone,
     ...defaultOutingVisit(), wish: '' }
@@ -769,7 +864,8 @@ function outingV12() {
   const busy = state.outingPending
   const options = (name, valuesList) => valuesList.map(value=>'<option value="' + value + '"'
     + (values[name] === value ? ' selected' : '') + '>' + t('outing_' + value) + '</option>').join('')
-  return heading(t('outingTitle'), t(localOuting ? 'outingPreview' : 'outingIntro'), 'group')
+  return heading(t('outingTitle'), t(mapValidation && outingMapEnabled ? 'outingMapPreviewIntro'
+    : localOuting ? 'outingPreview' : 'outingIntro'), 'group')
     + '<form id="outing-v12-form" class="panel form-panel"><fieldset class="form-grid"' + (busy?' disabled':'') + '>'
     + '<label>' + t('party') + '<input name="party" type="number" min="2" max="100" required value="' + esc(values.party) + '"></label>'
     + '<label>' + t('region') + '<select name="mode">' + options('mode', ['gps','zone']) + '</select></label>'
@@ -793,12 +889,12 @@ function outingV12() {
     + esc(t('outingWishExample')) + '">' + esc(values.wish) + '</textarea></label></fieldset>'
     + '<button class="button primary"' + (busy?' disabled':'') + '>' + icon('search')
     + t('find') + '</button></form>'
-    + (state.outingError ? '<div class="outing-results" role="alert">' + empty('group', t(state.outingError), '') + '</div>' : '')
+    + (state.outingError ? '<div class="outing-results" role="alert">' + empty('group', t(state.outingError),
+      state.outingError === 'dailyMapPreviewSignIn' ? t('dailyMapPreviewAccessHelp') : '',
+      state.outingError === 'dailyMapPreviewSignIn' ? '<a class="button secondary" href="/helpeat/#account">'
+        + esc(t('dailyMapPreviewOpen')) + '</a>' : '') + '</div>' : '')
     + (data ? '<div class="outing-results" aria-live="polite">'
-      + (data.unresolved ? empty('group', t('outingRephrase'), '')
-        : !data.main.length && !data.alternatives.length ? empty('group', t('outingEmptyV12'), '')
-          : history.pages.map(outingResultBatch).join('')
-            + '<div data-outing-more-controls>' + outingMoreActions(data, busy) + '</div>') + '</div>' : '')
+      + outingResultsContent(history, data, busy) + '</div>' : '')
     + (outingPilot ? '<div class="action-row">' + button('outing-logout', t('logout')) + '</div>' : '')
 }
 
@@ -865,10 +961,12 @@ function updateOutingHistory(history) {
   if (signedIn()) saveOutingHistory(outingHistoryKey(), history)
 }
 
-function showOutingResults(reveal = false) {
+function showOutingResults(reveal = false, append = false) {
   const results = main.querySelector('.outing-results')
   const batch = results?.querySelector('[data-outing-more-controls]')?.previousElementSibling
-  const target = batch?.querySelector('h2') ?? results
+  const switcher = !append || results?.querySelector('[data-outing-map]')
+    ? results?.querySelector('[data-outing-view]') : null
+  const target = switcher ?? batch?.querySelector('h2') ?? results
   if (!target) return
   target.tabIndex = -1
   target.focus({ preventScroll: true })
@@ -880,7 +978,10 @@ function updateOutingMore(append = false) {
   const controls = main.querySelector('[data-outing-more-controls]')
   if (!controls) return render()
   const page = lastOutingPage(state.outingHistory)
-  if (append) controls.insertAdjacentHTML('beforebegin', outingResultBatch(page))
+  if (append) {
+    if (main.querySelector('[data-outing-map]')) renderOutingMap()
+    else controls.insertAdjacentHTML('beforebegin', outingResultBatch(page))
+  }
   controls.innerHTML = outingMoreActions(page, state.outingPending)
   for (const input of main.querySelectorAll('#outing-v12-form fieldset, #outing-v12-form button.primary')) {
     input.disabled = state.outingPending
@@ -894,7 +995,10 @@ async function searchOutingV12(values, trigger) {
   let request = more ? moreOutingRequest(previous) : null
   if (more && !request) return
   const locale = state.locale
-  if (!more) state.outingInput = values
+  if (!more) {
+    state.outingInput = values
+    state.outingDetail = false
+  }
   state.outingPending = true
   state.outingError = ''
   state.stopOutingWait = more ? null : startOutingWait(outingWaitMessages[locale], trigger)
@@ -908,6 +1012,7 @@ async function searchOutingV12(values, trigger) {
         try {
           const { coords } = await readPosition({ enableHighAccuracy: true, maximumAge: 30_000, timeout: 8_000 })
           origin = { latitude: coords.latitude, longitude: coords.longitude }
+          if (outingMapEnabled) state.outingCoordinates = { lat: coords.latitude, lng: coords.longitude }
         } catch { throw new Error('outingGpsUnavailable') }
       }
       request = { ...values, origin, locale }
@@ -932,7 +1037,7 @@ async function searchOutingV12(values, trigger) {
     if (onOuting) {
       if (more) updateOutingMore(addedResults)
       else render()
-      if (addedResults && !dialog.open) showOutingResults(reveal)
+      if (addedResults && !dialog.open) showOutingResults(reveal, more)
     }
   }
 }
@@ -1042,6 +1147,7 @@ function render() {
   if (!signedIn()) {
     main.innerHTML = signIn()
     if (dailyMapEnabled) dailyMapView?.suspend()
+    outingMapView?.suspend()
     renderRecentMeals()
     return
   }
@@ -1054,6 +1160,7 @@ function render() {
   main.innerHTML = preferencesNotice + page
   renderRecentMeals()
   if (dailyMapEnabled) renderDailyMap()
+  if (outingMapEnabled) renderOutingMap()
   if (screen === 'outing' && main.querySelector('#outing-v12-form')) preloadOutingVideo()
   watchRecommendationViews()
 }
@@ -1664,6 +1771,8 @@ async function action(element) {
     'outing-area': () => document.querySelector('#outing-form [name="zone"]')?.focus(),
     position: () => geolocate(true),
     'outing-more': () => searchOutingV12(),
+    ...(outingMapEnabled ? { 'outing-list': () => setOutingView('list'), 'outing-map': () => setOutingView('map'),
+      'outing-map-detail': () => setOutingView('list', id) } : {}),
     'outing-report': () => openOutingReport(id),
     'outing-retry': async () => {
       state.outingAccess = 'idle'
@@ -1984,7 +2093,7 @@ async function initialize() {
     if (outingPilot && !realMode) throw new Error('outingUnavailable')
     if (mapValidation) {
       const { createMapValidationApi } = await import('./daily-map-validation.mjs')
-      realClient = createMapValidationApi(state.locale, realConfig)
+      realClient = createMapValidationApi(state.locale, realConfig, { outing: outingMapEnabled })
     } else if (realMode) {
       const { createRealApi, googleReturn } = await import('./supabase.mjs')
       callback = googleReturn(location.href)

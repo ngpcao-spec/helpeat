@@ -30,3 +30,15 @@ export function dailyMapPlaces(suggestions) {
   const places = [...groups.values()].filter(group => validPosition(group.restaurant.mapPosition))
   return { places, missing: groups.size - places.length }
 }
+
+export function outingMapPlaces(pages) {
+  const results = pages.flatMap(page => [...page.main, ...page.alternatives])
+  const places = []
+  for (const [index, restaurant] of results.entries()) {
+    const mapPosition = { lat: restaurant.coordinates?.latitude, lng: restaurant.coordinates?.longitude }
+    if (validPosition(mapPosition)) {
+      places.push({ restaurant: { ...restaurant, mapPosition }, dishes: [], number: index + 1 })
+    }
+  }
+  return { places, missing: results.length - places.length }
+}

@@ -7,7 +7,8 @@ const libertyStyle = 'https://tiles.openfreemap.org/styles/liberty'
 const lngLat = ({ lng, lat }) => [lng, lat]
 const samePosition = (a, b) => a?.lat === b?.lat && a?.lng === b?.lng
 
-export function createDailyMap({ t, name, icon, photos, card, onCard, locate }) {
+export function createRestaurantMap({ t, name, icon, photos, card, onCard, locate, listAction,
+  selectMessage = 'dailyMapSelect', keepSelection = true }) {
   setWorkerUrl(workerUrl)
   const root = document.createElement('div')
   root.className = 'daily-map'
@@ -16,7 +17,7 @@ export function createDailyMap({ t, name, icon, photos, card, onCard, locate }) 
     + '<button type="button" data-locate>' + icon('near') + '</button></div>'
     + '<div class="daily-map-status" role="status"><strong></strong><p></p><div class="daily-map-actions">'
     + '<button type="button" class="button secondary" data-map-retry></button>'
-    + '<button type="button" class="button secondary" data-action="daily-list"></button></div></div></div>'
+    + '<button type="button" class="button secondary" data-map-list></button></div></div></div>'
     + '<div class="daily-map-credits"><a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a>'
     + '<span>·</span><a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a>'
     + '<span>·</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></div>'
@@ -32,7 +33,8 @@ export function createDailyMap({ t, name, icon, photos, card, onCard, locate }) 
   const notice = find('.daily-map-notice')
   const locationStatus = find('.daily-map-location')
   const retry = find('[data-map-retry]')
-  const back = find('[data-action="daily-list"]')
+  const back = find('[data-map-list]')
+  back.dataset.action = listAction
   const pins = new Map()
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   let map, places, suggestions, selected, selectedDish, locale, timer, userMarker, userPosition, liveCoordinates, appCoordinates
@@ -105,14 +107,14 @@ export function createDailyMap({ t, name, icon, photos, card, onCard, locate }) 
   }
 
   function renderCard() {
-    if (selected) info.innerHTML = card(selectedDish, selectedDish.restaurants[0])
+    if (selected) info.innerHTML = card(selected.restaurant, selectedDish, appCoordinates ?? liveCoordinates)
     else {
       const hint = document.createElement('p')
       hint.className = 'daily-map-hint'
-      hint.textContent = t('dailyMapSelect')
+      hint.textContent = t(selectMessage)
       info.replaceChildren(hint)
     }
-    onCard()
+    onCard?.()
   }
 
   function select(group) {
@@ -140,7 +142,8 @@ export function createDailyMap({ t, name, icon, photos, card, onCard, locate }) 
   }
 
   function pinLabel({ restaurant, dishes }) {
-    return name(restaurant.name) + ' · ' + dishes.map(dish => name(dish.name)).join(', ')
+    return dishes.length ? name(restaurant.name) + ' · ' + dishes.map(dish => name(dish.name)).join(', ')
+      : name(restaurant.name)
   }
 
   function clearPins() {
@@ -157,9 +160,9 @@ export function createDailyMap({ t, name, icon, photos, card, onCard, locate }) 
       button.dataset.restaurantMarker = group.restaurant.id
       button.setAttribute('aria-label', pinLabel(group))
       const number = document.createElement('span')
-      number.textContent = index + 1
+      number.textContent = group.number ?? index + 1
       button.append(number)
-      const urls = [...new Set(group.dishes.flatMap(dish => photos(dish).map(image => image.url)))]
+      const urls = [...new Set(photos(group))]
       if (urls.length) {
         const image = new Image()
         image.alt = ''
@@ -249,6 +252,7 @@ export function createDailyMap({ t, name, icon, photos, card, onCard, locate }) 
     const position = appCoordinates ?? liveCoordinates
     if (!position || !root.isConnected || root.dataset.state !== 'ready') return
     showUser()
+    if (selected && !selectedDish) renderCard()
     map.easeTo({ center: lngLat(position), zoom: Math.max(14.5, map.getZoom()), duration: reducedMotion.matches ? 0 : 260 })
   }
 
@@ -265,7 +269,7 @@ export function createDailyMap({ t, name, icon, photos, card, onCard, locate }) 
       if (changed) {
         suggestions = update.suggestions
         places = update.places
-        selected = places.find(group => group.restaurant.id === selected?.restaurant.id)
+        selected = keepSelection ? places.find(group => group.restaurant.id === selected?.restaurant.id) : undefined
       }
       appCoordinates = update.coordinates
       if (appCoordinates) locationMessage = ''

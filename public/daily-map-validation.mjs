@@ -1,4 +1,4 @@
-import { dailyCandidates, homeCatalog, inArea, selectDailyRestaurant } from './catalog.mjs'
+import { dailyCandidates, distance, homeCatalog, inArea, label, normalize, selectDailyRestaurant } from './catalog.mjs'
 import { withDailyMapPositions } from './daily-map-positions.mjs'
 import { initialTimes, nextMeal, vietnamTime } from './time.mjs'
 
@@ -86,7 +86,30 @@ async function readCatalogue(config) {
   }
 }
 
-export function createMapValidationApi(locale, config) {
+function previewOutingResults(restaurants, body, missing) {
+  const area = body.mode === 'zone' ? restaurants.filter(place => normalize(place.zone) === normalize(body.zone)
+    || normalize(place.address).includes(normalize(body.zone))) : restaurants
+  const origin = body.origin && { lat: body.origin.latitude, lng: body.origin.longitude }
+  const seen = new Set(body.seen ?? [])
+  const ordered = body.wish?.trim() ? [...area.slice(10), ...area.slice(0, 10)] : area
+  const remaining = ordered.filter(place => !seen.has(place.id.toLowerCase()))
+  const cards = remaining.slice(0, 10).map((place, index) => {
+    const km = distance(origin, place)
+    const coordinates = missing === 'none' || (missing === 'partial' && index === 1)
+      || place.lat == null || place.lng == null ? null : { latitude: place.lat, longitude: place.lng }
+    return {
+      id: place.id, name: label(place.name, body.locale), address: place.address, photo: place.photo, coordinates,
+      placeId: place.maps && new URL(place.maps).searchParams.get('destination_place_id'),
+      score: place.score, scoreMax: place.scoreMax, reviewCount: place.reviewCount,
+      budgetPerPersonVnd: place.budget, distanceKm: Number.isFinite(km) ? km : null,
+      opening: 'unknown', hours: place.hours, specialties: [label(place.specialty, body.locale)].filter(Boolean),
+      capacity: place.capacity, unmet: [], report: null,
+    }
+  })
+  return { main: cards.slice(0, 7), alternatives: cards.slice(7), more: remaining.length > 10, source: 'cache' }
+}
+
+export function createMapValidationApi(locale, config, { outing = false } = {}) {
   const scenario = new URLSearchParams(location.search)
   const distinct = scenario.get('scenario') === 'distinct'
   const missing = scenario.get('positions')
@@ -123,6 +146,12 @@ export function createMapValidationApi(locale, config) {
     if (path === 'journal' || path.startsWith('journal?')) return { entries: [] }
     if (path === 'habits') return { dishes: [], families: [], byMeal: {}, recent: [] }
     if (path === 'recommendation-views') return { ok: true }
+    if (outing && path === 'outing-v12') {
+      if (body.action === 'zones') return { zones: metadata.zones }
+      const { restaurants, status } = await readPositions()
+      if (status !== 'ready') throw new Error(status === 'signInRequired' ? 'dailyMapPreviewSignIn' : 'dailyMapPreviewUnavailable')
+      return previewOutingResults(restaurants, body, missing)
+    }
     if (path !== 'today') throw new Error('unexpected')
 
     const { restaurants, status: mapAccess } = await readPositions()

@@ -367,6 +367,7 @@ export function createRealApi(config, base, client = createClient(config.url, co
   return {
     api,
     preferences: userId => bounded(signal => readPreferences(userId, signal)),
+    catalogueBudget: id => lastCatalogue?.result.restaurants.find(restaurant => restaurant.id === id)?.budget,
     async signIn() {
       unwrap(await client.auth.signInWithOAuth({ provider: 'google', options: googleOptions(base) }))
     },

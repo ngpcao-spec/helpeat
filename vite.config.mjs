@@ -14,8 +14,11 @@ const outingV12 = process.env.VITE_HELPEAT_OUTING_V12
 const outingPilot = outingV12 === 'pilot'
 const outingCatalogueC = outingV12 === 'production-c'
 const googleTest = googleTestPreview(process.env)
-const mapValidation = process.env.VITE_HELPEAT_DAILY_MAP_PREVIEW === 'true'
+const outingMapPreview = process.env.VITE_HELPEAT_OUTING_MAP_PREVIEW === 'true'
+const mapValidation = outingMapPreview || process.env.VITE_HELPEAT_DAILY_MAP_PREVIEW === 'true'
 const dailyMap = mapValidation || (realEnabled && !outingPilot && process.env.VITE_HELPEAT_DAILY_MAP === 'true')
+const outingMap = outingMapPreview || (realEnabled && (outingCatalogueC || outingV12 === 'production')
+  && process.env.VITE_HELPEAT_OUTING_MAP === 'true')
 const productionUrl = 'https://ihuztjkblywzjdruusdj.supabase.co'
 if ((realEnabled || mapValidation) && !/^sb_publishable_[\w-]+$/.test(realKey ?? '')) {
   throw new Error('A Supabase publishable key is required for an approved real-mode build')
@@ -29,7 +32,8 @@ export default defineConfig({
   root,
   publicDir: false,
   envDir: false,
-  base: mapValidation ? '/helpeat-openfreemap-validation/' : outingPilot ? '/helpeat/pilot-v12/' : '/helpeat/',
+  base: outingMapPreview ? '/helpeat-openfreemap-validation/v2/'
+    : mapValidation ? '/helpeat-openfreemap-validation/' : outingPilot ? '/helpeat/pilot-v12/' : '/helpeat/',
   server: googleTest?.listen,
   preview: outingV12 === 'local' ? { host: '127.0.0.1', proxy: {
     '/helpeat/api/outing-v12': 'http://127.0.0.1:4317',
@@ -37,8 +41,9 @@ export default defineConfig({
   define: {
     __HELPEAT_STATIC_DEMO__: true,
     __HELPEAT_DAILY_MAP__: JSON.stringify(dailyMap),
+    __HELPEAT_OUTING_MAP__: JSON.stringify(outingMap),
     __HELPEAT_DAILY_MAP_PREVIEW__: JSON.stringify(mapValidation),
-    __HELPEAT_OUTING_V12__: JSON.stringify(outingCatalogueC ? 'production'
+    __HELPEAT_OUTING_V12__: JSON.stringify(outingMapPreview || outingCatalogueC ? 'production'
       : ['local', 'pilot', 'production'].includes(outingV12) ? outingV12 : null),
     __HELPEAT_REAL_CONFIG__: JSON.stringify(googleTest?.client ?? (realEnabled || mapValidation ? {
       url: productionUrl, key: realKey,
@@ -52,7 +57,7 @@ export default defineConfig({
     apply: 'build',
     async closeBundle() {
       await Promise.all(pwaAssets.map(file => copyFile(resolve(root, file), resolve(outDir, file))))
-      if (dailyMap) {
+      if (dailyMap || outingMap) {
         const licenses = resolve(outDir, 'licenses')
         await mkdir(licenses, { recursive: true })
         await copyFile(resolve(root, '../node_modules/maplibre-gl/LICENSE.txt'), resolve(licenses, 'MapLibre-GL-JS.txt'))
@@ -60,9 +65,12 @@ export default defineConfig({
       if (googleTest || outingPilot || mapValidation) {
         const file = resolve(outDir, 'manifest.webmanifest')
         const manifest = JSON.parse(await readFile(file, 'utf8'))
-        manifest.name = mapValidation ? 'Helpeat · Bản đồ thử' : outingPilot ? 'Helpeat · Light V12' : 'HELPEAT · Validation'
-        manifest.short_name = mapValidation ? 'Helpeat · Carte' : outingPilot ? 'Helpeat V12' : 'HELPEAT Test'
-        if (!mapValidation) manifest.start_url = outingPilot ? './' : './?mode=real#today'
+        manifest.name = outingMapPreview ? 'Helpeat · Bản đồ V2'
+          : mapValidation ? 'Helpeat · Bản đồ thử' : outingPilot ? 'Helpeat · Light V12' : 'HELPEAT · Validation'
+        manifest.short_name = outingMapPreview ? 'Helpeat V2'
+          : mapValidation ? 'Helpeat · Carte' : outingPilot ? 'Helpeat V12' : 'HELPEAT Test'
+        if (outingMapPreview) manifest.start_url = './#outing'
+        else if (!mapValidation) manifest.start_url = outingPilot ? './' : './?mode=real#today'
         await writeFile(file, JSON.stringify(manifest, null, 2))
       }
       if (realEnabled && !outingPilot) {

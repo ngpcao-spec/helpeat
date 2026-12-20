@@ -134,10 +134,16 @@
 .daily-map-dish-choice label { display: grid; gap: .3rem; margin-bottom: .8rem; }
 .daily-map-dish-choice select { width: 100%; min-width: 0; }
 .daily-map-dish { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
-.daily-map-dish:has(.suggestion-media) { grid-template-columns: clamp(64px, 22vw, 108px) minmax(0, 1fr); }
+.daily-map-dish:has(.suggestion-media, .outing-map-photo) { grid-template-columns: clamp(64px, 22vw, 108px) minmax(0, 1fr); }
 .daily-map-dish .suggestion-photo-label { overflow-wrap: anywhere; }
 .daily-map-dish .review-rating { margin-top: .3rem; }
 .daily-map-dish .suggestion-restaurant { overflow-wrap: anywhere; }
+.outing-map-restaurant { overflow-wrap: anywhere; }
+.outing-map-photo { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; }
+.outing-map-address {
+  display: flex; align-items: baseline; gap: .35rem; margin-top: .35rem; color: var(--muted); font-size: .88rem;
+}
+.outing-map-address .icon { flex: 0 0 .95rem; width: .95rem; height: .95rem; align-self: flex-start; }
 .daily-map-facts { display: flex; flex-wrap: wrap; gap: .25rem .7rem; margin-top: .35rem; font-size: .83rem; }
 .daily-map-facts strong { color: var(--accent-light); }
 .daily-map-facts span { display: flex; align-items: center; gap: .3rem; }
