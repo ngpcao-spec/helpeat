@@ -1517,5 +1517,69 @@
       ],
       "statement_stats_reset": "2026-12-15 01:15:19.434786+00"
     }
+  },
+  "first_six_minute_cycle": {
+    "cron": {
+      "at": "2026-12-21 08:10:22.32797+00",
+      "passes": [
+        {
+          "id": 56,
+          "end": "2026-12-21T08:04:00.142205+00:00",
+          "runid": 1156116,
+          "start": "2026-12-21T08:04:00.125827+00:00",
+          "status": "succeeded",
+          "duration_ms": 16.378
+        },
+        {
+          "id": 53,
+          "end": "2026-12-21T08:08:12.533765+00:00",
+          "runid": 1156152,
+          "start": "2026-12-21T08:08:00.123117+00:00",
+          "status": "succeeded",
+          "duration_ms": 12410.648
+        },
+        {
+          "id": 56,
+          "end": "2026-12-21T08:10:00.216272+00:00",
+          "runid": 1156168,
+          "start": "2026-12-21T08:10:00.19359+00:00",
+          "status": "succeeded",
+          "duration_ms": 22.682
+        }
+      ],
+      "pending": 0,
+      "lock_waits": 0
+    },
+    "business": {
+      "at": "2026-12-21 08:10:35.133634+00",
+      "business": [],
+      "active_leases": {
+        "jev_tasks": 0,
+        "initial_imports": 0,
+        "synchronisations": 0
+      },
+      "jev_ordinary_attempts": {
+        "attempts": 0,
+        "receipts": 0,
+        "recorded": 0,
+        "requests": 0
+      },
+      "previous_incident": {
+        "code": "JEV_SHARED_NORMALIZE_AUTO_FAILED",
+        "stage": "auto_prepare",
+        "tasks": 0,
+        "status": "blocked"
+      }
+    },
+    "logs": [
+      {
+        "event_message": "CORPUS_REPAIR_AUTONOMOUS empty=true repaired=0 busy=0 deferred=0",
+        "timestamp": "2026-12-21T08:04:00.136000"
+      },
+      {
+        "event_message": "CORPUS_REPAIR_AUTONOMOUS empty=true repaired=0 busy=0 deferred=0",
+        "timestamp": "2026-12-21T08:10:00.211000"
+      }
+    ]
   }
 }

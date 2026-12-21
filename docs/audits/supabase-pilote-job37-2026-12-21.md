@@ -20,7 +20,7 @@ Au relevé du tableau de bord de **15 h 02**, le CPU affichait **11 %** et le so
 
 L’audit des **40 définitions Cron** avant et après confirme que seul l’horaire du job 37 a changé. La commande du balayage, les procédures, les 17 déclencheurs, les rôles et les autres horaires ont gardé leurs empreintes. Le job 56 reste sur `4-59/6 * * * *` et le job 53 sur `2-59/6 * * * *`.
 
-Le premier passage du job 56 après activation, à **15 h 04**, a réussi en **16,378 ms**. La file était vide. Le contrôle de production a retrouvé zéro dépassement, zéro écart de corpus, zéro signal sans file et zéro session en attente de verrou. Aucun nouvel import ni lot JEV ordinaire n’est apparu dans ce premier relevé. Le lot de 10 h 27 est resté bloqué en `auto_prepare` avec zéro tâche fournisseur. Aucun appel IA et aucun test de charge n’ont été lancés.
+Les deux premiers passages du job 56 ont réussi à **15 h 04** et **15 h 10**, en **16,378 et 22,682 ms**, avec une file vide dans les deux cas. Le job 53 a réussi à **15 h 08** en **12,411 s**. Le contrôle de production a retrouvé zéro dépassement, zéro écart de corpus, zéro signal sans file et zéro session en attente de verrou. Aucun nouvel import ni lot JEV ordinaire n’est apparu jusqu’au relevé de 15 h 10. Le lot de 10 h 27 est resté bloqué en `auto_prepare` avec zéro tâche fournisseur. Aucun appel IA et aucun test de charge n’ont été lancés.
 
 ## Observations restant à faire pendant la fenêtre
 
