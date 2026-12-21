@@ -80,3 +80,18 @@ test('session history restores all results from before the continuous list and s
   assert.doesNotThrow(() => saveOutingHistory('account-a', second, {}))
   assert.equal(readOutingHistory('account-a', { getItem: () => 'invalid JSON' }), null)
 })
+
+test('a continuation keeps the publication across midnight and a restart', () => {
+  const cataloguePublication = '11111111-1111-4111-8111-111111111111'
+  const first = addOutingPage(null, criteria(), {...results([restaurant('first')]), cataloguePublication})
+  const restored = readOutingHistory('test', { getItem: () => JSON.stringify(first) })
+  assert.deepEqual(moreOutingRequest(restored), {...criteria(), seen: ['first'], seenPlaceIds: [], cataloguePublication})
+  const second = addOutingPage(restored, null, {...results([restaurant('second')]), cataloguePublication})
+  assert.equal(moreOutingRequest(second).cataloguePublication, cataloguePublication)
+  for (const page of [results([restaurant('mixed')]), {...results([restaurant('mixed')]),
+    cataloguePublication: '22222222-2222-4222-8222-222222222222'}]) {
+    assert.throws(() => addOutingPage(second, null, page), /outingRefreshResults/)
+    assert.equal(readOutingHistory('test', { getItem: () => JSON.stringify({...second, pages:[...second.pages,page]}) }), null)
+  }
+  assert.equal(moreOutingRequest(addOutingPage(null, criteria(), results([restaurant('new')]))).cataloguePublication, undefined)
+})

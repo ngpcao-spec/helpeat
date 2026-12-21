@@ -1,8 +1,11 @@
 const cards = page => [...page.main, ...page.alternatives]
 const placeId = ({ placeId }) => typeof placeId === 'string' ? placeId : ''
 const hasIdentity = restaurant => typeof restaurant?.id === 'string' && restaurant.id.length > 0
+const publication = page => page?.cataloguePublication ?? null
+const validPublication = page => publication(page) === null
+  || typeof publication(page) === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(publication(page))
 const isPage = page => Array.isArray(page?.main) && Array.isArray(page?.alternatives)
-  && cards(page).every(hasIdentity) && typeof page.more === 'boolean'
+  && cards(page).every(hasIdentity) && typeof page.more === 'boolean' && validPublication(page)
 
 export function lastOutingPage(history) {
   return history?.pages.at(-1) ?? null
@@ -23,11 +26,14 @@ function presentedRestaurants(pages) {
 export function moreOutingRequest(history) {
   if (!lastOutingPage(history)?.more) return null
   const { ids, places } = presentedRestaurants(history.pages)
-  return { ...history.criteria, seen: [...ids], seenPlaceIds: [...places] }
+  const cataloguePublication = publication(history.pages[0])
+  return { ...history.criteria, seen: [...ids], seenPlaceIds: [...places],
+    ...(cataloguePublication ? { cataloguePublication } : {}) }
 }
 
 export function addOutingPage(history, criteria, page) {
   if (!isPage(page)) throw Error('outingUnavailable')
+  if (history && publication(history.pages[0]) !== publication(page)) throw Error('outingRefreshResults')
   const shown = presentedRestaurants(history?.pages ?? [])
   const unseen = restaurant => {
     const id = restaurant.id.toLowerCase()
@@ -56,6 +62,7 @@ export function readOutingHistory(key, storage) {
   try {
     const saved = JSON.parse((storage ?? globalThis.sessionStorage).getItem(key))
     if (Array.isArray(saved?.pages) && saved.pages.length && saved.pages.every(isPage)
+      && saved.pages.every(page => publication(page) === publication(saved.pages[0]))
       && typeof saved.criteria?.visitDateTime === 'string') return { criteria: saved.criteria, pages: saved.pages }
   } catch { /* Browsers may disable session storage. */ }
   return null
