@@ -8,7 +8,7 @@ import { addOutingPage, findOutingRestaurant, lastOutingPage, moreOutingRequest,
 import { defaultOutingVisit, outingDateLabel, outingMoments, outingVisit, outingVisitLabel } from './outing-time.mjs'
 import { preloadOutingVideo, revealOutingCards, startOutingWait } from './outing-wait.mjs'
 import { createRecentMealsStrip } from './recent-meals-strip.mjs'
-import { nextMeal, notificationMeal } from './time.mjs'
+import { nextMeal, notificationMeal, vietnamTime } from './time.mjs'
 
 const main = document.querySelector('#content')
 const header = document.querySelector('#header')
@@ -56,6 +56,10 @@ const state = {
 }
 const recordedViews = new Map()
 let viewObserver
+let discoveryObserver
+let discoveryViewTimer
+const queuedDiscoveryViews = new Map()
+const recordedDiscoveryViews = new Set()
 const t = key => translations[state.locale][key] ?? translations[state.locale].unexpected
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -300,6 +304,50 @@ function recommendationTracking(dish, restaurant, target) {
   })) + '"' : ''
 }
 
+function dailyDishLink(dish, screen = 'dish') {
+  return '#' + screen + '/' + esc(dish.id) + (dish.discovery ? '/discovery' : '')
+}
+
+function dailyDishTracking(dish, restaurant, target) {
+  return dish.discovery ? ' data-discovery="' + esc(dish.discovery) + '"'
+    : recommendationTracking(dish, restaurant, target)
+}
+
+function suggestionCard(dish, target) {
+  const first = dish.restaurants[0]
+  const km = dish.discovery && Number.isFinite(first.distanceKm) ? new Intl.NumberFormat(lang(), {
+    style: 'unit', unit: 'kilometer', maximumFractionDigits: 1,
+  }).format(first.distanceKm) : ''
+  return '<a class="suggestion" href="' + dailyDishLink(dish) + '"'
+    + dailyDishTracking(dish, first, target) + '>'
+    + suggestionMedia(dish)
+    + '<div class="suggestion-info"><h3>' + esc(name(dish.name)) + '</h3>'
+    + '<p class="suggestion-restaurant">' + esc(name(first.name)) + '</p>'
+    + reviewRating(first)
+    + (first.dishSource === 'restaurant_name' ? '<small>' + t('namedSpecialtyAvailability') + '</small>' : '')
+    + (first.price == null ? '' : '<strong class="suggestion-price">' + esc(priceRange(first)) + '</strong>')
+    + (km ? '<small>' + esc(km) + '</small>' : '')
+    + (dish.reason ? '<p class="suggestion-reason">' + esc(dish.reason) + '</p>' : '')
+    + (realMode && first.score == null ? '<small>' + t('scoreUnavailable') + '</small>' : '') + demoTag() + '</div></a>'
+}
+
+function discoverySectionContents(data) {
+  if (!data.discoveries && !data.discoveryError) return ''
+  return '<div class="section-heading"><h2 id="discovery-heading">' + t('discoveries') + '</h2></div>'
+    + (data.discoveryError ? '<p role="status">' + t('discoveriesUnavailable') + '</p>'
+      + button('discovery-retry', t('retry'), 'redo')
+      : data.discoveries.length ? '<div class="suggestions">'
+        + data.discoveries.map(dish => suggestionCard(dish)).join('') + '</div>'
+        : '<p class="muted">' + t('discoveriesEmpty') + '</p>')
+}
+
+function discoverySection(data) {
+  if (!data.loadDiscoveries || !currentDiscoveryContext(data)) return ''
+  const content = discoverySectionContents(data)
+  return '<section class="daily-discoveries" data-discovery-section aria-labelledby="discovery-heading"'
+    + (content ? '' : ' hidden') + '>' + content + '</section>'
+}
+
 function dailySuggestions() {
   const data = state.daily
   if (state.preferencesStatus === 'loading') return empty('clock', t('loading'), '')
@@ -317,28 +365,21 @@ function dailySuggestions() {
   if (data?.error) return empty('bowl', t(data.error), '', button('daily-retry', t('retry'), 'redo'))
   if (!data || data.status !== 'ready') return empty('bowl', t('catalogTitle'), t(data?.status || state.session.catalog),
     data?.status === 'unavailable' ? button('daily-retry', t('retry'), 'redo') : '')
-  if (data.hasCatalog === false) return empty('bowl', t('catalogTitle'), t('catalogEmpty'))
+  if (data.hasCatalog === false) return empty('bowl', t('catalogTitle'), t('catalogEmpty')) + discoverySection(data)
   if (!data.hasArea) return empty('pin', t('noAreaTitle'), t('noArea'), button('area', t('chooseArea'), 'pin'))
   if (data.source === 'pending') return empty('clock', t('dailyPending'), '', button('daily-retry', t('retry'), 'redo'))
-  if (!data.suggestions.length) return empty('bowl', t('catalogTitle'), t('empty'),
-    realMode ? button('area', t('changeArea'), 'pin') : '')
+  const noSuggestions = !data.suggestions.length ? empty('bowl', t('catalogTitle'), t('empty'),
+    realMode ? button('area', t('changeArea'), 'pin') : '') : ''
+  if (noSuggestions && !(currentDiscoveryContext(data) && data.discoveries?.length)) {
+    return noSuggestions + discoverySection(data)
+  }
   const notice = (data.exhausted ? '<p role="status">' + t('noMoreDishes') + '</p>' : '')
     + (data.source === 'fallback' && realMode ? '<p role="status">' + t('classicSuggestions') + '</p>' : '')
   const switcher = dailyMapEnabled && realMode ? restaurantViewControl('daily', state.dailyView, 'dailyView') : ''
   if (switcher && state.dailyView === 'map') return switcher + notice + '<div data-daily-map></div>'
-  return switcher + notice + '<div class="suggestions">' + data.suggestions.map(dish => {
-    const first = dish.restaurants[0]
-    return '<a class="suggestion" href="#dish/' + esc(dish.id) + '"'
-      + recommendationTracking(dish, first, data.recommendationTarget) + '>'
-      + suggestionMedia(dish)
-      + '<div class="suggestion-info"><h3>' + esc(name(dish.name)) + '</h3>'
-      + '<p class="suggestion-restaurant">' + esc(name(first.name)) + '</p>'
-      + reviewRating(first)
-      + (first.dishSource === 'restaurant_name' ? '<small>' + t('namedSpecialtyAvailability') + '</small>' : '')
-      + (first.price == null ? '' : '<strong class="suggestion-price">' + esc(priceRange(first)) + '</strong>')
-      + (dish.reason ? '<p class="suggestion-reason">' + esc(dish.reason) + '</p>' : '')
-      + (realMode && first.score == null ? '<small>' + t('scoreUnavailable') + '</small>' : '') + demoTag() + '</div></a>'
-  }).join('') + '</div>'
+  return switcher + notice + (noSuggestions || '<div class="suggestions">'
+    + data.suggestions.map(dish => suggestionCard(dish, data.recommendationTarget)).join('') + '</div>')
+    + discoverySection(data)
 }
 
 function setDailyView(view) {
@@ -369,14 +410,15 @@ function dailyMapCard(dish, restaurant) {
   const distance = Number.isFinite(restaurant.distanceKm) ? new Intl.NumberFormat(lang(), {
     style: 'unit', unit: 'kilometer', maximumFractionDigits: 1,
   }).format(restaurant.distanceKm) : ''
-  return '<div class="daily-map-dish" data-daily-map-dish="' + esc(dish.id) + '">'
+  return '<div class="daily-map-dish" data-daily-map-dish="' + esc(dish.id) + '"'
+    + (dish.discovery ? dailyDishTracking(dish, restaurant) : '') + '>'
     + dishMedia(dailyMapPhotos(dish), false) + '<div><h3>' + esc(name(dish.name)) + '</h3>'
     + '<p class="suggestion-restaurant">' + esc(name(restaurant.name)) + '</p>'
     + reviewRating(restaurant) + (restaurant.price == null && !distance ? '' : '<p class="daily-map-facts">'
       + (restaurant.price == null ? '' : '<strong>' + esc(priceRange(restaurant)) + '</strong>')
       + (distance ? '<span>' + icon('near') + esc(distance + ' ' + t('dailyMapDistance')) + '</span>' : '') + '</p>')
-    + '</div></div><div class="daily-map-actions"><a class="button primary" href="#dish/' + esc(dish.id) + '"'
-    + recommendationTracking(dish, restaurant, state.daily.recommendationTarget) + '>' + esc(t('dailyMapDetail')) + '</a>'
+    + '</div></div><div class="daily-map-actions"><a class="button primary" href="' + dailyDishLink(dish) + '"'
+    + dailyDishTracking(dish, restaurant, state.daily.recommendationTarget) + '>' + esc(t('dailyMapDetail')) + '</a>'
     + mapDirectionsButton(restaurant.maps) + '</div>'
 }
 
@@ -410,13 +452,15 @@ function mapOutlet(selector, options, refresh) {
 const dailyMapView = dailyMapEnabled ? mapOutlet('[data-daily-map]', {
   name, photos: ({ dishes }) => dishes.flatMap(dish => dailyMapPhotos(dish).map(image => image.url)),
   card: (_restaurant, dish) => dailyMapCard(dish, dish.restaurants[0]),
-  onCard: watchRecommendationViews, listAction: 'daily-list',
+  onCard: watchDailyViews, listAction: 'daily-list',
 }, renderDailyMap) : null
 
 function renderDailyMap() {
   const outlet = main.querySelector('[data-daily-map]')
   if (!outlet) return dailyMapView?.suspend()
-  const suggestions = state.daily.suggestions
+  const data = state.daily
+  const suggestions = currentDiscoveryContext(data) && data.discoveries?.length
+    ? (data.mapSuggestions ??= [...data.suggestions, ...data.discoveries]) : data.suggestions
   const { places, missing } = dailyMapPlaces(suggestions)
   if (!places.length) {
     dailyMapView?.suspend()
@@ -527,7 +571,13 @@ function dishDetailRestaurant(place) {
 
 function dishContext(id) {
   const detail = state.dailyDetail
-  return detail?.id === id && detail.target === state.target ? detail.data : state.daily
+  const discovery = route().slot === 'discovery'
+  if (detail?.id === id && detail.target === state.target && detail.discovery === discovery) return detail.data
+  if (discovery) {
+    const data = state.daily
+    return currentDiscoveryContext(data) ? { ...data, suggestions: data.discoveries } : null
+  }
+  return state.daily
 }
 
 function dishPage(id, addresses) {
@@ -536,7 +586,7 @@ function dishPage(id, addresses) {
   if (!dish) return '<a class="back" href="#today">' + icon('back') + t('back') + '</a>'
     + empty('bowl', t('dishUnavailable'), '')
   const [restaurant, ...alternatives] = dish.restaurants
-  const back = '<a class="back" href="#' + (addresses ? 'dish/' + esc(id) : 'today') + '">' + icon('back') + t('back') + '</a>'
+  const back = '<a class="back" href="' + (addresses ? dailyDishLink(dish) : '#today') + '">' + icon('back') + t('back') + '</a>'
   if (addresses) return back + heading(t('other'), name(dish.name), 'pin')
     + (alternatives.length ? alternatives.map(place => restaurantCard(place)).join('') : empty('pin', t('otherEmpty'), ''))
 
@@ -548,7 +598,7 @@ function dishPage(id, addresses) {
     + '<div class="dish-detail-actions">' + button('confirm-dish', t('confirm'), 'check', 'primary', dishAction)
     + '<div class="dish-detail-secondary">' + (restaurant.maps ? restaurantDirections(restaurant.maps) : '')
     + button('plan-dish', t('plan'), 'clock', 'secondary', dishAction) + '</div>'
-    + '<a class="dish-detail-alternatives" href="#addresses/' + esc(id) + '">' + icon('pin')
+    + '<a class="dish-detail-alternatives" href="' + dailyDishLink(dish, 'addresses') + '">' + icon('pin')
     + '<span>' + t('other') + '</span>' + icon('chevron') + '</a></div></article>'
 }
 
@@ -1141,6 +1191,77 @@ function watchRecommendationViews() {
   main.querySelectorAll('[data-recommendation]').forEach(link => viewObserver.observe(link))
 }
 
+function dailyScope() {
+  return JSON.stringify([state.preferences.zone, state.coordinates, state.locale])
+}
+
+function discoveryArea() {
+  return JSON.stringify([state.preferences.zone, state.coordinates])
+}
+
+function currentDiscoveryContext(data) {
+  return Boolean(data?.loadDiscoveries && data.recommendationTarget === state.target
+    && data.discoveryAccount === state.session?.account?.id && data.discoveryArea === discoveryArea())
+}
+
+function flushDiscoveryViews() {
+  clearTimeout(discoveryViewTimer)
+  for (const [batch, view] of queuedDiscoveryViews) {
+    queuedDiscoveryViews.delete(batch)
+    if (view.account !== state.session?.account?.id) continue
+    const keys = [...view.keys]
+    for (let offset = 0; offset < keys.length; offset += 5) {
+      const chunk = keys.slice(offset, offset + 5)
+      void api('discovery-views', 'POST', { date: view.date, meal: view.meal, keys: chunk }).catch(() => {
+        if (view.account !== state.session?.account?.id || view.date < vietnamTime().date) return
+        const pending = queuedDiscoveryViews.get(batch) ?? { ...view, keys: new Set() }
+        for (const key of chunk) pending.keys.add(key)
+        queuedDiscoveryViews.set(batch, pending)
+      })
+    }
+  }
+}
+
+function discoveryView(card) {
+  const account = state.session?.account?.id
+  const data = state.daily
+  const key = card.dataset.discovery
+  if (!account || !key || document.hidden || !card.isConnected || !currentDiscoveryContext(data)) return false
+  const { date, meal } = data.recommendationTarget
+  const batch = JSON.stringify([account, date, meal, vietnamTime().date])
+  const id = JSON.stringify([batch, key])
+  if (!recordedDiscoveryViews.has(id)) {
+    recordedDiscoveryViews.add(id)
+    const pending = queuedDiscoveryViews.get(batch) ?? { account, date, meal, keys: new Set() }
+    pending.keys.add(key)
+    queuedDiscoveryViews.set(batch, pending)
+    clearTimeout(discoveryViewTimer)
+    discoveryViewTimer = setTimeout(flushDiscoveryViews, 650)
+  }
+  return true
+}
+
+function watchDiscoveryViews() {
+  discoveryObserver?.disconnect()
+  if (!state.daily?.discoveries?.length || document.hidden || !('IntersectionObserver' in window)
+    || route().screen !== 'today') return
+  const cards = main.querySelectorAll('.suggestion[data-discovery], .daily-map-dish[data-discovery]')
+  if (!cards.length) return
+  discoveryObserver = new IntersectionObserver((entries, observer) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting && entry.intersectionRatio >= 0.25 && discoveryView(entry.target)) {
+        observer.unobserve(entry.target)
+      }
+    }
+  }, { threshold: 0.25 })
+  cards.forEach(card => discoveryObserver.observe(card))
+}
+
+function watchDailyViews() {
+  watchRecommendationViews()
+  watchDiscoveryViews()
+}
+
 function render() {
   if (!state.session) return
   renderChrome()
@@ -1162,7 +1283,7 @@ function render() {
   if (dailyMapEnabled) renderDailyMap()
   if (outingMapEnabled) renderOutingMap()
   if (screen === 'outing' && main.querySelector('#outing-v12-form')) preloadOutingVideo()
-  watchRecommendationViews()
+  watchDailyViews()
 }
 
 function zoneOptions() {
@@ -1177,13 +1298,17 @@ async function daily(exclude = false) {
   if (exclude) state.exclude = [...new Set([...state.exclude, ...previous.map(item => item.id)])].slice(-dailyCandidateLimit)
   state.loading = 'today'
   render()
-  const { screen, id } = route()
+  const { screen, id, slot } = route()
   const detailId = ['dish', 'addresses'].includes(screen) ? id : ''
+  const discovery = detailId && slot === 'discovery'
   const target = state.target
-  const recommendationScope = JSON.stringify([state.preferences.zone, state.coordinates, state.locale])
+  const recommendationScope = dailyScope()
+  const area = discoveryArea()
+  let discoveryData
   try {
     const data = await api('today', 'POST', {
       ...target, coordinates: state.coordinates, zone: state.preferences.zone, detailId, notification: state.notificationTarget,
+      ...(discovery ? { discovery: true } : {}),
       restaurantId: detailId ? previous.find(dish => dish.id === detailId)?.restaurants[0]?.id : null,
       exclude: detailId ? [] : state.exclude, locale: state.locale, refresh: exclude,
       refreshFrom: exclude ? last?.aiId : null, previousIds: exclude ? previous.map(dish => dish.id) : [],
@@ -1201,11 +1326,13 @@ async function daily(exclude = false) {
           data.aiId = last.aiId
         }
       }
-      if (realMode && detailId) state.dailyDetail = { id: detailId, target, data }
+      if (realMode && detailId) state.dailyDetail = { id: detailId, target, data, discovery: Boolean(discovery) }
       else {
-        if (realMode) Object.assign(data, { recommendationTarget: target, recommendationScope })
+        if (realMode) Object.assign(data, { recommendationTarget: target, recommendationScope,
+          discoveryAccount: state.session.account?.id, discoveryArea: area })
         state.dailyDetail = null
         state.daily = data
+        if (data.source !== 'pending' && data.loadDiscoveries) discoveryData = data
       }
     }
   } catch (error) {
@@ -1216,8 +1343,31 @@ async function daily(exclude = false) {
     if (request === state.dailyRequest) {
       if (state.loading === 'today') state.loading = ''
       if (among(route().screen, ['today', 'dish', 'addresses'])) render()
+      if (discoveryData) void refreshDiscoveries(discoveryData)
     }
   }
+}
+
+async function refreshDiscoveries(data = state.daily) {
+  if (!data?.loadDiscoveries || data.discoveryLoading || !currentDiscoveryContext(data)) return
+  data.discoveryLoading = true
+  try {
+    data.discoveries = await data.loadDiscoveries(data.suggestions)
+    data.discoveryError = false
+    delete data.mapSuggestions
+  } catch {
+    data.discoveryError = true
+  } finally {
+    data.discoveryLoading = false
+  }
+  if (state.daily !== data || !currentDiscoveryContext(data) || route().screen !== 'today') return
+  if (dailyMapEnabled && !data.suggestions.length && data.discoveries?.length) return render()
+  const section = main.querySelector('[data-discovery-section]')
+  if (section) {
+    section.innerHTML = discoverySectionContents(data)
+    section.hidden = false
+    watchDiscoveryViews()
+  } else if (dailyMapEnabled && state.dailyView === 'map') renderDailyMap()
 }
 
 async function returnToDaily() {
@@ -1466,11 +1616,13 @@ function areaDialog() {
     + (state.session.demo ? '' : button('position', t('position'), 'near')) + '</div></form>')
 }
 
+const editorDishName = value => (value ?? '').replace(/\s+/g, ' ').trim()
+
 function editorForm() {
   const form = state.form
   const rows = form.dishes.map((dish, index) =>
     '<div class="dish-input"><input name="dish" type="text" list="matching-' + index + '" maxlength="100" '
-      + 'aria-label="' + t('search') + '" placeholder="' + t('dishExample') + '" value="' + esc(dish.name)
+      + 'aria-label="' + t('search') + '" placeholder="' + t('dishExample') + '" value="' + esc(editorDishName(dish.name))
       + '"><datalist id="matching-' + index + '"></datalist>'
       + '<button class="icon-button" type="button" data-action="remove-dish" data-index="' + index
       + '" aria-label="' + t('deleteDish') + '"' + (form.dishes.length === 1 ? ' disabled' : '') + '>' + icon('close') + '</button></div>'
@@ -1509,7 +1661,7 @@ function readEditor() {
   state.form.dishes = draft.getAll('dish').map((value, index) => {
     const name = value.trim()
     const previous = state.form.dishes[index]
-    return previous?.name === name ? previous : { name }
+    return previous && editorDishName(previous.name) === name ? previous : { name }
   })
 }
 
@@ -1787,6 +1939,7 @@ async function action(element) {
     },
     'select-language': () => savePreferences({ locale }),
     'daily-retry': () => daily(),
+    'discovery-retry': () => refreshDiscoveries(),
     ...(dailyMapEnabled ? { 'daily-list': () => setDailyView('list'), 'daily-map': () => setDailyView('map') } : {}),
     refresh: () => daily(true),
     'add-current': () => openEditor(),
@@ -1891,6 +2044,14 @@ document.addEventListener('click', async event => {
   const suggestion = event.target.closest('a[data-recommendation]')
   if (suggestion && event.isTrusted && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
     state.recommendationOrigin = visibleRecommendation(suggestion) ? recommendationView(suggestion) : null
+  }
+  const discovery = event.target.closest('a[data-discovery]')
+  if (discovery && event.isTrusted && !event.defaultPrevented && !event.ctrlKey && !event.metaKey
+    && !event.shiftKey && !event.altKey && visibleRecommendation(discovery) && discoveryView(discovery)) {
+    const data = state.daily
+    const dish = data.discoveries.find(item => item.discovery === discovery.dataset.discovery)
+    const { date, meal: slot } = data.recommendationTarget
+    state.recommendationOrigin = dish ? { date, slot, dish: dish.id, venue: dish.restaurants[0].id } : null
   }
   const directions = event.target.closest('a[data-directions]')
   if (directions && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
@@ -2246,9 +2407,12 @@ async function syncVisibleApp() {
 }
 
 document.addEventListener('visibilitychange', () => {
-  watchRecommendationViews()
+  if (document.hidden) flushDiscoveryViews()
+  watchDailyViews()
   void syncVisibleApp()
 })
+window.addEventListener('pagehide', flushDiscoveryViews)
+window.addEventListener('online', flushDiscoveryViews)
 window.addEventListener('focus', syncVisibleApp)
 if (realMode && !outingPilot && 'serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', event => {

@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { dailyCandidates, dailyRecommendationLimit, dailyRecommendationVersion, groupCandidates, homeCatalog, inArea, label, normalize, selectDailyRestaurant } from './catalog.mjs'
 import { withDailyMapPositions } from './daily-map-positions.mjs'
+import { discoveryCandidates, selectDiscoveries } from './discovery.mjs'
 import { initialTimes, isDate, mealServiceTime, nextMeal, vietnamTime } from './time.mjs'
 
 const storageKey = 'helpeat-supabase-auth-v1'
@@ -95,11 +96,40 @@ function googleDirections(place) {
 export function createRealApi(config, base, client = createClient(config.url, config.key, {
   auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true,
     storageKey: config.outingPilot ? 'helpeat-light-v12-pilot-auth-v1' : storageKey },
+  global: { fetch: (input, init) => fetch(input, String(input).endsWith('/rpc/helpeat_record_discovery_views')
+    ? { ...init, keepalive: true } : init) },
 })) {
   let catalogRequest
   let lastCatalogue
   let versionedCatalogueAvailable = true
   const dailyRequests = new Map()
+
+  async function loadDiscoveries({ date, meal, coordinates }, restaurants, area, suggestions) {
+    if (!area.length) return []
+    const read = await bounded(signal => withSignal(client.rpc('helpeat_discovery_state', { p_date: date }), signal))
+    const discovery = unwrap(read)
+    const { today, cooldownDays, history, consumed } = discovery
+    let { placements, blockers } = discovery
+    const candidates = discoveryCandidates({ restaurants, area, meal, date, coordinates, suggestions, consumed })
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const selection = selectDiscoveries({ candidates, date, meal, today, cooldownDays, placements, history, blockers })
+      const existing = new Set(placements.filter(pick => pick.meal === meal).map(pick => pick.mainDish))
+      const fresh = selection.filter(pick => !existing.has(pick.mainDish))
+      if (fresh.length) {
+        const write = await bounded(signal => withSignal(client.rpc('helpeat_save_discovery_selection', {
+          p_date: date, p_slot: meal, p_expected: placements.length,
+          p_picks: fresh.map(pick => ({ mainDish: pick.mainDish, dishId: pick.dish.id })),
+        }), signal))
+        const saved = unwrap(write)
+        placements = saved.placements
+        blockers = saved.blockers
+        if (!saved.accepted) continue
+      }
+      const dishes = selection.map(({ dish, mainDish }) => ({ ...dish, discovery: mainDish }))
+      return dailyMapEnabled ? withDailyMapPositions(dishes, area) : dishes
+    }
+    throw new Error('serverUnavailable')
+  }
 
   function getDailySelection({ date, meal, zone, coordinates, locale, refreshFrom, notification }) {
     if (!client.functions) return null
@@ -237,6 +267,12 @@ export function createRealApi(config, base, client = createClient(config.url, co
       return { ok: true }
     }
     if (path === 'habits') return unwrap(await client.rpc('helpeat_habits'))
+    if (path === 'discovery-views' && method === 'POST') {
+      unwrap(await bounded(signal => withSignal(client.rpc('helpeat_record_discovery_views', {
+        p_date: body.date, p_slot: body.meal, p_keys: body.keys,
+      }), signal)))
+      return { ok: true }
+    }
     if (path === 'recommendation-views' && method === 'POST') {
       unwrap(await client.rpc('helpeat_record_recommendation_views', {
         p_date: body.date, p_slot: body.slot, p_pairs: body.pairs,
@@ -258,19 +294,29 @@ export function createRealApi(config, base, client = createClient(config.url, co
       return [...matches.values()].slice(0, 12)
     }
     if (path === 'today') {
-      const [meal, { status, restaurants, revision }] = await Promise.all([
+      const [meal, catalogue] = await Promise.all([
         bounded(signal => withSignal(client.from('helpeat_meals').select(columns).eq('meal_date', body.date)
           .eq('meal_slot', body.meal).maybeSingle(), signal)),
         getCatalog(),
       ])
+      let { restaurants } = catalogue
+      const { status, revision } = catalogue
       const row = unwrap(meal)
       let area = inArea(restaurants, body.zone, body.coordinates)
       const response = { status, revision, entry: row ? mapMeal(row) : null, suggestions: [],
         hasArea: Boolean(body.zone || body.coordinates), hasCatalog: restaurants.length > 0 }
       const show = (suggestions, properties) => ({ ...response, ...properties,
         suggestions: dailyMapEnabled ? withDailyMapPositions(suggestions, area) : suggestions })
+      if (!body.detailId && status === 'ready' && !config.outingPilot) {
+        response.loadDiscoveries = suggestions => loadDiscoveries(body, restaurants, area, suggestions)
+      }
       if (!area.length) return response
       if (body.detailId) {
+        if (body.discovery) {
+          const candidates = discoveryCandidates({ restaurants, area, meal: body.meal, date: body.date,
+            coordinates: body.coordinates, dishId: body.detailId })
+          return show(candidates.map(({ dish, mainDish }) => ({ ...dish, discovery: mainDish })))
+        }
         const places = area.map(place => ({ ...place, dishes: place.dishes.filter(dish => dish.id === body.detailId) }))
         const suggestions = dailyCandidates(places, body.meal, [], body.coordinates, [], Infinity, mealServiceTime(body))
           .map(dish => selectDailyRestaurant(dish, body.restaurantId) ?? dish)
@@ -287,7 +333,8 @@ export function createRealApi(config, base, client = createClient(config.url, co
         const current = await getCatalog()
         if (current.status === 'ready') {
           response.revision = current.revision
-          area = inArea(current.restaurants, body.zone, body.coordinates)
+          restaurants = current.restaurants
+          area = inArea(restaurants, body.zone, body.coordinates)
         }
       }
       const eligible = dailyCandidates(area, body.meal, habits.data ?? [], body.coordinates, [], Infinity, mealServiceTime(body))

@@ -59,6 +59,7 @@ before(async () => {
         order by e.id),'[]'::jsonb)) from public.establishments e where e.active
     $$;`)
   await db.exec(await read('../supabase/migrations/20261207153805_helpeat_retained_review_ratings.sql'))
+  await db.exec(await read('../supabase/migrations/20261221084128_helpeat_meal_discovery.sql'))
   await query('insert into auth.users (id) values ($1),($2),($3)', [owner, googleA, googleB])
   const [{ id: org }] = (await query('select id from public.organizations where created_by=$1', [owner])).rows
   await query("insert into private.dish_names values ($1,'Phở'),($2,'Bún'),($3,'Cơm')", [phoDish, bunDish, disabledDish])
@@ -437,4 +438,127 @@ test('the real frontend API filters by meal and zone, ranks confirmed habits and
   assert.deepEqual((await api('today','POST',{ ...body, detailId: 'pho' })).suggestions[0].restaurants.map(place => place.id), ['b'])
   current = []
   assert.equal((await api('today','POST',body)).hasCatalog, false)
+})
+
+const discoveryState = async date => (await query('select public.helpeat_discovery_state($1) value', [date])).rows[0].value
+const saveDiscovery = async (date, meal, picks, expected) => (await query(
+  'select public.helpeat_save_discovery_selection($1,$2,$3,$4) value', [date, meal, JSON.stringify(picks), expected],
+)).rows[0].value
+const seeDiscoveries = (date, meal, keys) => query('select public.helpeat_record_discovery_views($1,$2,$3)', [date, meal, keys])
+const discoveryDates = async () => (await query(`
+  select local_date::text today, (local_date+1)::text tomorrow, (local_date-7)::text seven, (local_date-8)::text eight,
+    (local_date-179)::text recent, (local_date-180)::text older
+  from (select (statement_timestamp() at time zone 'Asia/Ho_Chi_Minh')::date as local_date) clock
+`)).rows[0]
+
+test('discovery reservations survive a new session, reject stale revisions and record only displayed families', async () => {
+  const { today, tomorrow } = await discoveryDates()
+  const pho = { mainDish: 'pho bo', dishId: phoDish }
+  const bun = { mainDish: 'bun', dishId: bunDish }
+  const rice = { mainDish: 'com', dishId: disabledDish }
+  const pick = { ...pho, meal: 'breakfast', position: 1 }
+  await db.exec('begin')
+  try {
+    await asRole('authenticated', googleClaims(googleA), async () => {
+      assert.deepEqual((await discoveryState(today)).placements, [])
+      assert.deepEqual(await saveDiscovery(today, 'breakfast', [pho], 0), { accepted: true, placements: [pick], blockers: [] })
+      assert.deepEqual((await discoveryState(today)).history, [])
+    })
+
+    await asRole('authenticated', { ...googleClaims(googleA), session_id: 'second-device' }, async () => {
+      assert.deepEqual((await discoveryState(today)).placements, [pick])
+      assert.deepEqual(await saveDiscovery(today, 'lunch', [bun], 0), { accepted: false, placements: [pick], blockers: [] })
+      assert.deepEqual(await saveDiscovery(today, 'lunch', [pho], 1), { accepted: false, placements: [pick], blockers: [] })
+      const replaced = await saveDiscovery(today, 'breakfast', [bun], 1)
+      assert.deepEqual(replaced.placements, [pick, { ...bun, meal: 'breakfast', position: 2 }])
+      await seeDiscoveries(today, 'lunch', [pho.mainDish])
+      await seeDiscoveries(today, 'breakfast', ['unreserved'])
+      assert.deepEqual((await discoveryState(today)).history, [])
+      await seeDiscoveries(today, 'breakfast', [pho.mainDish])
+      await seeDiscoveries(today, 'breakfast', [pho.mainDish])
+      assert.deepEqual((await discoveryState(today)).history, [{ mainDish: pho.mainDish, date: today, meal: 'breakfast' }])
+      const preview = await discoveryState(tomorrow)
+      assert.deepEqual(preview.placements, [])
+      assert.deepEqual(preview.blockers, [pho.mainDish, bun.mainDish])
+      assert.deepEqual(await saveDiscovery(tomorrow, 'breakfast', [bun], 0), {
+        accepted: false, placements: [], blockers: [pho.mainDish, bun.mainDish],
+      })
+      assert.equal((await saveDiscovery(tomorrow, 'breakfast', [rice], 0)).accepted, true)
+      assert.equal((await saveDiscovery(today, 'dinner', [rice], 2)).accepted, false)
+      await seeDiscoveries(tomorrow, 'breakfast', [rice.mainDish])
+      assert.deepEqual((await discoveryState(tomorrow)).history, [
+        { mainDish: rice.mainDish, date: today, meal: 'breakfast' }, { mainDish: pho.mainDish, date: today, meal: 'breakfast' },
+      ])
+    })
+
+    await asRole('authenticated', googleClaims(googleB), async () => {
+      assert.deepEqual(await discoveryState(today), { date: today, today, cooldownDays: 7,
+        placements: [], blockers: [], history: [], consumed: [] })
+      assert.equal((await saveDiscovery(today, 'dinner', [pho], 0)).accepted, true)
+    })
+    await asRole('authenticated', googleClaims(googleA), async () => {
+      await query('select public.helpeat_erase_data()')
+      assert.deepEqual(await discoveryState(today), { date: today, today, cooldownDays: 7,
+        placements: [], blockers: [], history: [], consumed: [] })
+      assert.deepEqual(await saveDiscovery(today, 'breakfast', [pho], 0), { accepted: false, placements: [], blockers: [] })
+    })
+    await asRole('authenticated', googleClaims(googleB), async () => {
+      assert.deepEqual((await discoveryState(today)).placements, [{ ...pho, meal: 'dinner', position: 1 }])
+    })
+  } finally { await db.exec('rollback') }
+})
+
+test('discovery digest uses lifetime confirmations and the configured Vietnam calendar exclusion window', async () => {
+  const { today, seven, eight, recent, older } = await discoveryDates()
+  await db.exec('begin')
+  try {
+    await query(`insert into private.helpeat_discoveries (user_id,target_date,meal_slot,main_dish,dish_id,position,shown_on)
+      values ($1,$2,'lunch','seven','test1',1,$2),($1,$3,'dinner','eight','test2',1,$3)`, [googleA, seven, eight])
+
+    await asRole('authenticated', googleClaims(googleA), async () => {
+      const journal = async (date, meal, status, names) => (await query(
+        'select public.helpeat_save_meal($1,$2,$3,$4) id', [date, meal, status, names],
+      )).rows[0].id
+      await journal(today, 'breakfast', 'planned', ['Bánh mì'])
+      await journal(older, 'dinner', 'confirmed', ['Hủ tiếu'])
+      await journal(older, 'breakfast', 'confirmed', ['Cá kho'])
+      await journal(today, 'dinner', 'confirmed', ['Gỏi cuốn'])
+      await journal(today, 'lunch', 'confirmed', ['Gỏi cuốn'])
+      return await journal(recent, 'breakfast', 'confirmed', ['Phở', 'Phở', 'Hủ tiếu'])
+    }).then(id => query(`insert into private.helpeat_recommendation_views
+      (user_id,target_date,slot,venue_id,venue_name,zone,dish_id,dish_key,dish_name,source,selected_at,meal_id)
+      values ($1,$2,'breakfast',$3,'Fixture','Fixture',$4,'pho','Phở','manual',now(),$5)`,
+    [googleA, recent, places[0], phoDish, id]))
+
+    await asRole('authenticated', googleClaims(googleA), async () => {
+      const { history, consumed } = await discoveryState(today)
+      assert.deepEqual(history, [{ mainDish: 'seven', date: seven, meal: 'lunch' }])
+      assert.deepEqual(Object.fromEntries(consumed.map(dish => [dish.name, dish])), {
+        'Cá kho': { dishId: null, name: 'Cá kho', count: 1, recentCount: 0, recentMeals: [] },
+        'Gỏi cuốn': { dishId: null, name: 'Gỏi cuốn', count: 2, recentCount: 2, recentMeals: [1, 2] },
+        'Hủ tiếu': { dishId: null, name: 'Hủ tiếu', count: 2, recentCount: 1, recentMeals: [537] },
+        'Phở': { dishId: phoDish, name: 'Phở', count: 1, recentCount: 1, recentMeals: [537] },
+      })
+    })
+    await db.exec('create or replace function private.helpeat_discovery_cooldown_days() returns integer language sql immutable set search_path = \'\' as $$ select 8 $$')
+    await asRole('authenticated', googleClaims(googleA), async () => {
+      const { cooldownDays, history } = await discoveryState(today)
+      assert.equal(cooldownDays, 8)
+      assert.deepEqual(history, [{ mainDish: 'eight', date: eight, meal: 'dinner' }, { mainDish: 'seven', date: seven, meal: 'lunch' }])
+    })
+  } finally { await db.exec('rollback') }
+})
+
+test('discovery guards its private data, OAuth identity and API input', async () => {
+  const { today, seven } = await discoveryDates()
+  await asRole('anon', {}, () => assert.rejects(discoveryState(today), { code: '42501' }))
+  await asRole('authenticated', { sub: googleA }, () => assert.rejects(discoveryState(today), { code: '42501' }))
+  await asRole('authenticated', googleClaims(googleA), async () => {
+    await assert.rejects(query('select * from private.helpeat_discoveries'), { code: '42501' })
+    await assert.rejects(query('select private.helpeat_discovery_placements($1,$2)', [googleB, today]), { code: '42501' })
+    await assert.rejects(discoveryState(seven), { code: '22023' })
+    const duplicate = { mainDish: 'pho', dishId: phoDish }
+    await assert.rejects(saveDiscovery(today, 'breakfast', [duplicate, duplicate], 0), { code: '22023' })
+    await assert.rejects(seeDiscoveries(today, 'breakfast', [null]), { code: '22023' })
+  })
 })

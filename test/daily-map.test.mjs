@@ -120,3 +120,62 @@ test('normal Daily hydration preserves AI picks, score, price and distance while
   assert.deepEqual(catalogReads, [{ p_revision: null }, { p_revision: 'test' }])
   assert.deepEqual(calls, ['helpeat-daily'])
 })
+
+test('discovery reads are independent of Daily and reuse stored choices after a competing write', async () => {
+  const date = '2026-12-21'
+  const dishes = [
+    { id: 'pho', name: 'Phở bò' }, { id: 'tai', name: 'Phở tái', variantOf: 'Phở bò' },
+    { id: 'rice', name: 'Cơm gà' }, { id: 'sandwich', name: 'Bánh mì' }, { id: 'roll', name: 'Gỏi cuốn' },
+  ].map(dish => ({ ...dish, enabled: true, priceVnd: 35000 }))
+  const catalog = { source: 'HOME Reviews', version: 1, restaurants: [{ id: venue, name: 'Cảm Động',
+    venueType: 'street_food', latitude: recognized.lat, longitude: recognized.lng, dishes }] }
+  const builder = { select: () => builder, eq: () => builder, maybeSingle: async () => ({ data: null }) }
+  const calls = []
+  const competing = { mainDish: 'banh mi', dishId: 'sandwich', meal: 'lunch', position: 1 }
+  let placements = []
+  let writes = 0
+  const client = {
+    from: () => builder,
+    rpc: async (name, params) => {
+      calls.push(name)
+      if (name === 'helpeat_catalog_state') return { data: { catalog, revision: 'test' } }
+      if (name === 'helpeat_habits') return { data: {} }
+      if (name === 'helpeat_discovery_state') return { data: { today: date, cooldownDays: 7, placements,
+        history: [], blockers: [], consumed: [{ name: 'Cơm gà', dishId: 'rice', count: 2, recentCount: 2 }] } }
+      if (name === 'helpeat_save_discovery_selection') {
+        assert.equal(params.p_expected, placements.length)
+        if (++writes === 1) {
+          placements = [competing]
+          return { data: { accepted: false, placements, blockers: [] } }
+        }
+        assert.deepEqual(params.p_picks, [{ mainDish: 'goi cuon', dishId: 'roll' }])
+        placements = [...placements, ...params.p_picks.map(pick => ({ ...pick, meal: params.p_slot, position: 2 }))]
+        return { data: { accepted: true, placements, blockers: [] } }
+      }
+      assert.equal(name, 'helpeat_record_discovery_views')
+      assert.deepEqual(params, { p_date: date, p_slot: 'dinner', p_keys: ['goi cuon'] })
+      return { data: true }
+    },
+    functions: { invoke: async name => {
+      calls.push(name)
+      return { data: { state: 'ai', catalogueRevision: 'test', recommendations: [
+        { dish_id: 'pho', restaurant_id: venue, reason: 'Bữa tối' },
+      ] } }
+    } },
+  }
+  const body = { date, meal: 'dinner', coordinates: recognized }
+  const { api } = createRealApi({}, 'https://example.test', client)
+  const today = await api('today', 'POST', body)
+  assert.deepEqual(today.suggestions.map(dish => [dish.id, dish.reason]), [['pho', 'Bữa tối']])
+  assert.deepEqual(calls, ['helpeat_catalog_state', 'helpeat_habits', 'helpeat-daily'])
+  const discoveries = await today.loadDiscoveries(today.suggestions)
+  assert.deepEqual(discoveries.map(dish => [dish.id, dish.discovery]), [['roll', 'goi cuon']])
+  assert.deepEqual(discoveries[0].restaurants[0].mapPosition, recognized)
+  assert.equal(discoveries[0].restaurants[0].price, 35000)
+  assert.deepEqual(await today.loadDiscoveries(today.suggestions), discoveries)
+  assert.equal(writes, 2)
+  await api('discovery-views', 'POST', { date, meal: 'dinner', keys: ['goi cuon'] })
+  const detail = await api('today', 'POST', { ...body, detailId: 'roll', discovery: true })
+  assert.deepEqual(detail.suggestions, discoveries)
+  assert.equal(calls.filter(call => call === 'helpeat-daily').length, 1)
+})

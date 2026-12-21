@@ -223,6 +223,8 @@ select {
 .daily-view-control .button[aria-pressed="true"] { background: #392f24; }
 .recommendation-panel > p[role="status"] { margin-bottom: .65rem; }
 .suggestions { display: grid; gap: .75rem; }
+.daily-discoveries { margin-top: 1.15rem; padding-top: .95rem; border-top: 1px solid var(--line); }
+.daily-discoveries .button { margin-top: .65rem; }
 .suggestion {
   display: grid; grid-template-columns: clamp(5rem, 33%, 11rem) minmax(0, 1fr);
   min-height: clamp(8.75rem, 39vw, 10.5rem); overflow: hidden;
