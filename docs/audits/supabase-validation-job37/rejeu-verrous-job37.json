@@ -1,0 +1,170 @@
+{
+  "testsPassed": 10,
+  "tests": [
+    "Le balayage historique reproduit SQLSTATE 57014 dans le garde JEV à 8 secondes",
+    "Six imports alternés retiennent 150 avis, sans exécuter de capture ni écrire dans la file",
+    "Le consommateur sort avec file vide alors que la table de politique est verrouillée",
+    "JEV détenteur du verrou passe en priorité et l’événement est repris sans réécriture pendant son bail",
+    "JEV arrive pendant le consommateur et termine tandis que le lot de 20 continue sur des transactions distinctes",
+    "Une transaction lente est interrompue, libère JEV, conserve son événement et laisse avancer la file",
+    "Un nouveau signal reçu après la vérification de la réparation garde son entrée et est traité au passage suivant",
+    "Un import concurrent sur le même corpus se termine et applique immédiatement les 150 avis",
+    "Le balayage reste complet, garde sa rétention de journaux et libère le verrou entre établissements",
+    "Le rollback restaure la commande du balayage, conserve son horaire et préserve la file"
+  ],
+  "measuredCases": [
+    {
+      "case": "legacy_full",
+      "venue": 1,
+      "jevSucceeded": false,
+      "jevElapsedMs": 8086,
+      "maintenanceSucceeded": true,
+      "maintenanceElapsedMs": 10338,
+      "maintenanceRunningWhenJevEnded": true,
+      "batch": {
+        "steps": 20,
+        "commits": 1,
+        "max_lock_ms": 10229.528,
+        "min_lock_ms": 516.189,
+        "total_wall_ms": 10229.528
+      }
+    },
+    {
+      "case": "autonomous_short",
+      "venue": 1,
+      "jevSucceeded": true,
+      "jevElapsedMs": 418,
+      "maintenanceSucceeded": true,
+      "maintenanceElapsedMs": 10442,
+      "maintenanceRunningWhenJevEnded": true,
+      "batch": {
+        "steps": 20,
+        "commits": 20,
+        "max_lock_ms": 522.508,
+        "min_lock_ms": 503.487,
+        "total_wall_ms": 10332.125
+      }
+    },
+    {
+      "case": "hard_transaction_cap",
+      "venue": 1,
+      "jevSucceeded": true,
+      "jevElapsedMs": 1373,
+      "maintenanceSucceeded": false,
+      "maintenanceElapsedMs": 1606,
+      "maintenanceRunningWhenJevEnded": false,
+      "batch": {
+        "steps": 0,
+        "commits": 0,
+        "max_lock_ms": null,
+        "min_lock_ms": null,
+        "total_wall_ms": null
+      }
+    },
+    {
+      "case": "full_short",
+      "venue": 18,
+      "jevSucceeded": true,
+      "jevElapsedMs": 315,
+      "maintenanceSucceeded": true,
+      "maintenanceElapsedMs": 10447,
+      "maintenanceRunningWhenJevEnded": true,
+      "batch": {
+        "steps": 20,
+        "commits": 20,
+        "max_lock_ms": 523.566,
+        "min_lock_ms": 506.231,
+        "total_wall_ms": 10328.724
+      }
+    }
+  ],
+  "concurrentCapture": {
+    "whileRepairStillRunning": true,
+    "signalElapsedMs": 98,
+    "firstRunElapsedMs": 1036,
+    "eventsAfterFirstRun": 1,
+    "eventsAfterNextRun": 0
+  },
+  "concurrentImport": {
+    "retained": 150,
+    "importElapsedMs": 765,
+    "pendingAfterBoth": 0
+  },
+  "beforeImports": [
+    {
+      "retained": 150,
+      "duration_ms": 348.114,
+      "queue_writes": 0,
+      "capture_calls": 0
+    },
+    {
+      "retained": 150,
+      "duration_ms": 323.641,
+      "queue_writes": 0,
+      "capture_calls": 0
+    },
+    {
+      "retained": 150,
+      "duration_ms": 381.037,
+      "queue_writes": 0,
+      "capture_calls": 0
+    },
+    {
+      "retained": 150,
+      "duration_ms": 343.648,
+      "queue_writes": 0,
+      "capture_calls": 0
+    },
+    {
+      "retained": 150,
+      "duration_ms": 371.73,
+      "queue_writes": 0,
+      "capture_calls": 0
+    },
+    {
+      "retained": 150,
+      "duration_ms": 348.655,
+      "queue_writes": 0,
+      "capture_calls": 0
+    }
+  ],
+  "afterImports": [
+    {
+      "retained": 150,
+      "duration_ms": 357.388,
+      "queue_writes": 0,
+      "capture_calls": 0
+    },
+    {
+      "retained": 150,
+      "duration_ms": 334.14,
+      "queue_writes": 0,
+      "capture_calls": 0
+    },
+    {
+      "retained": 150,
+      "duration_ms": 325.289,
+      "queue_writes": 0,
+      "capture_calls": 0
+    },
+    {
+      "retained": 150,
+      "duration_ms": 353.504,
+      "queue_writes": 0,
+      "capture_calls": 0
+    },
+    {
+      "retained": 150,
+      "duration_ms": 348.123,
+      "queue_writes": 0,
+      "capture_calls": 0
+    },
+    {
+      "retained": 150,
+      "duration_ms": 357.63,
+      "queue_writes": 0,
+      "capture_calls": 0
+    }
+  ],
+  "providerWakeCalls": 0
+}

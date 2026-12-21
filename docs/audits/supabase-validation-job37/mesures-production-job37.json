@@ -1,0 +1,399 @@
+{
+  "timezone": "Asia/Ho_Chi_Minh",
+  "deployment": {
+    "migration": {
+      "name": "home_reviews_job37_autonomous_short_transactions",
+      "version": "20261221073951"
+    },
+    "verification_at": "2026-12-21 07:40:09.483046+00",
+    "previous_precheck": {
+      "checked_at": "2026-12-21 07:39:26.726075+00",
+      "last_runid": 1155899,
+      "lock_waiter": null,
+      "active_relevant_transactions": 0,
+      "pending_repair": 0,
+      "sync_relation": null
+    },
+    "active_capture_triggers": [
+      "corpus_repair_counter_change",
+      "corpus_repair_counter_insert_delete",
+      "corpus_repair_establishment_insert",
+      "corpus_repair_policy_change",
+      "corpus_repair_policy_insert",
+      "corpus_repair_publication_change",
+      "corpus_repair_publication_insert",
+      "corpus_repair_scope_change",
+      "corpus_repair_scope_fingerprint",
+      "corpus_repair_scope_insert",
+      "corpus_repair_source_change",
+      "corpus_repair_state_change",
+      "corpus_repair_state_fingerprint",
+      "corpus_repair_state_insert_delete",
+      "corpus_repair_translation_change",
+      "corpus_repair_translation_delete",
+      "corpus_repair_translation_insert"
+    ],
+    "routines": [
+      {
+        "name": "maintain_review_corpora_short_transactions",
+        "digest": "1e79498fb3db64bdff5607a7070ea5c1",
+        "public_execute": false,
+        "security_definer": false
+      },
+      {
+        "name": "repair_review_corpus_establishment",
+        "digest": "489bba3ead2f9d32a5c06f2558741d9e",
+        "public_execute": false,
+        "security_definer": false
+      },
+      {
+        "name": "run_review_corpus_repairs",
+        "digest": "3b9550be2139a23bbc93872a6ceb8ee7",
+        "public_execute": false,
+        "security_definer": false
+      },
+      {
+        "name": "tick_review_corpus_repairs",
+        "digest": "47b580c16726967d88c8d96e05cae4bc",
+        "public_execute": false,
+        "security_definer": false
+      }
+    ]
+  },
+  "cron_before": [
+    {
+      "id": 7,
+      "name": "home-reviews-sync-worker-v2",
+      "role": "postgres",
+      "active": true,
+      "digest": "50bdd2468f84afecd49781712df4c8b8",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 8,
+      "name": "home-reviews-initial-import-worker-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "047dccecc8bb3c37d6e9e668b9c12caa",
+      "schedule": "2-59/5 * * * *"
+    },
+    {
+      "id": 9,
+      "name": "home-reviews-historical-report-worker-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "d54d564ff4dee902d6e6e1470e032b38",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 36,
+      "name": "home-reviews-jev-batches-recovery-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "75760c367ea5d6896e65e075b48a5b86",
+      "schedule": "*/6 * * * *"
+    },
+    {
+      "id": 37,
+      "name": "home-reviews-recent-text-retention-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "8b74875e0cc30c54468fe6dfa0046516",
+      "schedule": "3-59/6 * * * *"
+    },
+    {
+      "id": 38,
+      "name": "home-reviews-cron-log-retention-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "29d483dbe1e12513d01cfbac9c33ea87",
+      "schedule": "42 * * * *"
+    },
+    {
+      "id": 49,
+      "name": "helpeat-meal-notifications",
+      "role": "postgres",
+      "active": true,
+      "digest": "f721fd01a7b48885fe01fc64f147dc90",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 51,
+      "name": "helpeat-daily-preparation",
+      "role": "postgres",
+      "active": true,
+      "digest": "08ee0b2cf6d893ffcb6a823474cc3084",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 53,
+      "name": "home-reviews-shared-review-jev-expiry-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "e3996aa2a60869fe298679b430f86e37",
+      "schedule": "2-59/6 * * * *"
+    },
+    {
+      "id": 55,
+      "name": "helpeat-common-catalog-shadow",
+      "role": "helpeat_catalog_worker",
+      "active": true,
+      "digest": "e508b58470bc58fa682ded2137697ad8",
+      "schedule": "1-59/2 * * * *"
+    }
+  ],
+  "cron_after": [
+    {
+      "id": 7,
+      "name": "home-reviews-sync-worker-v2",
+      "role": "postgres",
+      "active": true,
+      "digest": "50bdd2468f84afecd49781712df4c8b8",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 8,
+      "name": "home-reviews-initial-import-worker-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "047dccecc8bb3c37d6e9e668b9c12caa",
+      "schedule": "2-59/5 * * * *"
+    },
+    {
+      "id": 9,
+      "name": "home-reviews-historical-report-worker-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "d54d564ff4dee902d6e6e1470e032b38",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 36,
+      "name": "home-reviews-jev-batches-recovery-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "75760c367ea5d6896e65e075b48a5b86",
+      "schedule": "*/6 * * * *"
+    },
+    {
+      "id": 37,
+      "name": "home-reviews-recent-text-retention-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "070617921de0ce0586b83929dcf43914",
+      "schedule": "3-59/6 * * * *"
+    },
+    {
+      "id": 38,
+      "name": "home-reviews-cron-log-retention-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "29d483dbe1e12513d01cfbac9c33ea87",
+      "schedule": "42 * * * *"
+    },
+    {
+      "id": 49,
+      "name": "helpeat-meal-notifications",
+      "role": "postgres",
+      "active": true,
+      "digest": "f721fd01a7b48885fe01fc64f147dc90",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 51,
+      "name": "helpeat-daily-preparation",
+      "role": "postgres",
+      "active": true,
+      "digest": "08ee0b2cf6d893ffcb6a823474cc3084",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 53,
+      "name": "home-reviews-shared-review-jev-expiry-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "e3996aa2a60869fe298679b430f86e37",
+      "schedule": "2-59/6 * * * *"
+    },
+    {
+      "id": 55,
+      "name": "helpeat-common-catalog-shadow",
+      "role": "helpeat_catalog_worker",
+      "active": true,
+      "digest": "e508b58470bc58fa682ded2137697ad8",
+      "schedule": "1-59/2 * * * *"
+    },
+    {
+      "id": 56,
+      "name": "home-reviews-targeted-corpus-repair-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "1a7e2c5a7e373ebeb202a49080814f0d",
+      "schedule": "4-59/6 * * * *"
+    }
+  ],
+  "checks_before_deployment": 9,
+  "checks_isolated_final": 10,
+  "observation": {
+    "checked_at": "2026-12-21 07:46:29.826279+00",
+    "natural_runs": [
+      {
+        "end": "2026-12-21T07:40:00.396608+00:00",
+        "job": 56,
+        "run": 1155902,
+        "start": "2026-12-21T07:40:00.373202+00:00",
+        "detail": "CALL",
+        "status": "succeeded",
+        "duration_ms": 23.406
+      },
+      {
+        "end": "2026-12-21T07:44:13.970113+00:00",
+        "job": 53,
+        "run": 1155940,
+        "start": "2026-12-21T07:44:00.163704+00:00",
+        "detail": "1 row",
+        "status": "succeeded",
+        "duration_ms": 13806.409
+      },
+      {
+        "end": "2026-12-21T07:45:13.255337+00:00",
+        "job": 37,
+        "run": 1155945,
+        "start": "2026-12-21T07:45:00.497304+00:00",
+        "detail": "CALL",
+        "status": "succeeded",
+        "duration_ms": 12758.033
+      },
+      {
+        "end": "2026-12-21T07:46:00.380706+00:00",
+        "job": 56,
+        "run": 1155957,
+        "start": "2026-12-21T07:46:00.316541+00:00",
+        "detail": "CALL",
+        "status": "succeeded",
+        "duration_ms": 64.165
+      }
+    ],
+    "before_37": {
+      "runs": 20,
+      "max_ms": 34888.556,
+      "success": 20,
+      "median_ms": 11859.062
+    },
+    "ordinary_53": {
+      "runs": 21,
+      "failed": 0,
+      "success": 21
+    },
+    "neighbour_runs": {
+      "7": {
+        "runs": 7,
+        "failed": 0,
+        "success": 7
+      },
+      "8": {
+        "runs": 1,
+        "failed": 0,
+        "success": 1
+      },
+      "9": {
+        "runs": 7,
+        "failed": 0,
+        "success": 7
+      },
+      "36": {
+        "runs": 1,
+        "failed": 0,
+        "success": 1
+      },
+      "38": {
+        "runs": 1,
+        "failed": 0,
+        "success": 1
+      },
+      "49": {
+        "runs": 7,
+        "failed": 0,
+        "success": 7
+      },
+      "51": {
+        "runs": 7,
+        "failed": 0,
+        "success": 7
+      },
+      "55": {
+        "runs": 3,
+        "failed": 0,
+        "success": 3
+      }
+    },
+    "initial_imports_touched": 0,
+    "review_syncs_touched": 0,
+    "pending": 0,
+    "pending_reasons": {},
+    "lock_waiters": 0,
+    "stats_reset": "2026-12-15 01:15:19.434786+00"
+  },
+  "cron_messages": [
+    {
+      "event_message": "CORPUS_REPAIR_AUTONOMOUS empty=true repaired=0 busy=0 deferred=0",
+      "timestamp": "2026-12-21T07:40:00.392000"
+    },
+    {
+      "event_message": "CORPUS_REPAIR_FULL paused=false visited=244 busy=0 deferred=0 total=244",
+      "timestamp": "2026-12-21T07:45:13.252000"
+    },
+    {
+      "event_message": "CORPUS_REPAIR_AUTONOMOUS empty=true repaired=0 busy=0 deferred=0",
+      "timestamp": "2026-12-21T07:46:00.377000"
+    }
+  ],
+  "statement_statistics": [
+    {
+      "call": "call private.maintain_review_corpora_short_transactions()",
+      "calls": 1,
+      "exec_ms": "12739.899",
+      "hits": 273712,
+      "reads": 0,
+      "dirtied": 2,
+      "written": 0,
+      "temp_written": 0,
+      "wal_bytes": "83921"
+    },
+    {
+      "call": "call private.tick_review_corpus_repairs()",
+      "calls": 2,
+      "exec_ms": "73.960",
+      "hits": 960,
+      "reads": 0,
+      "dirtied": 0,
+      "written": 0,
+      "temp_written": 0,
+      "wal_bytes": "0"
+    }
+  ],
+  "jev_ordinary_observation": {
+    "since": "2026-12-21T05:40:15Z",
+    "observed_at": "2026-12-21 07:46:41.172222+00",
+    "new_provider_activity": {
+      "tasks": 0,
+      "attempts": 0,
+      "receipts": 0,
+      "remote_ids": 0,
+      "ledger_rows": 0,
+      "recorded_requests": 0
+    },
+    "new_runs": 0,
+    "current_leases": 0,
+    "active_consumers": {
+      "ready_active_links": 79,
+      "new_reuse_candidate": 0
+    },
+    "original_incident": {
+      "code": "JEV_SHARED_NORMALIZE_AUTO_FAILED",
+      "stage": "auto_prepare",
+      "tasks": 0,
+      "status": "blocked"
+    }
+  }
+}
