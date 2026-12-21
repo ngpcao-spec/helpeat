@@ -1,0 +1,7 @@
+{
+  "checks": 3,
+  "restoredSchedule": "3-59/6 * * * *",
+  "job53And56Preserved": true,
+  "idempotent": true,
+  "preconditionRejectsDrift": true
+}

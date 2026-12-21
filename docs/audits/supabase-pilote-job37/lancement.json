@@ -1,0 +1,1521 @@
+{
+  "status": "active",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "reference_commit": "34daebad5df4a265be2af814ffbd379831a7c1af",
+  "pilot_start_utc": "2026-12-21 08:03:51.576343+00",
+  "pilot_end_utc": "2026-12-22 08:03:51.576343+00",
+  "start_runid": 1156113,
+  "first_daily_sweep_utc": "2026-12-21T20:20:00Z",
+  "target": "20 20 * * *",
+  "restore_at_expiry": "3-59/6 * * * *",
+  "before_jobs": [
+    {
+      "id": 2,
+      "name": "home-reviews-sync-scheduler-v2",
+      "role": "postgres",
+      "active": true,
+      "digest": "60182ef17a1d3e7b6a8ef14b5eca0bbf",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "id": 6,
+      "name": "home-reviews-sync-retention-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "7d9eaad6753333b7f3b76b9b8bb70552",
+      "schedule": "17 * * * *"
+    },
+    {
+      "id": 7,
+      "name": "home-reviews-sync-worker-v2",
+      "role": "postgres",
+      "active": true,
+      "digest": "50bdd2468f84afecd49781712df4c8b8",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 8,
+      "name": "home-reviews-initial-import-worker-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "047dccecc8bb3c37d6e9e668b9c12caa",
+      "schedule": "2-59/5 * * * *"
+    },
+    {
+      "id": 9,
+      "name": "home-reviews-historical-report-worker-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "d54d564ff4dee902d6e6e1470e032b38",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 10,
+      "name": "home-reviews-english-backfill-worker-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "81d99c8dbd83132a43adabc38a0f2d06",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 11,
+      "name": "home-reviews-negative-validation-worker-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "db0784816af6938f8366c41c755dc7b3",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 12,
+      "name": "home-reviews-jev-exploratory-worker-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "a063c9128dc5fb877ca83fbd188f70f5",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 13,
+      "name": "home-reviews-negative-ai-benchmark-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "29a88d88f2ab6abfd02f88b78797217f",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 14,
+      "name": "home-reviews-experimental-v12-worker-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "d4e8233a7f47c3f348b1289b9912dee5",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 15,
+      "name": "home-reviews-independent-jev-worker-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "81a7009682cdc8fa77544b63359409a3",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 16,
+      "name": "home-reviews-experimental-v13-worker-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "fecee393ada04e1d326a44664e7a9ce8",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 17,
+      "name": "home-reviews-compact-paired-worker-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "9be29bcc0334bcec7f861c5bf0083064",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 18,
+      "name": "home-reviews-economy-pilot-worker-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "97480abd5097d53f1eef1e72a2c80b69",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 19,
+      "name": "home-reviews-decisions-evidence40-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "b004f78ceb5a22a965ddb3fef74f345b",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 20,
+      "name": "home-reviews-luna-multirest-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "483dc0833f866ff1ff1adcd0600c82d6",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 21,
+      "name": "home-reviews-luna-native48-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "e9174bb8c46f32d8c7821d6fefc10071",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 22,
+      "name": "home-reviews-luna-negative-v2",
+      "role": "postgres",
+      "active": false,
+      "digest": "b60a9be35a91d9736ce98b2bf2ec1065",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 29,
+      "name": "jls-delegated-durable-wake",
+      "role": "postgres",
+      "active": false,
+      "digest": "ef52c278142911967b6a68d0ec99d844",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 33,
+      "name": "jls-restaurant-durable-wake",
+      "role": "postgres",
+      "active": false,
+      "digest": "91be5e8bc7c402f103f7f532f34e8717",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 34,
+      "name": "jls-direct4-continuation-wake",
+      "role": "postgres",
+      "active": false,
+      "digest": "93282bb16433a2841faca095be758b2d",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 36,
+      "name": "home-reviews-jev-batches-recovery-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "75760c367ea5d6896e65e075b48a5b86",
+      "schedule": "*/6 * * * *"
+    },
+    {
+      "id": 37,
+      "name": "home-reviews-recent-text-retention-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "070617921de0ce0586b83929dcf43914",
+      "schedule": "3-59/6 * * * *"
+    },
+    {
+      "id": 38,
+      "name": "home-reviews-cron-log-retention-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "29d483dbe1e12513d01cfbac9c33ea87",
+      "schedule": "42 * * * *"
+    },
+    {
+      "id": 39,
+      "name": "home-reviews-display-translations-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "a2135ccdad3c187f9d2f7181d4b6502e",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 40,
+      "name": "expire-review-reload-stages",
+      "role": "postgres",
+      "active": true,
+      "digest": "c7b0a05d706dc248f9bbb3edf14de776",
+      "schedule": "17 * * * *"
+    },
+    {
+      "id": 41,
+      "name": "home-reviews-place-price-queue-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "22499a26f74efa38a6229d64e3dedda6",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 42,
+      "name": "home-reviews-rainminer-menu",
+      "role": "postgres",
+      "active": true,
+      "digest": "cfbc0a10f35128ddc00484d3fce29ee4",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 43,
+      "name": "home-reviews-review-notifications-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "80ae3fe19422f3d983726bc801b0c626",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 45,
+      "name": "home-reviews-menu-dish-ai",
+      "role": "postgres",
+      "active": true,
+      "digest": "dd6a70dd8e13a86899ab1d42c25fd312",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 46,
+      "name": "home-reviews-dish-image-worker",
+      "role": "postgres",
+      "active": true,
+      "digest": "4767007ee7dbee0493ce5d6cd7854989",
+      "schedule": "4-59/5 * * * *"
+    },
+    {
+      "id": 48,
+      "name": "helpeat-erasure-guard-cleanup",
+      "role": "postgres",
+      "active": true,
+      "digest": "291582cac6c4b349d3847eeaa1654239",
+      "schedule": "*/15 * * * *"
+    },
+    {
+      "id": 49,
+      "name": "helpeat-meal-notifications",
+      "role": "postgres",
+      "active": true,
+      "digest": "f721fd01a7b48885fe01fc64f147dc90",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 50,
+      "name": "helpeat-recommendation-statistics-retention",
+      "role": "postgres",
+      "active": true,
+      "digest": "764f30d3ff2bab261c431e1bf6872905",
+      "schedule": "19 20 * * *"
+    },
+    {
+      "id": 51,
+      "name": "helpeat-daily-preparation",
+      "role": "postgres",
+      "active": true,
+      "digest": "08ee0b2cf6d893ffcb6a823474cc3084",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 52,
+      "name": "home-reviews-manual-report-cleanup-catchup-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "6986f98f9909b63508019a061277a92a",
+      "schedule": "11,41 * * * *"
+    },
+    {
+      "id": 53,
+      "name": "home-reviews-shared-review-jev-expiry-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "e3996aa2a60869fe298679b430f86e37",
+      "schedule": "2-59/6 * * * *"
+    },
+    {
+      "id": 54,
+      "name": "helpeat-catalog-projection",
+      "role": "postgres",
+      "active": false,
+      "digest": "976da25b41c363bc934b44e629b0c582",
+      "schedule": "*/2 * * * *"
+    },
+    {
+      "id": 55,
+      "name": "helpeat-common-catalog-shadow",
+      "role": "helpeat_catalog_worker",
+      "active": true,
+      "digest": "e508b58470bc58fa682ded2137697ad8",
+      "schedule": "1-59/2 * * * *"
+    },
+    {
+      "id": 56,
+      "name": "home-reviews-targeted-corpus-repair-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "1a7e2c5a7e373ebeb202a49080814f0d",
+      "schedule": "4-59/6 * * * *"
+    }
+  ],
+  "after_jobs": [
+    {
+      "id": 2,
+      "name": "home-reviews-sync-scheduler-v2",
+      "role": "postgres",
+      "active": true,
+      "digest": "60182ef17a1d3e7b6a8ef14b5eca0bbf",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "id": 6,
+      "name": "home-reviews-sync-retention-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "7d9eaad6753333b7f3b76b9b8bb70552",
+      "schedule": "17 * * * *"
+    },
+    {
+      "id": 7,
+      "name": "home-reviews-sync-worker-v2",
+      "role": "postgres",
+      "active": true,
+      "digest": "50bdd2468f84afecd49781712df4c8b8",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 8,
+      "name": "home-reviews-initial-import-worker-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "047dccecc8bb3c37d6e9e668b9c12caa",
+      "schedule": "2-59/5 * * * *"
+    },
+    {
+      "id": 9,
+      "name": "home-reviews-historical-report-worker-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "d54d564ff4dee902d6e6e1470e032b38",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 10,
+      "name": "home-reviews-english-backfill-worker-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "81d99c8dbd83132a43adabc38a0f2d06",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 11,
+      "name": "home-reviews-negative-validation-worker-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "db0784816af6938f8366c41c755dc7b3",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 12,
+      "name": "home-reviews-jev-exploratory-worker-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "a063c9128dc5fb877ca83fbd188f70f5",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 13,
+      "name": "home-reviews-negative-ai-benchmark-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "29a88d88f2ab6abfd02f88b78797217f",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 14,
+      "name": "home-reviews-experimental-v12-worker-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "d4e8233a7f47c3f348b1289b9912dee5",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 15,
+      "name": "home-reviews-independent-jev-worker-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "81a7009682cdc8fa77544b63359409a3",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 16,
+      "name": "home-reviews-experimental-v13-worker-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "fecee393ada04e1d326a44664e7a9ce8",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 17,
+      "name": "home-reviews-compact-paired-worker-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "9be29bcc0334bcec7f861c5bf0083064",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 18,
+      "name": "home-reviews-economy-pilot-worker-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "97480abd5097d53f1eef1e72a2c80b69",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 19,
+      "name": "home-reviews-decisions-evidence40-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "b004f78ceb5a22a965ddb3fef74f345b",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 20,
+      "name": "home-reviews-luna-multirest-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "483dc0833f866ff1ff1adcd0600c82d6",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 21,
+      "name": "home-reviews-luna-native48-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "e9174bb8c46f32d8c7821d6fefc10071",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 22,
+      "name": "home-reviews-luna-negative-v2",
+      "role": "postgres",
+      "active": false,
+      "digest": "b60a9be35a91d9736ce98b2bf2ec1065",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 29,
+      "name": "jls-delegated-durable-wake",
+      "role": "postgres",
+      "active": false,
+      "digest": "ef52c278142911967b6a68d0ec99d844",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 33,
+      "name": "jls-restaurant-durable-wake",
+      "role": "postgres",
+      "active": false,
+      "digest": "91be5e8bc7c402f103f7f532f34e8717",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 34,
+      "name": "jls-direct4-continuation-wake",
+      "role": "postgres",
+      "active": false,
+      "digest": "93282bb16433a2841faca095be758b2d",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 36,
+      "name": "home-reviews-jev-batches-recovery-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "75760c367ea5d6896e65e075b48a5b86",
+      "schedule": "*/6 * * * *"
+    },
+    {
+      "id": 37,
+      "name": "home-reviews-recent-text-retention-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "070617921de0ce0586b83929dcf43914",
+      "schedule": "20 20 * * *"
+    },
+    {
+      "id": 38,
+      "name": "home-reviews-cron-log-retention-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "29d483dbe1e12513d01cfbac9c33ea87",
+      "schedule": "42 * * * *"
+    },
+    {
+      "id": 39,
+      "name": "home-reviews-display-translations-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "a2135ccdad3c187f9d2f7181d4b6502e",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 40,
+      "name": "expire-review-reload-stages",
+      "role": "postgres",
+      "active": true,
+      "digest": "c7b0a05d706dc248f9bbb3edf14de776",
+      "schedule": "17 * * * *"
+    },
+    {
+      "id": 41,
+      "name": "home-reviews-place-price-queue-v1",
+      "role": "postgres",
+      "active": false,
+      "digest": "22499a26f74efa38a6229d64e3dedda6",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 42,
+      "name": "home-reviews-rainminer-menu",
+      "role": "postgres",
+      "active": true,
+      "digest": "cfbc0a10f35128ddc00484d3fce29ee4",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 43,
+      "name": "home-reviews-review-notifications-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "80ae3fe19422f3d983726bc801b0c626",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 45,
+      "name": "home-reviews-menu-dish-ai",
+      "role": "postgres",
+      "active": true,
+      "digest": "dd6a70dd8e13a86899ab1d42c25fd312",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 46,
+      "name": "home-reviews-dish-image-worker",
+      "role": "postgres",
+      "active": true,
+      "digest": "4767007ee7dbee0493ce5d6cd7854989",
+      "schedule": "4-59/5 * * * *"
+    },
+    {
+      "id": 48,
+      "name": "helpeat-erasure-guard-cleanup",
+      "role": "postgres",
+      "active": true,
+      "digest": "291582cac6c4b349d3847eeaa1654239",
+      "schedule": "*/15 * * * *"
+    },
+    {
+      "id": 49,
+      "name": "helpeat-meal-notifications",
+      "role": "postgres",
+      "active": true,
+      "digest": "f721fd01a7b48885fe01fc64f147dc90",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 50,
+      "name": "helpeat-recommendation-statistics-retention",
+      "role": "postgres",
+      "active": true,
+      "digest": "764f30d3ff2bab261c431e1bf6872905",
+      "schedule": "19 20 * * *"
+    },
+    {
+      "id": 51,
+      "name": "helpeat-daily-preparation",
+      "role": "postgres",
+      "active": true,
+      "digest": "08ee0b2cf6d893ffcb6a823474cc3084",
+      "schedule": "* * * * *"
+    },
+    {
+      "id": 52,
+      "name": "home-reviews-manual-report-cleanup-catchup-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "6986f98f9909b63508019a061277a92a",
+      "schedule": "11,41 * * * *"
+    },
+    {
+      "id": 53,
+      "name": "home-reviews-shared-review-jev-expiry-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "e3996aa2a60869fe298679b430f86e37",
+      "schedule": "2-59/6 * * * *"
+    },
+    {
+      "id": 54,
+      "name": "helpeat-catalog-projection",
+      "role": "postgres",
+      "active": false,
+      "digest": "976da25b41c363bc934b44e629b0c582",
+      "schedule": "*/2 * * * *"
+    },
+    {
+      "id": 55,
+      "name": "helpeat-common-catalog-shadow",
+      "role": "helpeat_catalog_worker",
+      "active": true,
+      "digest": "e508b58470bc58fa682ded2137697ad8",
+      "schedule": "1-59/2 * * * *"
+    },
+    {
+      "id": 56,
+      "name": "home-reviews-targeted-corpus-repair-v1",
+      "role": "postgres",
+      "active": true,
+      "digest": "1a7e2c5a7e373ebeb202a49080814f0d",
+      "schedule": "4-59/6 * * * *"
+    }
+  ],
+  "checks_before": {
+    "configuration_at": "2026-12-21 07:52:44.30885+00",
+    "reviews": {
+      "at": "2026-12-21 07:53:23.959797+00",
+      "policy": {
+        "id": true,
+        "months": null,
+        "paused": false,
+        "enabled": true,
+        "version": "latest_reviews_150_v1",
+        "timezone": "Asia/Ho_Chi_Minh",
+        "updated_at": "2026-10-25T16:20:21.764198+00:00",
+        "activated_at": "2026-10-25T02:20:56.126321+00:00",
+        "max_text_reviews": 150,
+        "ingestions_paused": false
+      },
+      "reviews": {
+        "venues": 244,
+        "max_reviews": 150,
+        "total_reviews": 28030,
+        "state_mismatch": 0,
+        "venues_above_150": 0,
+        "venues_with_reviews": 243
+      },
+      "detected": {},
+      "signals_missing_queue": 0,
+      "scope_fingerprint_mismatch": 0,
+      "queue": 0,
+      "initial_import_leases": 0,
+      "review_sync_leases": 0,
+      "jev_leases": 0,
+      "retention_since_release": {
+        "events": 0,
+        "reviews_purged": 0,
+        "count_above_150": 0
+      }
+    },
+    "guard_snapshot": {
+      "at": "2026-12-21 07:58:22.436829+00",
+      "cron_timezone": "GMT",
+      "all_jobs": [
+        {
+          "id": 2,
+          "name": "home-reviews-sync-scheduler-v2",
+          "role": "postgres",
+          "active": true,
+          "digest": "60182ef17a1d3e7b6a8ef14b5eca0bbf",
+          "schedule": "*/5 * * * *"
+        },
+        {
+          "id": 6,
+          "name": "home-reviews-sync-retention-v1",
+          "role": "postgres",
+          "active": true,
+          "digest": "7d9eaad6753333b7f3b76b9b8bb70552",
+          "schedule": "17 * * * *"
+        },
+        {
+          "id": 7,
+          "name": "home-reviews-sync-worker-v2",
+          "role": "postgres",
+          "active": true,
+          "digest": "50bdd2468f84afecd49781712df4c8b8",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 8,
+          "name": "home-reviews-initial-import-worker-v1",
+          "role": "postgres",
+          "active": true,
+          "digest": "047dccecc8bb3c37d6e9e668b9c12caa",
+          "schedule": "2-59/5 * * * *"
+        },
+        {
+          "id": 9,
+          "name": "home-reviews-historical-report-worker-v1",
+          "role": "postgres",
+          "active": true,
+          "digest": "d54d564ff4dee902d6e6e1470e032b38",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 10,
+          "name": "home-reviews-english-backfill-worker-v1",
+          "role": "postgres",
+          "active": false,
+          "digest": "81d99c8dbd83132a43adabc38a0f2d06",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 11,
+          "name": "home-reviews-negative-validation-worker-v1",
+          "role": "postgres",
+          "active": false,
+          "digest": "db0784816af6938f8366c41c755dc7b3",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 12,
+          "name": "home-reviews-jev-exploratory-worker-v1",
+          "role": "postgres",
+          "active": false,
+          "digest": "a063c9128dc5fb877ca83fbd188f70f5",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 13,
+          "name": "home-reviews-negative-ai-benchmark-v1",
+          "role": "postgres",
+          "active": false,
+          "digest": "29a88d88f2ab6abfd02f88b78797217f",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 14,
+          "name": "home-reviews-experimental-v12-worker-v1",
+          "role": "postgres",
+          "active": false,
+          "digest": "d4e8233a7f47c3f348b1289b9912dee5",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 15,
+          "name": "home-reviews-independent-jev-worker-v1",
+          "role": "postgres",
+          "active": false,
+          "digest": "81a7009682cdc8fa77544b63359409a3",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 16,
+          "name": "home-reviews-experimental-v13-worker-v1",
+          "role": "postgres",
+          "active": false,
+          "digest": "fecee393ada04e1d326a44664e7a9ce8",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 17,
+          "name": "home-reviews-compact-paired-worker-v1",
+          "role": "postgres",
+          "active": false,
+          "digest": "9be29bcc0334bcec7f861c5bf0083064",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 18,
+          "name": "home-reviews-economy-pilot-worker-v1",
+          "role": "postgres",
+          "active": false,
+          "digest": "97480abd5097d53f1eef1e72a2c80b69",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 19,
+          "name": "home-reviews-decisions-evidence40-v1",
+          "role": "postgres",
+          "active": false,
+          "digest": "b004f78ceb5a22a965ddb3fef74f345b",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 20,
+          "name": "home-reviews-luna-multirest-v1",
+          "role": "postgres",
+          "active": false,
+          "digest": "483dc0833f866ff1ff1adcd0600c82d6",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 21,
+          "name": "home-reviews-luna-native48-v1",
+          "role": "postgres",
+          "active": false,
+          "digest": "e9174bb8c46f32d8c7821d6fefc10071",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 22,
+          "name": "home-reviews-luna-negative-v2",
+          "role": "postgres",
+          "active": false,
+          "digest": "b60a9be35a91d9736ce98b2bf2ec1065",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 29,
+          "name": "jls-delegated-durable-wake",
+          "role": "postgres",
+          "active": false,
+          "digest": "ef52c278142911967b6a68d0ec99d844",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 33,
+          "name": "jls-restaurant-durable-wake",
+          "role": "postgres",
+          "active": false,
+          "digest": "91be5e8bc7c402f103f7f532f34e8717",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 34,
+          "name": "jls-direct4-continuation-wake",
+          "role": "postgres",
+          "active": false,
+          "digest": "93282bb16433a2841faca095be758b2d",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 36,
+          "name": "home-reviews-jev-batches-recovery-v1",
+          "role": "postgres",
+          "active": true,
+          "digest": "75760c367ea5d6896e65e075b48a5b86",
+          "schedule": "*/6 * * * *"
+        },
+        {
+          "id": 37,
+          "name": "home-reviews-recent-text-retention-v1",
+          "role": "postgres",
+          "active": true,
+          "digest": "070617921de0ce0586b83929dcf43914",
+          "schedule": "3-59/6 * * * *"
+        },
+        {
+          "id": 38,
+          "name": "home-reviews-cron-log-retention-v1",
+          "role": "postgres",
+          "active": true,
+          "digest": "29d483dbe1e12513d01cfbac9c33ea87",
+          "schedule": "42 * * * *"
+        },
+        {
+          "id": 39,
+          "name": "home-reviews-display-translations-v1",
+          "role": "postgres",
+          "active": false,
+          "digest": "a2135ccdad3c187f9d2f7181d4b6502e",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 40,
+          "name": "expire-review-reload-stages",
+          "role": "postgres",
+          "active": true,
+          "digest": "c7b0a05d706dc248f9bbb3edf14de776",
+          "schedule": "17 * * * *"
+        },
+        {
+          "id": 41,
+          "name": "home-reviews-place-price-queue-v1",
+          "role": "postgres",
+          "active": false,
+          "digest": "22499a26f74efa38a6229d64e3dedda6",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 42,
+          "name": "home-reviews-rainminer-menu",
+          "role": "postgres",
+          "active": true,
+          "digest": "cfbc0a10f35128ddc00484d3fce29ee4",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 43,
+          "name": "home-reviews-review-notifications-v1",
+          "role": "postgres",
+          "active": true,
+          "digest": "80ae3fe19422f3d983726bc801b0c626",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 45,
+          "name": "home-reviews-menu-dish-ai",
+          "role": "postgres",
+          "active": true,
+          "digest": "dd6a70dd8e13a86899ab1d42c25fd312",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 46,
+          "name": "home-reviews-dish-image-worker",
+          "role": "postgres",
+          "active": true,
+          "digest": "4767007ee7dbee0493ce5d6cd7854989",
+          "schedule": "4-59/5 * * * *"
+        },
+        {
+          "id": 48,
+          "name": "helpeat-erasure-guard-cleanup",
+          "role": "postgres",
+          "active": true,
+          "digest": "291582cac6c4b349d3847eeaa1654239",
+          "schedule": "*/15 * * * *"
+        },
+        {
+          "id": 49,
+          "name": "helpeat-meal-notifications",
+          "role": "postgres",
+          "active": true,
+          "digest": "f721fd01a7b48885fe01fc64f147dc90",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 50,
+          "name": "helpeat-recommendation-statistics-retention",
+          "role": "postgres",
+          "active": true,
+          "digest": "764f30d3ff2bab261c431e1bf6872905",
+          "schedule": "19 20 * * *"
+        },
+        {
+          "id": 51,
+          "name": "helpeat-daily-preparation",
+          "role": "postgres",
+          "active": true,
+          "digest": "08ee0b2cf6d893ffcb6a823474cc3084",
+          "schedule": "* * * * *"
+        },
+        {
+          "id": 52,
+          "name": "home-reviews-manual-report-cleanup-catchup-v1",
+          "role": "postgres",
+          "active": true,
+          "digest": "6986f98f9909b63508019a061277a92a",
+          "schedule": "11,41 * * * *"
+        },
+        {
+          "id": 53,
+          "name": "home-reviews-shared-review-jev-expiry-v1",
+          "role": "postgres",
+          "active": true,
+          "digest": "e3996aa2a60869fe298679b430f86e37",
+          "schedule": "2-59/6 * * * *"
+        },
+        {
+          "id": 54,
+          "name": "helpeat-catalog-projection",
+          "role": "postgres",
+          "active": false,
+          "digest": "976da25b41c363bc934b44e629b0c582",
+          "schedule": "*/2 * * * *"
+        },
+        {
+          "id": 55,
+          "name": "helpeat-common-catalog-shadow",
+          "role": "helpeat_catalog_worker",
+          "active": true,
+          "digest": "e508b58470bc58fa682ded2137697ad8",
+          "schedule": "1-59/2 * * * *"
+        },
+        {
+          "id": 56,
+          "name": "home-reviews-targeted-corpus-repair-v1",
+          "role": "postgres",
+          "active": true,
+          "digest": "1a7e2c5a7e373ebeb202a49080814f0d",
+          "schedule": "4-59/6 * * * *"
+        }
+      ],
+      "active_capture_triggers": 17,
+      "policy": {
+        "paused": false,
+        "enabled": true,
+        "max_text_reviews": 150,
+        "ingestions_paused": false
+      },
+      "reviews": {
+        "total": 28030,
+        "over_150": 0,
+        "with_reviews": 243,
+        "establishments": 244,
+        "state_mismatch": 0,
+        "max_per_establishment": 150
+      },
+      "queue": {
+        "due": 0,
+        "pending": 0,
+        "retries": 0,
+        "oldest_due": null,
+        "latest_error": null
+      },
+      "repair_signals": {
+        "detected": 0,
+        "missing_queue": 0
+      },
+      "scope_fingerprint_mismatch": 0,
+      "retention_events": {
+        "events": 0,
+        "purged": 0,
+        "over_150_after_retention": 0
+      },
+      "sources_retired": {},
+      "cron_recent": [
+        {
+          "jobid": 56,
+          "runid": 1155902,
+          "status": "succeeded",
+          "end_time": "2026-12-21T07:40:00.396608+00:00",
+          "start_time": "2026-12-21T07:40:00.373202+00:00"
+        },
+        {
+          "jobid": 53,
+          "runid": 1155940,
+          "status": "succeeded",
+          "end_time": "2026-12-21T07:44:13.970113+00:00",
+          "start_time": "2026-12-21T07:44:00.163704+00:00"
+        },
+        {
+          "jobid": 37,
+          "runid": 1155945,
+          "status": "succeeded",
+          "end_time": "2026-12-21T07:45:13.255337+00:00",
+          "start_time": "2026-12-21T07:45:00.497304+00:00"
+        },
+        {
+          "jobid": 56,
+          "runid": 1155957,
+          "status": "succeeded",
+          "end_time": "2026-12-21T07:46:00.380706+00:00",
+          "start_time": "2026-12-21T07:46:00.316541+00:00"
+        },
+        {
+          "jobid": 53,
+          "runid": 1155994,
+          "status": "succeeded",
+          "end_time": "2026-12-21T07:50:13.302109+00:00",
+          "start_time": "2026-12-21T07:50:00.099268+00:00"
+        },
+        {
+          "jobid": 37,
+          "runid": 1155999,
+          "status": "succeeded",
+          "end_time": "2026-12-21T07:51:12.005477+00:00",
+          "start_time": "2026-12-21T07:51:00.318918+00:00"
+        },
+        {
+          "jobid": 56,
+          "runid": 1156010,
+          "status": "succeeded",
+          "end_time": "2026-12-21T07:52:00.187216+00:00",
+          "start_time": "2026-12-21T07:52:00.164052+00:00"
+        },
+        {
+          "jobid": 53,
+          "runid": 1156046,
+          "status": "succeeded",
+          "end_time": "2026-12-21T07:56:13.67963+00:00",
+          "start_time": "2026-12-21T07:56:00.132876+00:00"
+        },
+        {
+          "jobid": 37,
+          "runid": 1156051,
+          "status": "failed",
+          "end_time": "2026-12-21T07:57:05.024216+00:00",
+          "start_time": "2026-12-21T07:57:00.417995+00:00"
+        },
+        {
+          "jobid": 56,
+          "runid": 1156062,
+          "status": "succeeded",
+          "end_time": "2026-12-21T07:58:00.440029+00:00",
+          "start_time": "2026-12-21T07:58:00.389461+00:00"
+        }
+      ],
+      "lock_waiters": 0,
+      "stats_reset": "2026-12-15 01:15:19.434786+00"
+    },
+    "natural_runs": {
+      "at": "2026-12-21 07:54:56.454793+00",
+      "natural": [
+        {
+          "ms": 23.406,
+          "end": "2026-12-21T07:40:00.396608+00:00",
+          "job": 56,
+          "run": 1155902,
+          "start": "2026-12-21T07:40:00.373202+00:00",
+          "status": "succeeded"
+        },
+        {
+          "ms": 13806.409,
+          "end": "2026-12-21T07:44:13.970113+00:00",
+          "job": 53,
+          "run": 1155940,
+          "start": "2026-12-21T07:44:00.163704+00:00",
+          "status": "succeeded"
+        },
+        {
+          "ms": 12758.033,
+          "end": "2026-12-21T07:45:13.255337+00:00",
+          "job": 37,
+          "run": 1155945,
+          "start": "2026-12-21T07:45:00.497304+00:00",
+          "status": "succeeded"
+        },
+        {
+          "ms": 64.165,
+          "end": "2026-12-21T07:46:00.380706+00:00",
+          "job": 56,
+          "run": 1155957,
+          "start": "2026-12-21T07:46:00.316541+00:00",
+          "status": "succeeded"
+        },
+        {
+          "ms": 13202.841,
+          "end": "2026-12-21T07:50:13.302109+00:00",
+          "job": 53,
+          "run": 1155994,
+          "start": "2026-12-21T07:50:00.099268+00:00",
+          "status": "succeeded"
+        },
+        {
+          "ms": 11686.559,
+          "end": "2026-12-21T07:51:12.005477+00:00",
+          "job": 37,
+          "run": 1155999,
+          "start": "2026-12-21T07:51:00.318918+00:00",
+          "status": "succeeded"
+        },
+        {
+          "ms": 23.164,
+          "end": "2026-12-21T07:52:00.187216+00:00",
+          "job": 56,
+          "run": 1156010,
+          "start": "2026-12-21T07:52:00.164052+00:00",
+          "status": "succeeded"
+        }
+      ],
+      "stats_reset": "2026-12-15 01:15:19.434786+00"
+    },
+    "natural_logs": [
+      {
+        "event_message": "CORPUS_REPAIR_AUTONOMOUS empty=true repaired=0 busy=0 deferred=0",
+        "timestamp": "2026-12-21T07:40:00.392000"
+      },
+      {
+        "event_message": "CORPUS_REPAIR_FULL paused=false visited=244 busy=0 deferred=0 total=244",
+        "timestamp": "2026-12-21T07:45:13.252000"
+      },
+      {
+        "event_message": "CORPUS_REPAIR_AUTONOMOUS empty=true repaired=0 busy=0 deferred=0",
+        "timestamp": "2026-12-21T07:46:00.377000"
+      },
+      {
+        "event_message": "CORPUS_REPAIR_FULL paused=false visited=244 busy=0 deferred=0 total=244",
+        "timestamp": "2026-12-21T07:51:12.003000"
+      },
+      {
+        "event_message": "CORPUS_REPAIR_AUTONOMOUS empty=true repaired=0 busy=0 deferred=0",
+        "timestamp": "2026-12-21T07:52:00.187000"
+      }
+    ],
+    "timeout_before_pilot": [
+      {
+        "app": "pg_cron",
+        "context_has_statement": 1,
+        "frame": [
+          "function private.apply_recent_review_retention(uuid,timestamp with time zone) line 9",
+          "function private.repair_review_corpus_establishment(uuid) line 7",
+          "function private.maintain_review_corpora_short_transactions() line 42"
+        ],
+        "in_for_update": 0,
+        "in_pending": 0,
+        "in_repair": 1,
+        "in_retention": 1,
+        "pid": "242836",
+        "state": "25P04",
+        "timestamp": "2026-12-21T07:57:04.997000"
+      }
+    ],
+    "timeout_query_class": [
+      {
+        "advisory": 0,
+        "fingerprint": 0,
+        "retained_ids": 1,
+        "reviews": 0,
+        "row_share": 0,
+        "timestamp": "2026-12-21T07:57:04.997000"
+      }
+    ],
+    "recovered_sweep": {
+      "ms": 12488.006,
+      "end": "2026-12-21T08:03:12.790289+00:00",
+      "job": 37,
+      "run": 1156105,
+      "start": "2026-12-21T08:03:00.302283+00:00",
+      "status": "succeeded"
+    },
+    "recovered_sweep_log": [
+      {
+        "event": "CORPUS_REPAIR_FULL paused=false visited=244 busy=0 deferred=0 total=244",
+        "timestamp": "2026-12-21T08:03:12.786000"
+      }
+    ],
+    "local_rollback": {
+      "checks": 3,
+      "restoredSchedule": "3-59/6 * * * *",
+      "job53And56Preserved": true,
+      "idempotent": true,
+      "preconditionRejectsDrift": true
+    },
+    "previous_same_slot": [
+      {
+        "jobid": 50,
+        "runid": 1149942,
+        "start_time": "2026-12-20 20:19:00.14325+00",
+        "end_time": "2026-12-20 20:19:00.191244+00",
+        "status": "succeeded",
+        "seconds": "0.048"
+      },
+      {
+        "jobid": 55,
+        "runid": 1149943,
+        "start_time": "2026-12-20 20:19:00.145325+00",
+        "end_time": "2026-12-20 20:19:01.490376+00",
+        "status": "succeeded",
+        "seconds": "1.345"
+      },
+      {
+        "jobid": 53,
+        "runid": 1149955,
+        "start_time": "2026-12-20 20:20:00.14793+00",
+        "end_time": "2026-12-20 20:20:11.629137+00",
+        "status": "succeeded",
+        "seconds": "11.481"
+      },
+      {
+        "jobid": 37,
+        "runid": 1149960,
+        "start_time": "2026-12-20 20:21:00.35453+00",
+        "end_time": "2026-12-20 20:21:09.44721+00",
+        "status": "succeeded",
+        "seconds": "9.093"
+      },
+      {
+        "jobid": 55,
+        "runid": 1149961,
+        "start_time": "2026-12-20 20:21:00.355965+00",
+        "end_time": "2026-12-20 20:21:00.434949+00",
+        "status": "succeeded",
+        "seconds": "0.079"
+      },
+      {
+        "jobid": 55,
+        "runid": 1149977,
+        "start_time": "2026-12-20 20:23:00.143263+00",
+        "end_time": "2026-12-20 20:23:00.227648+00",
+        "status": "succeeded",
+        "seconds": "0.084"
+      }
+    ],
+    "dashboard": {
+      "snapshot_utc": "2026-12-21T08:02:34.529Z",
+      "cpu_pct": 11,
+      "disk_io_balance_pct": 70,
+      "memory_pct": 64,
+      "disk_usage_pct": 46,
+      "peak_connections": 24,
+      "connection_cap": 60,
+      "source": "Observability overview",
+      "interval_label": "Last 24 hours"
+    },
+    "load_reference": {
+      "at": "2026-12-21 07:54:56.927314+00",
+      "db": {
+        "blk_hit": 8339227233,
+        "blk_read": 3984347,
+        "deadlocks": 261,
+        "temp_bytes": 725848604573,
+        "temp_files": 141416,
+        "blk_read_ms": 0,
+        "stats_reset": null,
+        "blk_write_ms": 0,
+        "tuples_deleted": 7322585,
+        "tuples_updated": 8123738,
+        "tuples_inserted": 6338404
+      },
+      "wal": {
+        "wal_fpi": 3749885,
+        "wal_bytes": 24833013423,
+        "stats_reset": "2026-10-25T01:53:06.59394+00:00",
+        "wal_records": 54981666
+      },
+      "workers": [
+        {
+          "hits": 547520,
+          "calls": 2,
+          "query": "call private.maintain_review_corpora_short_transactions()",
+          "reads": 0,
+          "dirtied": 13,
+          "exec_ms": 24420.68,
+          "written": 0,
+          "wal_bytes": 157035,
+          "temp_written": 0
+        },
+        {
+          "hits": 1440,
+          "calls": 3,
+          "query": "call private.tick_review_corpus_repairs()",
+          "reads": 0,
+          "dirtied": 0,
+          "exec_ms": 95.731,
+          "written": 0,
+          "wal_bytes": 0,
+          "temp_written": 0
+        },
+        {
+          "hits": 35985100,
+          "calls": 230,
+          "query": "select private.maintain_recent_review_corpora_observed()",
+          "reads": 2,
+          "dirtied": 2708,
+          "exec_ms": 2694045.897,
+          "written": 0,
+          "wal_bytes": 9557667,
+          "temp_written": 0
+        }
+      ],
+      "measurement_settings": [
+        "block_size=8192",
+        "cron.timezone=GMT",
+        "track_io_timing=off",
+        "track_wal_io_timing=off"
+      ]
+    }
+  },
+  "checks_after": {
+    "at": "2026-12-21 08:04:10.580808+00",
+    "capture_triggers_same": true,
+    "routines_same": true,
+    "first_checkpoint": {
+      "at": "2026-12-21 08:04:49.641011+00",
+      "cron_timezone": "GMT",
+      "active_capture_triggers": 17,
+      "policy": {
+        "paused": false,
+        "enabled": true,
+        "max_text_reviews": 150,
+        "ingestions_paused": false
+      },
+      "reviews": {
+        "total": 28030,
+        "over_150": 0,
+        "with_reviews": 243,
+        "establishments": 244,
+        "state_mismatch": 0,
+        "max_per_establishment": 150
+      },
+      "queue": {
+        "due": 0,
+        "pending": 0,
+        "retries": 0,
+        "oldest_due": null,
+        "latest_error": null
+      },
+      "repair_signals": {
+        "detected": 0,
+        "missing_queue": 0
+      },
+      "scope_fingerprint_mismatch": 0,
+      "retention_events": {
+        "events": 0,
+        "purged": 0,
+        "over_150_after_retention": 0
+      },
+      "sources_retired": {},
+      "cron_recent": [
+        {
+          "jobid": 56,
+          "runid": 1156116,
+          "status": "succeeded",
+          "end_time": "2026-12-21T08:04:00.142205+00:00",
+          "start_time": "2026-12-21T08:04:00.125827+00:00"
+        }
+      ],
+      "lock_waiters": 0,
+      "stats_reset": "2026-12-15 01:15:19.434786+00"
+    },
+    "business": {
+      "at": "2026-12-21 08:04:51.709613+00",
+      "business": [],
+      "active_leases": {
+        "jev_tasks": 0,
+        "initial_imports": 0,
+        "synchronisations": 0
+      },
+      "jev_ordinary_attempts": {
+        "attempts": 0,
+        "receipts": 0,
+        "recorded": 0,
+        "requests": 0
+      },
+      "previous_incident": {
+        "code": "JEV_SHARED_NORMALIZE_AUTO_FAILED",
+        "stage": "auto_prepare",
+        "tasks": 0,
+        "status": "blocked"
+      }
+    },
+    "load_near_start": {
+      "at": "2026-12-21 08:04:52.87821+00",
+      "db": {
+        "blk_hit": 8341845958,
+        "blk_read": 3985497,
+        "deadlocks": 261,
+        "temp_bytes": 725949308837,
+        "temp_files": 141436,
+        "blk_read_ms": 0,
+        "stats_reset": null,
+        "blk_write_ms": 0,
+        "tuples_deleted": 7322963,
+        "tuples_updated": 8123745,
+        "tuples_inserted": 6338871
+      },
+      "wal": {
+        "wal_fpi": 3750065,
+        "wal_bytes": 24834844068,
+        "stats_reset": "2026-10-25T01:53:06.59394+00:00",
+        "wal_records": 54984259
+      },
+      "workers": [
+        {
+          "hits": 821562,
+          "calls": 3,
+          "query": "call private.maintain_review_corpora_short_transactions()",
+          "reads": 0,
+          "dirtied": 24,
+          "exec_ms": 36903.798,
+          "written": 0,
+          "wal_bytes": 230199,
+          "temp_written": 0
+        },
+        {
+          "hits": 2400,
+          "calls": 5,
+          "query": "call private.tick_review_corpus_repairs()",
+          "reads": 0,
+          "dirtied": 0,
+          "exec_ms": 145.958,
+          "written": 0,
+          "wal_bytes": 0,
+          "temp_written": 0
+        },
+        {
+          "hits": 35985100,
+          "calls": 230,
+          "query": "select private.maintain_recent_review_corpora_observed()",
+          "reads": 2,
+          "dirtied": 2708,
+          "exec_ms": 2694045.897,
+          "written": 0,
+          "wal_bytes": 9557667,
+          "temp_written": 0
+        }
+      ],
+      "measurement_settings": [
+        "block_size=8192",
+        "cron.timezone=GMT",
+        "track_io_timing=off",
+        "track_wal_io_timing=off"
+      ],
+      "statement_stats_reset": "2026-12-15 01:15:19.434786+00"
+    }
+  }
+}
