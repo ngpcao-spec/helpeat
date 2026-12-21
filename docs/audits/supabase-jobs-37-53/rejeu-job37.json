@@ -1,0 +1,50 @@
+{
+  "postgres": "17.12",
+  "originalWorkerDigest": "3b9550be2139a23bbc93872a6ceb8ee7",
+  "candidateWorkerDigest": "cb7ec362b8c732021aa14cbdefab5265",
+  "testsPassed": 18,
+  "tests": [
+    "Le démarrage reprend un état manquant qui préexistait aux déclencheurs",
+    "La commande autonome est idempotente et traite la file avec le balayage désactivé",
+    "Une file vide ne nécessite ni lecture de la politique verrouillée ni écriture",
+    "151 avis importés par la RPC réelle donnent immédiatement 150 avis et zéro écriture de file",
+    "Un réimport stable et une modification directe préservent la limite et la file vide",
+    "Une anomalie hors import est enregistrée une seule fois et réparée sur le corpus réel",
+    "Un compteur altéré ou absent est reconstruit avec les sept agrégats existants",
+    "Réactivation et changement d’époque captent les anomalies pendant les maintenances",
+    "Une source devenue périmée sans import est retirée par la fonction de production",
+    "Une correction d’empreinte du corpus ou d’une source est traitée sans balayage",
+    "Une traduction FR corrigée ou retirée déclenche le rattrapage alors que EN laisse la file vide",
+    "Le remplacement protège un bail, relit la file après le reçu et conserve le résultat partagé",
+    "Une ancienne source terminée après la nouvelle publication est aussi détectée",
+    "Verrou d’import, worker concurrent et interruption conservent la réparation à reprendre",
+    "Un signal concurrent survit à la suppression de l’événement précédent",
+    "Un lot de 25 établissements est traité par deux réveils bornés à 20",
+    "Aucun appel fournisseur ni changement des jobs protégés dans le rejeu",
+    "Le retour arrière restaure le worker précédent et conserve les événements en attente"
+  ],
+  "baselineCronPreserved": true,
+  "noProviderCalls": true,
+  "immediateImport": [
+    {
+      "inserted": 150,
+      "retained": 150
+    },
+    {
+      "count": 150,
+      "queue_writes": 0,
+      "capture_calls": 1,
+      "oldest_present": false
+    }
+  ],
+  "repeatImport": {
+    "queue_writes": 0,
+    "state_writes": 0
+  },
+  "directReviewInsert": {
+    "reviews": 150,
+    "queue_writes": 0
+  },
+  "retiredSources": 4,
+  "emptyExecutionMs": 5.805
+}
