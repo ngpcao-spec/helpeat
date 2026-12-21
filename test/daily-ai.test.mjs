@@ -8,7 +8,8 @@ import { createHandler } from '../supabase/functions/helpeat-daily/index.mjs'
 import { dailyCacheKey } from '../supabase/functions/helpeat-daily/preparation.mjs'
 import { checkedRecommendations, prepareRecommendationContext, prompt, providerRequest, recommendationContext, usageMetrics } from '../supabase/functions/helpeat-daily/recommendation.mjs'
 import { createRealApi } from '../public/supabase.mjs'
-import { dailyRecommendationVersion } from '../public/catalog.mjs'
+import { dailyRecommendationVersion, homeCatalog } from '../public/catalog.mjs'
+import { dishFamilies } from '../public/dish-families.mjs'
 import { mealServiceTime, restaurantHoursAt } from '../public/time.mjs'
 
 const A = 'aaaaaaaa-0000-4000-8000-000000000001'
@@ -120,14 +121,20 @@ function harness(initialFormat = 'compact_v1') {
   let meals = profiles[1]
   let format = initialFormat
   let model = 'gpt-5.5'
+  let effort = 'high'
   let disabled = false
   let verifiedGoogle = true
   let fail = false
+  let busy = false
+  let duplicateAnswer = false
+  let familyState = { generation: 0, excludedFamilies: [] }
   let clock = now
   const calls = []
   const scopes = new Map()
   const runs = new Map()
+  const claims = new Set()
   const finishes = []
+  const reservations = []
   const network = async (url, options) => {
     const path = new URL(url).pathname
     const body = options.body ? JSON.parse(options.body) : null
@@ -137,7 +144,18 @@ function harness(initialFormat = 'compact_v1') {
       return Response.json({ id, app_metadata: { provider: 'google' } })
     }
     if (path.endsWith('/helpeat_google_user')) return Response.json(verifiedGoogle ? id : null)
-    if (path.endsWith('/helpeat_daily_ai_config')) return Response.json(disabled ? null : { model, effort: 'high' })
+    if (path.endsWith('/helpeat_daily_ai_config')) return Response.json(disabled ? null : { model, effort })
+    if (path.endsWith('/helpeat_daily_refresh_state')) {
+      assert.equal(body.p_summary, true)
+      return Response.json(familyState)
+    }
+    if (path.endsWith('/helpeat_daily_refresh_claim')) {
+      assert.equal(options.headers.Authorization, 'Bearer service-test')
+      const claim = [body.p_user, body.p_date, body.p_slot, body.p_generation].join(':')
+      if (claims.has(claim)) return Response.json(false)
+      claims.add(claim)
+      return Response.json(true)
+    }
     if (path.endsWith('/helpeat_catalog_state')) return new Response(null, { status: 404 })
     if (path.endsWith('/helpeat_catalog')) return Response.json(menus)
     if (path.endsWith('/helpeat_habits')) return Response.json(habits)
@@ -157,10 +175,12 @@ function harness(initialFormat = 'compact_v1') {
       return Response.json(current ?? (previous ? { ...previous, alternative: true } : { state: 'missing' }))
     }
     if (path.endsWith('/helpeat_daily_ai_reserve_for_format')) {
+      reservations.push(body)
       const scope = body.p_user + body.p_hash
       const previous = scopes.get(scope) ?? []
       const last = previous.at(-1)
       if (last && (last.state !== 'success' || last.id !== body.p_refresh)) return Response.json(last)
+      if (busy) return Response.json({ state: 'busy' })
       const excluded = previous.flatMap(entry => entry.result.map(item => item.dish_id))
       if (excluded.length >= body.p_candidates) return Response.json({ state: 'exhausted' })
       const run = { id: crypto.randomUUID(), state: 'pending' }
@@ -181,6 +201,7 @@ function harness(initialFormat = 'compact_v1') {
       const recommendations = input.candidates.slice(-input.requested_count).map(item => ({
         dish_id: item.dish_id, reason: 'Une idée disponible pour ce repas.',
       }))
+      if (duplicateAnswer && recommendations.length > 1) recommendations[1] = recommendations[0]
       return Response.json({ status: 'completed', output: [{ content: [{ type: 'output_text', text: JSON.stringify({ recommendations }) }] }],
         usage: { input_tokens: 1600, output_tokens: 1000, output_tokens_details: { reasoning_tokens: 850 } } })
     }
@@ -195,11 +216,98 @@ function harness(initialFormat = 'compact_v1') {
     body: JSON.stringify({ ...target, zone: 'Khánh Hòa', locale: 'fr',
       recommendationVersion: dailyRecommendationVersion, ...overrides }),
   })).then(response => response.json())
-  return { call, calls, finishes, scopes, menu: value => { menus = value }, history: value => { meals = value },
+  return { call, calls, finishes, scopes, reservations, menu: value => { menus = value }, history: value => { meals = value },
     format: value => { format = value }, model: value => { model = value },
+    effort: value => { effort = value }, familyState: value => { familyState = value },
     disabled: () => { disabled = true }, rejectGoogle: () => { verifiedGoogle = false }, fail: () => { fail = true },
+    busy: () => { busy = true }, duplicateAnswer: () => { duplicateAnswer = true },
     clock: value => { clock = () => new Date(value) } }
 }
+
+function familyMenu() {
+  const source = catalog(1)
+  const [venue] = source.restaurants
+  venue.dishes = [
+    ['bun-cha', 'Bún chả'], ['bun-cha-commercial', 'Bún chả Hai Thơm'],
+    ['mi-quang-seafood', 'Mì Quảng hải sản'], ['bun-bo', 'Bún bò'], ['bun-ca', 'Bún cá'],
+    ['com-tam', 'Cơm tấm'], ['sauce', 'Nước mắm'], ['dessert', 'Chè đậu đen'],
+  ].map(([id, name]) => ({ id, name, enabled: true }))
+  venue.nameSpecialty = { id: 'unverified', name: 'Hủ tiếu', source: 'restaurant_name' }
+  return source
+}
+
+test('the family round sends only active distinct eligible families before Terra and never calls twice for the round', async () => {
+  const h = harness()
+  const source = familyMenu()
+  const identities = dishFamilies(homeCatalog(source))
+  h.menu(source)
+  h.history([row(date, 'breakfast', ['Mì Quảng ếch']), row(date, 'lunch', ['Bún bò'], 'planned')])
+  h.model('gpt-6.1-terra')
+  h.effort('low')
+  h.familyState({ generation: 1, excludedFamilies: [identities.keyFor('bun-cha', 'Bún chả')] })
+
+  const firstRound = { familySelection: { generation: 1 } }
+  const [first, otherDevice] = await Promise.all([h.call(firstRound), h.call({ ...firstRound, locale: 'vi' })])
+  assert.equal(first.state, 'ai')
+  if (otherDevice.state !== 'pending') assert.deepEqual(otherDevice.recommendations, first.recommendations)
+  assert.equal(h.calls.length, 1)
+  assert.equal(h.calls[0].model, 'gpt-6.1-terra')
+  assert.equal(h.calls[0].reasoning.effort, 'low')
+  const sent = JSON.parse(h.calls[0].input)
+  assert.deepEqual(sent.candidates.map(candidate => candidate.name).sort(), ['Bún bò', 'Bún cá', 'Cơm tấm'])
+  assert.equal(first.metrics.candidateCount, 3)
+  assert.equal(first.metrics.providerCalls + otherDevice.metrics.providerCalls, 1)
+  assert.equal(h.reservations[0].p_refresh, null)
+  assert.deepEqual((await h.call(firstRound)).recommendations, first.recommendations)
+  assert.equal(h.calls.length, 1)
+
+  h.familyState({ generation: 2, excludedFamilies: [] })
+  h.fail()
+  const failed = await h.call({ familySelection: { generation: 2 } })
+  assert.equal(failed.state, 'fallback')
+  assert.equal(failed.metrics.providerCalls, 1)
+  h.clock(date + 'T04:07:00Z')
+  const numberReserved = h.reservations.length
+  const failedRetry = await h.call({ familySelection: { generation: 2 } })
+  assert.equal(failedRetry.metrics.providerCalls, 0)
+  assert.equal(h.reservations.length, numberReserved)
+
+  h.familyState({ generation: 3, excludedFamilies: source.restaurants[0].dishes.map(dish => identities.keyFor(dish.id, dish.name)) })
+  const exhausted = await h.call({ familySelection: { generation: 3 } })
+  assert.equal(exhausted.state, 'exhausted')
+  assert.equal(exhausted.metrics.candidateCount, 0)
+  assert.equal(h.calls.length, 2)
+  const stale = await h.call(firstRound)
+  assert.equal(stale.state, 'fallback')
+  assert.equal(stale.metrics.providerCalls, 0)
+
+  h.familyState({ generation: 4, excludedFamilies: [] })
+  h.busy()
+  const unrelatedRunInProgress = await h.call({ familySelection: { generation: 4 } })
+  assert.equal(unrelatedRunInProgress.state, 'fallback')
+  assert.equal(unrelatedRunInProgress.metrics.providerCalls, 0)
+  assert.equal(h.calls.length, 2)
+})
+
+test('a revised initial round can reuse a legacy cache and a duplicate provider response has no correction call', async () => {
+  const h = harness()
+  h.menu(familyMenu())
+  const first = await h.call()
+  assert.equal(first.state, 'ai')
+  const reused = await h.call({ familySelection: { generation: 0 } })
+  assert.equal(reused.state, 'ai')
+  assert.equal(reused.id, first.id)
+  assert.equal(reused.metrics.providerCalls, 0)
+  assert.equal(h.calls.length, 1)
+
+  h.familyState({ generation: 1, excludedFamilies: [] })
+  h.duplicateAnswer()
+  const duplicate = await h.call({ familySelection: { generation: 1 } })
+  assert.equal(duplicate.state, 'fallback')
+  assert.equal(duplicate.metrics.providerCalls, 1)
+  assert.equal(h.calls.length, 2)
+  assert.equal(h.finishes.at(-1).p_result, null)
+})
 
 test('switching models keeps the GPT-5.5 cache key and only sends new requests to the chosen model', async () => {
   const h = harness()

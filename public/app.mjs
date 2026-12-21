@@ -58,6 +58,7 @@ const recordedViews = new Map()
 let viewObserver
 let discoveryObserver
 let discoveryViewTimer
+let dailyRoundTimer
 const queuedDiscoveryViews = new Map()
 const recordedDiscoveryViews = new Set()
 const t = key => translations[state.locale][key] ?? translations[state.locale].unexpected
@@ -342,7 +343,7 @@ function discoverySectionContents(data) {
 }
 
 function discoverySection(data) {
-  if (!data.loadDiscoveries || !currentDiscoveryContext(data)) return ''
+  if (!currentDiscoveryContext(data)) return ''
   const content = discoverySectionContents(data)
   return '<section class="daily-discoveries" data-discovery-section aria-labelledby="discovery-heading"'
     + (content ? '' : ' hidden') + '>' + content + '</section>'
@@ -368,12 +369,13 @@ function dailySuggestions() {
   if (data.hasCatalog === false) return empty('bowl', t('catalogTitle'), t('catalogEmpty')) + discoverySection(data)
   if (!data.hasArea) return empty('pin', t('noAreaTitle'), t('noArea'), button('area', t('chooseArea'), 'pin'))
   if (data.source === 'pending') return empty('clock', t('dailyPending'), '', button('daily-retry', t('retry'), 'redo'))
-  const noSuggestions = !data.suggestions.length ? empty('bowl', t('catalogTitle'), t('empty'),
+  const noSuggestions = !data.suggestions.length ? empty('bowl', t('catalogTitle'), t(data.exhausted ? 'noMoreDishes' : 'empty'),
     realMode ? button('area', t('changeArea'), 'pin') : '') : ''
   if (noSuggestions && !(currentDiscoveryContext(data) && data.discoveries?.length)) {
     return noSuggestions + discoverySection(data)
   }
   const notice = (data.exhausted ? '<p role="status">' + t('noMoreDishes') + '</p>' : '')
+    + (data.roundPending ? '<p role="status">' + t('dailyPending') + '</p>' : '')
     + (data.source === 'fallback' && realMode ? '<p role="status">' + t('classicSuggestions') + '</p>' : '')
   const switcher = dailyMapEnabled && realMode ? restaurantViewControl('daily', state.dailyView, 'dailyView') : ''
   if (switcher && state.dailyView === 'map') return switcher + notice + '<div data-daily-map></div>'
@@ -484,7 +486,7 @@ function today() {
     + esc(t('recommendations')) + '"><div class="panel recommendation-panel">' + dailySuggestions() + '</div></section>'
     + currentMeal() + '<div class="daily-refresh"><small>' + t(state.session.demo ? 'demoSource' : 'source') + '</small>'
     + button('refresh', t(realMode ? 'aiRefresh' : 'refresh'), 'redo', 'secondary',
-      state.loading === 'today' || waitingForArea ? 'disabled' : '')
+      state.loading === 'today' || state.daily?.roundPending || waitingForArea ? 'disabled' : '')
     + '</div></div>'
 }
 
@@ -1200,7 +1202,7 @@ function discoveryArea() {
 }
 
 function currentDiscoveryContext(data) {
-  return Boolean(data?.loadDiscoveries && data.recommendationTarget === state.target
+  return Boolean((data?.loadDiscoveries || data?.familyRefresh) && data.recommendationTarget === state.target
     && data.discoveryAccount === state.session?.account?.id && data.discoveryArea === discoveryArea())
 }
 
@@ -1292,10 +1294,15 @@ function zoneOptions() {
 
 async function daily(exclude = false) {
   if (state.preferencesStatus) return
+  clearTimeout(dailyRoundTimer)
   const request = ++state.dailyRequest
   const last = state.daily
   const previous = state.daily?.suggestions ?? []
-  if (exclude) state.exclude = [...new Set([...state.exclude, ...previous.map(item => item.id)])].slice(-dailyCandidateLimit)
+  const familyRefresh = realMode && !mapValidation && !outingPilot && !state.session.preview
+  if (exclude && familyRefresh) flushDiscoveryViews()
+  if (exclude && !familyRefresh) {
+    state.exclude = [...new Set([...state.exclude, ...previous.map(item => item.id)])].slice(-dailyCandidateLimit)
+  }
   state.loading = 'today'
   render()
   const { screen, id, slot } = route()
@@ -1309,7 +1316,8 @@ async function daily(exclude = false) {
     const data = await api('today', 'POST', {
       ...target, coordinates: state.coordinates, zone: state.preferences.zone, detailId, notification: state.notificationTarget,
       ...(discovery ? { discovery: true } : {}),
-      restaurantId: detailId ? previous.find(dish => dish.id === detailId)?.restaurants[0]?.id : null,
+      ...(familyRefresh ? { familyRefresh: true, generation: last?.generation } : {}),
+      restaurantId: detailId ? (discovery ? last?.discoveries : previous)?.find(dish => dish.id === detailId)?.restaurants[0]?.id : null,
       exclude: detailId ? [] : state.exclude, locale: state.locale, refresh: exclude,
       refreshFrom: exclude ? last?.aiId : null, previousIds: exclude ? previous.map(dish => dish.id) : [],
       previousRestaurants: exclude ? Object.fromEntries(previous.map(dish => [dish.id, dish.restaurants[0]?.id])) : null,
@@ -1344,8 +1352,24 @@ async function daily(exclude = false) {
       if (state.loading === 'today') state.loading = ''
       if (among(route().screen, ['today', 'dish', 'addresses'])) render()
       if (discoveryData) void refreshDiscoveries(discoveryData)
+      waitForDailyRound(state.daily)
     }
   }
+}
+
+function waitForDailyRound(data) {
+  if (!data?.roundPending || document.hidden || route().screen !== 'today') return
+  dailyRoundTimer = setTimeout(async () => {
+    if (state.daily !== data || document.hidden || route().screen !== 'today') return
+    try {
+      const round = await api('daily-refresh-status', 'POST', data.recommendationTarget)
+      if (state.daily !== data || document.hidden || route().screen !== 'today') return
+      if (round.status !== 'pending' || round.recoverable) return daily()
+    } catch {
+      // Retry the status read while this list is still visible.
+    }
+    waitForDailyRound(data)
+  }, 3500)
 }
 
 async function refreshDiscoveries(data = state.daily) {
@@ -1372,7 +1396,7 @@ async function refreshDiscoveries(data = state.daily) {
 
 async function returnToDaily() {
   const current = state.daily
-  if (!realMode || !current?.revision || current.recommendationTarget !== state.target) return daily()
+  if (!realMode || !current?.revision || current.familyRefresh || current.recommendationTarget !== state.target) return daily()
   const revision = await api('catalog-revision').catch(() => null)
   if (route().screen === 'today' && state.daily === current && revision !== current.revision) await daily()
 }

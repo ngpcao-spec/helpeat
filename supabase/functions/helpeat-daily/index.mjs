@@ -67,6 +67,9 @@ export function createHandler(env, network = fetch, clock = () => new Date(),
     if (!auth?.startsWith('Bearer ')) return reply({ error: 'unauthorized' }, 401)
     const body = await requestBody(request)
     if (!body || typeof body !== 'object' || Array.isArray(body)) return reply({ error: 'invalid' }, 400)
+    const familyMode = Object.hasOwn(body, 'familySelection')
+    const generation = body.familySelection?.generation
+    if (familyMode && (!Number.isSafeInteger(generation) || generation < 0)) return reply({ error: 'invalid' }, 400)
     const zone = typeof body.zone === 'string' ? body.zone.trim().slice(0, 150) : ''
     const coordinates = validCoordinates(body.coordinates)
     const locale = body.locale === 'fr' ? 'fr' : 'vi'
@@ -78,12 +81,19 @@ export function createHandler(env, network = fetch, clock = () => new Date(),
     const service = env('SUPABASE_SERVICE_ROLE_KEY')
     if (!base || !anon || !service) return reply({ state: 'fallback' })
 
-    const supabase = async (path, key, bearer, data) => network(base + path, {
-      method: data === undefined ? 'GET' : 'POST',
-      headers: { apikey: key, Authorization: bearer, 'Content-Type': 'application/json' },
-      body: data === undefined ? undefined : JSON.stringify(data),
-      redirect: 'error', signal: AbortSignal.timeout(8000),
-    })
+    let supabaseRequests = 0, providerCalls = 0, candidateCount = 0, inputBytes = 0, usage = null
+    const resultReply = result => reply(familyMode ? { ...result, metrics: {
+      candidateCount, providerCalls, inputBytes, usage, supabaseRequests, elapsedMs: ms(startedAt),
+    } } : result)
+    const supabase = async (path, key, bearer, data) => {
+      supabaseRequests++
+      return network(base + path, {
+        method: data === undefined ? 'GET' : 'POST',
+        headers: { apikey: key, Authorization: bearer, 'Content-Type': 'application/json' },
+        body: data === undefined ? undefined : JSON.stringify(data),
+        redirect: 'error', signal: AbortSignal.timeout(8000),
+      })
+    }
     const rpc = async (name, data, admin = false) => {
       const response = await supabase('/rest/v1/rpc/' + name, admin ? service : anon, admin ? 'Bearer ' + service : auth, data)
       if (!response.ok) throw new Error('database')
@@ -131,27 +141,29 @@ export function createHandler(env, network = fetch, clock = () => new Date(),
         if (!target) return reply({ state: 'fallback' })
       }
       const key = env('OPENAI_API_KEY')?.trim()
-      if (!key) return reply({ state: 'fallback' })
+      if (!key) return resultReply({ state: 'fallback' })
       const serviceTime = mealServiceTime(target, current)
-      const refresh = uuid.test(body.refreshFrom) ? body.refreshFrom : null
-      const [settings, savedPreparation] = await Promise.all([
+      const refresh = !familyMode && uuid.test(body.refreshFrom) ? body.refreshFrom : null
+      const [settings, savedPreparation, familyState] = await Promise.all([
         rpc('helpeat_daily_ai_config', { p_user: account.id }, true),
         measure('preparedLookupMs', () => rpc('helpeat_daily_prepared', {
           p_user: account.id, p_date: target.date, p_meal: target.meal, p_location: { zone, coordinates },
           p_locale: locale, p_minute: serviceMinute(serviceTime.time), p_version: dailyPreparationVersion,
-          p_refresh: Boolean(refresh),
+          p_refresh: Boolean(refresh) || (familyMode && generation > 0),
         }, true)).catch(() => null),
+        familyMode ? rpc('helpeat_daily_refresh_state', { p_date: target.date, p_slot: target.meal, p_summary: true }) : null,
       ])
-      if (!settings) return reply({ state: 'fallback' })
+      if (!settings || (familyMode && (familyState?.generation !== generation || familyState.status === 'ready'
+        || !Array.isArray(familyState.excludedFamilies)))) return resultReply({ state: 'fallback' })
       timings.catalogueMs += savedPreparation?.catalogueMs ?? 0
       timings.historyMs += savedPreparation?.historyMs ?? 0
       timings.preparedValidationMs += savedPreparation?.validationMs ?? 0
       const prepared = savedPreparation?.prepared
       const checkedMinute = serviceMinute(mealServiceTime(target, clock()).time)
-      const compatible = !refresh && prepared?.model === settings.model && prepared.effort === settings.effort
+      const compatible = !familyMode && !refresh && prepared?.model === settings.model && prepared.effort === settings.effort
         && prepared.validFrom <= checkedMinute && checkedMinute < prepared.validUntil
       let warm = compatible && savedPreparation.locationMatches !== false
-      let context, restaurantIdsByDish, restaurantHoursByDish, contextHash
+      let context, restaurantIdsByDish, restaurantHoursByDish, contextHash, familyByDish
       const readSelection = async () => {
         const query = new URLSearchParams({
           select: 'meal_date,meal_slot,status,helpeat_meal_items(position,name)',
@@ -171,8 +183,21 @@ export function createHandler(env, network = fetch, clock = () => new Date(),
         return measure('selectionMs', async () => {
           const input = { catalog, habits, meals, target, today, zone, coordinates, locale,
             serviceTime: mealServiceTime(target, clock()) }
-          const selection = prepareRecommendationContext(input)
+          const selection = prepareRecommendationContext(familyMode
+            ? { ...input, excludedFamilies: familyState.excludedFamilies,
+                previousConfirmedMeal: familyState.previousMeal } : input)
           if (!selection.context.candidates.length) return { ...selection, contextHash: null }
+          if (familyMode) {
+            // The persisted round has a single provider budget, even if catalogue, locale or GPS change.
+            const contextHash = await dailyCacheKey({ familySelection: 1, target, generation }, [], '')
+            if (generation > 0) return { ...selection, contextHash }
+            const original = prepareRecommendationContext(input)
+            const earlier = prepareRecommendationContext({ ...input, includeNonMain: true })
+            return { ...selection, contextHash,
+              originalHash: await dailyCacheKey(original.context, original.restaurantIdsByDish, settings.effort),
+              earlierHash: await dailyCacheKey(earlier.context, earlier.restaurantIdsByDish, settings.effort),
+            }
+          }
           const contextHash = await dailyCacheKey(selection.context, selection.restaurantIdsByDish, settings.effort)
           // A stored result for the previous candidate list can survive the meal filter.
           const legacy = prepareRecommendationContext({ ...input, includeNonMain: true })
@@ -193,24 +218,27 @@ export function createHandler(env, network = fetch, clock = () => new Date(),
         restaurantHoursByDish = new Map(prepared.restaurantHours)
         contextHash = prepared.hash
       } else {
-        ;({ context, restaurantIdsByDish, restaurantHoursByDish, contextHash } = live)
+        ;({ context, restaurantIdsByDish, restaurantHoursByDish, contextHash, familyByDish } = live)
       }
-      if (!contextHash) return reply({ state: 'exhausted' })
+      candidateCount = context.candidates.length
+      if (!contextHash) return resultReply({ state: 'exhausted' })
       const eligibleRecommendations = recommendations => {
         const serviceTime = mealServiceTime(target, clock())
         if (!Array.isArray(recommendations)) return []
         const seen = new Set()
         return recommendations.filter(pick => {
           const id = restaurantIdsByDish.get(pick?.dish_id)?.[0]
+          const family = familyMode ? familyByDish.get(pick?.dish_id) : pick?.dish_id
           if (!id || pick.restaurant_id !== id || typeof pick.reason !== 'string' || !pick.reason.trim()
-            || seen.has(pick.dish_id) || restaurantHoursAt(restaurantHoursByDish.get(pick.dish_id), serviceTime) === 'closed') return false
-          seen.add(pick.dish_id)
+            || !family || seen.has(family) || (familyMode && familyState.excludedFamilies.includes(family))
+            || restaurantHoursAt(restaurantHoursByDish.get(pick.dish_id), serviceTime) === 'closed') return false
+          seen.add(family)
           return true
         }).slice(0, dailyRecommendationLimit)
       }
       const savedReply = run => {
         const recommendations = eligibleRecommendations(run.result)
-        return recommendations.length ? reply({ state: 'ai', id: run.id, recommendations, catalogueRevision }) : null
+        return recommendations.length ? resultReply({ state: 'ai', id: run.id, recommendations, catalogueRevision }) : null
       }
       const readExisting = (hash, alternative) => rpc('helpeat_daily_ai_read', {
         p_user: account.id, p_hash: hash, p_alternative: alternative ?? null,
@@ -220,10 +248,23 @@ export function createHandler(env, network = fetch, clock = () => new Date(),
           if (request.signal.aborted) break
           await wait(delay)
           const run = await readExisting(hash)
-          if (run?.state === 'success') return savedReply(run) ?? reply({ state: 'fallback' })
-          if (run?.state === 'failed') return reply({ state: 'fallback' })
+          if (run?.state === 'success') return savedReply(run) ?? resultReply({ state: 'fallback' })
+          if (run?.state === 'failed') return resultReply({ state: 'fallback' })
         }
-        return reply({ state: 'pending' })
+        return resultReply({ state: 'pending' })
+      }
+      if (familyMode) {
+        const currentRun = await readExisting(contextHash)
+        if (currentRun?.state === 'success') return savedReply(currentRun) ?? resultReply({ state: 'fallback' })
+        if (currentRun?.state === 'failed') return resultReply({ state: 'fallback' })
+        if (currentRun?.state === 'pending') return awaitGeneration(contextHash)
+        if (currentRun?.state !== 'missing') return resultReply({ state: 'fallback' })
+        if (generation === 0 && live.originalHash) {
+          const earlier = await readExisting(live.originalHash, live.earlierHash)
+          if (earlier?.state === 'success') return savedReply(earlier) ?? resultReply({ state: 'fallback' })
+          if (earlier?.state === 'pending') return awaitGeneration(earlier.alternative ? live.earlierHash : live.originalHash)
+          if (earlier?.state !== 'missing') return resultReply({ state: 'fallback' })
+        }
       }
       const cached = live?.legacyHash
         ? await (refresh ? readExisting(live.legacyHash) : readExisting(contextHash, live.legacyHash)) : null
@@ -237,20 +278,28 @@ export function createHandler(env, network = fetch, clock = () => new Date(),
       if (legacyExcluded.length && context.candidates.every(pick => legacyExcluded.includes(pick.dish_id))) {
         return reply({ state: 'exhausted' })
       }
+      if (familyMode && !await rpc('helpeat_daily_refresh_claim', {
+        p_user: account.id, p_date: target.date, p_slot: target.meal, p_generation: generation,
+      }, true)) {
+        const run = await readExisting(contextHash)
+        if (run?.state === 'success') return savedReply(run) ?? resultReply({ state: 'fallback' })
+        if (run?.state === 'failed') return resultReply({ state: 'fallback' })
+        if (run?.state === 'pending') return awaitGeneration(contextHash)
+        return resultReply({ state: 'pending' })
+      }
       const reservation = await measure('reservationMs', () => rpc('helpeat_daily_ai_reserve_for_format', {
         p_user: account.id, p_hash: contextHash, p_refresh: refresh,
         p_meal: target.meal, p_model: settings.model, p_effort: settings.effort, p_candidates: context.candidates.length,
       }, true))
-      if (reservation.state === 'success') return savedReply(reservation) ?? reply({ state: 'fallback' })
-      if (reservation.state === 'exhausted') return reply({ state: 'exhausted' })
+      if (reservation.state === 'success') return savedReply(reservation) ?? resultReply({ state: 'fallback' })
+      if (reservation.state === 'exhausted') return resultReply({ state: 'exhausted' })
       if (reservation.state === 'pending') return awaitGeneration(contextHash)
-      if (reservation.state === 'busy') return reply({ state: 'pending' })
-      if (reservation.state !== 'reserved') return reply({ state: 'fallback' })
+      if (reservation.state === 'busy') return resultReply({ state: familyMode ? 'fallback' : 'pending' })
+      if (reservation.state !== 'reserved') return resultReply({ state: 'fallback' })
 
       const excluded = new Set([...reservation.excluded, ...legacyExcluded])
       const started = performance.now()
       let recommendations = null
-      let usage = null
       let errorCode = 'invalid_request_context'
       try {
         const reuse = warm && reservation.format_version === 'compact_v1' && !excluded.size
@@ -265,8 +314,11 @@ export function createHandler(env, network = fetch, clock = () => new Date(),
           : reservation.format_version === 'compact_v1'
             ? await measure('selectionMs', () => compactProviderRequest(available, restaurantIdsByDish, settings)) : null
         const providerBody = compact?.body ?? providerRequest(available, settings)
+        candidateCount = available.candidates.length
+        inputBytes = new TextEncoder().encode(providerBody.input).length
         errorCode = 'provider_unavailable'
         const { upstream, answer } = await measure('aiMs', async () => {
+          providerCalls++
           const upstream = await network(providerUrl, {
             method: 'POST', redirect: 'error', signal: AbortSignal.timeout(95000),
             headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
@@ -311,10 +363,10 @@ export function createHandler(env, network = fetch, clock = () => new Date(),
         else await metrics
       }
       return recommendations && saved
-        ? reply({ state: 'ai', id: reservation.id, recommendations, catalogueRevision })
-        : reply({ state: 'fallback' })
+        ? resultReply({ state: 'ai', id: reservation.id, recommendations, catalogueRevision })
+        : resultReply({ state: 'fallback' })
     } catch {
-      return reply({ state: 'fallback' })
+      return resultReply({ state: 'fallback' })
     }
   }
 }

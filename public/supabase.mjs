@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { dailyCandidates, dailyRecommendationLimit, dailyRecommendationVersion, groupCandidates, homeCatalog, inArea, label, normalize, selectDailyRestaurant } from './catalog.mjs'
 import { withDailyMapPositions } from './daily-map-positions.mjs'
 import { discoveryCandidates, selectDiscoveries } from './discovery.mjs'
+import { dailyRefreshContext, dailyRefreshScope } from './daily-refresh.mjs'
 import { initialTimes, isDate, mealServiceTime, nextMeal, vietnamTime } from './time.mjs'
 
 const storageKey = 'helpeat-supabase-auth-v1'
@@ -131,16 +132,87 @@ export function createRealApi(config, base, client = createClient(config.url, co
     throw new Error('serverUnavailable')
   }
 
-  function getDailySelection({ date, meal, zone, coordinates, locale, refreshFrom, notification }) {
+  function getDailySelection({ date, meal, zone, coordinates, locale, refreshFrom, notification, familySelection }) {
     if (!client.functions) return null
     const body = { date, meal, zone, coordinates, locale, refreshFrom, recommendationVersion: dailyRecommendationVersion,
-      ...(notification ? { notification } : {}) }
+      ...(notification ? { notification } : {}), ...(familySelection ? { familySelection } : {}) }
     const key = JSON.stringify(body)
     if (!dailyRequests.has(key)) {
       dailyRequests.set(key, client.functions.invoke('helpeat-daily', { body, timeout: 115000 })
         .catch(() => null).finally(() => dailyRequests.delete(key)))
     }
     return dailyRequests.get(key)
+  }
+
+  async function dailyRefreshRpc(action, { date, meal }, params = {}) {
+    const result = await bounded(signal => withSignal(client.rpc('helpeat_daily_refresh_' + action,
+      { p_date: date, p_slot: meal, ...params }), signal))
+    return unwrap(result)
+  }
+
+  async function getRefreshedDaily(body, catalogue, initial, response) {
+    const click = body.refresh && Number.isSafeInteger(body.generation)
+    let round = click ? await dailyRefreshRpc('begin', body, { p_expected: body.generation, p_manual: true })
+      : initial ?? await dailyRefreshRpc('state', body)
+    const recovering = round.status === 'pending' && round.recoverable && !round.started
+    if (round.status === 'new' || recovering) {
+      round = await dailyRefreshRpc('begin', body, { p_expected: round.generation, p_manual: false })
+    }
+    if (round.status === 'ready' && !Array.isArray(round.consumed)) round = await dailyRefreshRpc('state', body)
+    let relocated = false
+    let scope
+    if (!click && round.status === 'ready' && round.scope) {
+      scope = await dailyRefreshScope(body)
+      if (scope !== round.scope) {
+        const context = dailyRefreshContext({ ...catalogue, body, round })
+        const { suggestions, discoveries } = context.hydrate(round)
+        if (!suggestions.length && !discoveries.length && context.available.length) {
+          round = await dailyRefreshRpc('begin', body, { p_expected: round.generation, p_manual: false, p_scope: scope })
+          relocated = round.started
+        }
+      }
+    }
+    const renderRound = (snapshot, context, metrics) => {
+      const { suggestions, discoveries } = context.hydrate(snapshot)
+      return { ...response, revision: catalogue.revision, familyRefresh: true, generation: snapshot.generation,
+        roundPending: snapshot.status === 'pending', exhausted: snapshot.source === 'exhausted',
+        source: snapshot.source ?? (snapshot.status === 'pending' && !suggestions.length && !discoveries.length ? 'pending' : 'fallback'),
+        suggestions: dailyMapEnabled ? withDailyMapPositions(suggestions, context.area) : suggestions,
+        discoveries: dailyMapEnabled ? withDailyMapPositions(discoveries, context.area) : discoveries,
+        ...(metrics ? { refreshMetrics: metrics } : {}) }
+    }
+    if (!round.started) return renderRound(round, dailyRefreshContext({ ...catalogue, body, round }))
+
+    const preliminary = dailyRefreshContext({ ...catalogue, body, round })
+    const [habits, edge] = await Promise.all([
+      preliminary.available.length ? Promise.resolve(client.rpc('helpeat_habits')).catch(() => ({})) : {},
+      !recovering && !relocated && preliminary.available.length
+        ? getDailySelection({ ...body, refreshFrom: null, familySelection: { generation: round.generation } }) : null,
+    ])
+    let context = habits.data ? dailyRefreshContext({ ...catalogue, body, round, habits: habits.data }) : preliminary
+    const result = edge?.error ? null : edge?.data
+    if (result?.state === 'pending') return renderRound(round, context, result.metrics)
+    if (result?.catalogueRevision && result.catalogueRevision !== catalogue.revision
+      && !catalogue.revision?.startsWith(result.catalogueRevision + ':images:')) {
+      const current = await getCatalog()
+      if (current.status === 'ready') {
+        catalogue = current
+        context = dailyRefreshContext({ ...catalogue, body, round, habits: habits.data })
+      }
+    }
+    scope ??= await dailyRefreshScope(body)
+    let saved
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const { primary, discoveries, source } = context.select(result)
+      saved = await dailyRefreshRpc('finish', body, {
+        p_generation: round.generation, p_writer_token: round.writerToken, p_scope: scope,
+        p_primary: primary, p_discoveries: discoveries, p_source: source,
+      })
+      if (saved.accepted || saved.status !== 'pending' || saved.generation !== round.generation || !saved.placements) break
+      round = { ...round, placements: saved.placements, blockers: saved.blockers }
+      context = dailyRefreshContext({ ...catalogue, body, round, habits: habits.data })
+    }
+    return renderRound(saved, dailyRefreshContext({ ...catalogue, body, round: { ...round, ...saved } }), result?.metrics)
   }
 
   async function getCatalog() {
@@ -267,6 +339,7 @@ export function createRealApi(config, base, client = createClient(config.url, co
       return { ok: true }
     }
     if (path === 'habits') return unwrap(await client.rpc('helpeat_habits'))
+    if (path === 'daily-refresh-status') return dailyRefreshRpc('state', body, { p_summary: true })
     if (path === 'discovery-views' && method === 'POST') {
       unwrap(await bounded(signal => withSignal(client.rpc('helpeat_record_discovery_views', {
         p_date: body.date, p_slot: body.meal, p_keys: body.keys,
@@ -294,10 +367,12 @@ export function createRealApi(config, base, client = createClient(config.url, co
       return [...matches.values()].slice(0, 12)
     }
     if (path === 'today') {
-      const [meal, catalogue] = await Promise.all([
+      const familyRefresh = body.familyRefresh && !body.detailId && !config.outingPilot && (body.zone || body.coordinates)
+      const [meal, catalogue, round] = await Promise.all([
         bounded(signal => withSignal(client.from('helpeat_meals').select(columns).eq('meal_date', body.date)
           .eq('meal_slot', body.meal).maybeSingle(), signal)),
         getCatalog(),
+        familyRefresh && !body.refresh ? dailyRefreshRpc('state', body) : null,
       ])
       let { restaurants } = catalogue
       const { status, revision } = catalogue
@@ -305,6 +380,7 @@ export function createRealApi(config, base, client = createClient(config.url, co
       let area = inArea(restaurants, body.zone, body.coordinates)
       const response = { status, revision, entry: row ? mapMeal(row) : null, suggestions: [],
         hasArea: Boolean(body.zone || body.coordinates), hasCatalog: restaurants.length > 0 }
+      if (familyRefresh && status === 'ready') return getRefreshedDaily(body, catalogue, round, response)
       const show = (suggestions, properties) => ({ ...response, ...properties,
         suggestions: dailyMapEnabled ? withDailyMapPositions(suggestions, area) : suggestions })
       if (!body.detailId && status === 'ready' && !config.outingPilot) {
@@ -314,8 +390,11 @@ export function createRealApi(config, base, client = createClient(config.url, co
       if (body.detailId) {
         if (body.discovery) {
           const candidates = discoveryCandidates({ restaurants, area, meal: body.meal, date: body.date,
-            coordinates: body.coordinates, dishId: body.detailId })
-          return show(candidates.map(({ dish, mainDish }) => ({ ...dish, discovery: mainDish })))
+            coordinates: body.coordinates, dishId: body.detailId,
+            ...(body.familyRefresh ? { serviceTime: mealServiceTime(body) } : {}) })
+          return show(candidates.map(({ dish, mainDish }) => ({
+            ...(body.restaurantId ? selectDailyRestaurant(dish, body.restaurantId) ?? dish : dish), discovery: mainDish,
+          })))
         }
         const places = area.map(place => ({ ...place, dishes: place.dishes.filter(dish => dish.id === body.detailId) }))
         const suggestions = dailyCandidates(places, body.meal, [], body.coordinates, [], Infinity, mealServiceTime(body))
