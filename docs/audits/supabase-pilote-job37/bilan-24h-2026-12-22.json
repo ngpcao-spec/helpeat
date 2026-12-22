@@ -1,0 +1,593 @@
+{
+  "status": "returned_to_six_minutes",
+  "window": {
+    "start_utc": "2026-12-21T08:03:51.576343Z",
+    "end_utc": "2026-12-22T08:03:51.576343Z",
+    "vietnam": {
+      "start": "2026-12-21 15:03:51.576",
+      "end": "2026-12-22 15:03:51.576"
+    }
+  },
+  "rollback": {
+    "verified": [
+      {
+        "verified_at": "2026-12-22 08:04:06.26824+00",
+        "jobid": 37,
+        "schedule": "3-59/6 * * * *",
+        "active": true,
+        "command_digest": "070617921de0ce0586b83929dcf43914"
+      },
+      {
+        "verified_at": "2026-12-22 08:04:06.269045+00",
+        "jobid": 53,
+        "schedule": "2-59/6 * * * *",
+        "active": true,
+        "command_digest": "e3996aa2a60869fe298679b430f86e37"
+      },
+      {
+        "verified_at": "2026-12-22 08:04:06.269051+00",
+        "jobid": 56,
+        "schedule": "4-59/6 * * * *",
+        "active": true,
+        "command_digest": "1a7e2c5a7e373ebeb202a49080814f0d"
+      }
+    ],
+    "all_40_launch_definitions_restored": true,
+    "only_job37_changed_during_restore": true,
+    "independent_jobs_added_during_pilot": [
+      {
+        "id": 57,
+        "name": "helpeat-discovery-cleanup",
+        "role": "postgres",
+        "active": true,
+        "digest": "49bf4c08fd59a2ba5984b0c683e2f33f",
+        "schedule": "35 19 * * *"
+      },
+      {
+        "id": 58,
+        "name": "helpeat-daily-refresh-cleanup",
+        "role": "postgres",
+        "active": true,
+        "digest": "7d50d455244048737165fd82111614be",
+        "schedule": "40 19 * * *"
+      },
+      {
+        "id": 59,
+        "name": "helpeat-outing-night-storage-v1",
+        "role": "postgres",
+        "active": true,
+        "digest": "ebcb8058d74883d4dc98687f67cb3273",
+        "schedule": "* 17-22 * * *"
+      }
+    ]
+  },
+  "expected_limit": {
+    "limit": 150,
+    "active": true,
+    "ingestions_paused": false
+  },
+  "dashboards": {
+    "before": {
+      "snapshot_utc": "2026-12-21T08:02:34.529Z",
+      "cpu_pct": 11,
+      "disk_io_balance_pct": 70,
+      "memory_pct": 64,
+      "disk_usage_pct": 46,
+      "peak_connections": 24,
+      "connection_cap": 60,
+      "source": "Observability overview",
+      "interval_label": "Last 24 hours"
+    },
+    "end": {
+      "interval_24h": {
+        "to": "2026-12-22T08:00:56.242Z",
+        "cpu_percent": 9,
+        "disk_io_balance_percent": 69,
+        "ram_percent": 64,
+        "peak_connections": 24
+      },
+      "interval_1h": {
+        "to": "2026-12-22T08:01:10.332Z",
+        "cpu_percent": 8,
+        "disk_io_balance_percent": 95,
+        "ram_percent": 62,
+        "peak_connections": 22
+      }
+    }
+  },
+  "cron": {
+    "summary": [
+      {
+        "n": 1,
+        "avg_s": 10.455,
+        "jobid": 7,
+        "max_s": 10.455,
+        "status": "failed",
+        "total_s": 10.455,
+        "window_name": "pilot"
+      },
+      {
+        "n": 1439,
+        "avg_s": 0.112,
+        "jobid": 7,
+        "max_s": 7.306,
+        "status": "succeeded",
+        "total_s": 161.33,
+        "window_name": "pilot"
+      },
+      {
+        "n": 288,
+        "avg_s": 0.096,
+        "jobid": 8,
+        "max_s": 5.372,
+        "status": "succeeded",
+        "total_s": 27.727,
+        "window_name": "pilot"
+      },
+      {
+        "n": 1,
+        "avg_s": 10.451,
+        "jobid": 9,
+        "max_s": 10.451,
+        "status": "failed",
+        "total_s": 10.451,
+        "window_name": "pilot"
+      },
+      {
+        "n": 1439,
+        "avg_s": 0.121,
+        "jobid": 9,
+        "max_s": 6.941,
+        "status": "succeeded",
+        "total_s": 173.85,
+        "window_name": "pilot"
+      },
+      {
+        "n": 240,
+        "avg_s": 0.112,
+        "jobid": 36,
+        "max_s": 5.889,
+        "status": "succeeded",
+        "total_s": 26.97,
+        "window_name": "pilot"
+      },
+      {
+        "n": 1,
+        "avg_s": 10.824,
+        "jobid": 37,
+        "max_s": 10.824,
+        "status": "succeeded",
+        "total_s": 10.824,
+        "window_name": "pilot"
+      },
+      {
+        "n": 24,
+        "avg_s": 5.965,
+        "jobid": 38,
+        "max_s": 11.998,
+        "status": "succeeded",
+        "total_s": 143.151,
+        "window_name": "pilot"
+      },
+      {
+        "n": 240,
+        "avg_s": 11.742,
+        "jobid": 53,
+        "max_s": 41.403,
+        "status": "succeeded",
+        "total_s": 2818.129,
+        "window_name": "pilot"
+      },
+      {
+        "n": 1,
+        "avg_s": 10.447,
+        "jobid": 55,
+        "max_s": 10.447,
+        "status": "failed",
+        "total_s": 10.447,
+        "window_name": "pilot"
+      },
+      {
+        "n": 719,
+        "avg_s": 0.631,
+        "jobid": 55,
+        "max_s": 20.903,
+        "status": "succeeded",
+        "total_s": 453.433,
+        "window_name": "pilot"
+      },
+      {
+        "n": 1,
+        "avg_s": 2.732,
+        "jobid": 56,
+        "max_s": 2.732,
+        "status": "failed",
+        "total_s": 2.732,
+        "window_name": "pilot"
+      },
+      {
+        "n": 239,
+        "avg_s": 0.069,
+        "jobid": 56,
+        "max_s": 3.148,
+        "status": "succeeded",
+        "total_s": 16.384,
+        "window_name": "pilot"
+      },
+      {
+        "n": 1440,
+        "avg_s": 0.122,
+        "jobid": 7,
+        "max_s": 4.99,
+        "status": "succeeded",
+        "total_s": 175.402,
+        "window_name": "reference"
+      },
+      {
+        "n": 288,
+        "avg_s": 0.1,
+        "jobid": 8,
+        "max_s": 3.073,
+        "status": "succeeded",
+        "total_s": 28.748,
+        "window_name": "reference"
+      },
+      {
+        "n": 1440,
+        "avg_s": 0.141,
+        "jobid": 9,
+        "max_s": 4.645,
+        "status": "succeeded",
+        "total_s": 202.885,
+        "window_name": "reference"
+      },
+      {
+        "n": 240,
+        "avg_s": 0.1,
+        "jobid": 36,
+        "max_s": 2.167,
+        "status": "succeeded",
+        "total_s": 24.017,
+        "window_name": "reference"
+      },
+      {
+        "n": 1,
+        "avg_s": 4.606,
+        "jobid": 37,
+        "max_s": 4.606,
+        "status": "failed",
+        "total_s": 4.606,
+        "window_name": "reference"
+      },
+      {
+        "n": 239,
+        "avg_s": 11.821,
+        "jobid": 37,
+        "max_s": 41.406,
+        "status": "succeeded",
+        "total_s": 2825.184,
+        "window_name": "reference"
+      },
+      {
+        "n": 2,
+        "avg_s": 30.512,
+        "jobid": 38,
+        "max_s": 30.605,
+        "status": "failed",
+        "total_s": 61.023,
+        "window_name": "reference"
+      },
+      {
+        "n": 22,
+        "avg_s": 8.512,
+        "jobid": 38,
+        "max_s": 27.557,
+        "status": "succeeded",
+        "total_s": 187.265,
+        "window_name": "reference"
+      },
+      {
+        "n": 240,
+        "avg_s": 12.983,
+        "jobid": 53,
+        "max_s": 83.916,
+        "status": "succeeded",
+        "total_s": 3115.954,
+        "window_name": "reference"
+      },
+      {
+        "n": 720,
+        "avg_s": 1.174,
+        "jobid": 55,
+        "max_s": 31.477,
+        "status": "succeeded",
+        "total_s": 845.023,
+        "window_name": "reference"
+      },
+      {
+        "n": 4,
+        "avg_s": 0.04,
+        "jobid": 56,
+        "max_s": 0.064,
+        "status": "succeeded",
+        "total_s": 0.161,
+        "window_name": "reference"
+      }
+    ],
+    "failures": [
+      {
+        "jobid": 56,
+        "runid": 1158688,
+        "status": "failed",
+        "end_time": "2026-12-21T12:58:03.759788+00:00",
+        "start_time": "2026-12-21T12:58:01.027881+00:00",
+        "window_name": "pilot",
+        "failure_class": "connection"
+      },
+      {
+        "jobid": 55,
+        "runid": 1158836,
+        "status": "failed",
+        "end_time": "2026-12-21T13:15:10.447512+00:00",
+        "start_time": "2026-12-21T13:15:00.000478+00:00",
+        "window_name": "pilot",
+        "failure_class": "timeout_or_cancel"
+      },
+      {
+        "jobid": 9,
+        "runid": 1158838,
+        "status": "failed",
+        "end_time": "2026-12-21T13:15:10.451363+00:00",
+        "start_time": "2026-12-21T13:15:00.000478+00:00",
+        "window_name": "pilot",
+        "failure_class": "timeout_or_cancel"
+      },
+      {
+        "jobid": 7,
+        "runid": 1158841,
+        "status": "failed",
+        "end_time": "2026-12-21T13:15:10.455404+00:00",
+        "start_time": "2026-12-21T13:15:00.000478+00:00",
+        "window_name": "pilot",
+        "failure_class": "timeout_or_cancel"
+      }
+    ],
+    "resolved_failure_classes": [
+      {
+        "jobid": 56,
+        "runid": 1158688,
+        "message_class": "unclassified"
+      },
+      {
+        "jobid": 55,
+        "runid": 1158836,
+        "message_class": "job startup timeout"
+      },
+      {
+        "jobid": 9,
+        "runid": 1158838,
+        "message_class": "job startup timeout"
+      },
+      {
+        "jobid": 7,
+        "runid": 1158841,
+        "message_class": "job startup timeout"
+      }
+    ],
+    "natural_daily_sweep": {
+      "jobid": 37,
+      "runid": 1162559,
+      "status": "succeeded",
+      "end_time": "2026-12-21T20:20:11.00766+00:00",
+      "start_time": "2026-12-21T20:20:00.18328+00:00",
+      "window_name": "pilot",
+      "failure_class": null
+    },
+    "results_since_return": {
+      "at": "2026-12-22 08:09:27.767492+00",
+      "job37": {
+        "active": true,
+        "digest": "070617921de0ce0586b83929dcf43914",
+        "schedule": "3-59/6 * * * *"
+      },
+      "first_restored_run": {
+        "runid": 1168761,
+        "status": "succeeded",
+        "end_time": "2026-12-22T08:09:12.928191+00:00",
+        "duration_s": 12.654,
+        "start_time": "2026-12-22T08:09:00.274034+00:00"
+      },
+      "repair_queue": 0,
+      "max_retained": 150
+    },
+    "nine_jobs_succeeded": 4629,
+    "nine_jobs_failed": 4
+  },
+  "reviews": {
+    "total": 28736,
+    "over_150": 0,
+    "with_reviews": 255,
+    "establishments": 256,
+    "state_mismatch": 0,
+    "max_per_establishment": 150
+  },
+  "capture_triggers": 17,
+  "queue": {
+    "due": 0,
+    "pending": 0,
+    "retries": 0
+  },
+  "retention": {
+    "events": 48,
+    "purged": 152,
+    "after_over_limit": 0
+  },
+  "report_scope_mismatches": 0,
+  "sources_retired": {},
+  "lock_waiters": 0,
+  "ordinary_business": [
+    {
+      "status": "completed",
+      "process": "initial_import",
+      "records": 12,
+      "median_s": 27.638,
+      "error_code": null,
+      "window_name": "pilot",
+      "completed_after_boundary": 0
+    },
+    {
+      "status": "completed",
+      "process": "jev",
+      "records": 53,
+      "median_s": 8.896,
+      "error_code": null,
+      "window_name": "pilot",
+      "completed_after_boundary": 0
+    },
+    {
+      "status": "completed",
+      "process": "review_sync",
+      "records": 199,
+      "median_s": 60.928,
+      "error_code": null,
+      "window_name": "pilot",
+      "completed_after_boundary": 0
+    },
+    {
+      "status": "dead",
+      "process": "review_sync",
+      "records": 2,
+      "median_s": 59.841,
+      "error_code": "SYNC_INCREMENTAL_BOUNDARY_NOT_REACHED",
+      "window_name": "pilot",
+      "completed_after_boundary": 0
+    },
+    {
+      "status": "completed",
+      "process": "initial_import",
+      "records": 1,
+      "median_s": 79.217,
+      "error_code": "IMPORT_COLLECTION_PARTIAL",
+      "window_name": "reference",
+      "completed_after_boundary": 0
+    },
+    {
+      "status": "completed",
+      "process": "initial_import",
+      "records": 28,
+      "median_s": 56.745,
+      "error_code": null,
+      "window_name": "reference",
+      "completed_after_boundary": 0
+    },
+    {
+      "status": "completed",
+      "process": "review_sync",
+      "records": 173,
+      "median_s": 60.955,
+      "error_code": null,
+      "window_name": "reference",
+      "completed_after_boundary": 0
+    }
+  ],
+  "jev_provider": {
+    "records": 53,
+    "attempts": 53,
+    "receipts": 53,
+    "requests": 53
+  },
+  "active_lease_counts": {
+    "import": 0,
+    "sync": 0,
+    "jev": 0
+  },
+  "logs": {
+    "repair_window": [
+      {
+        "event_message": "CORPUS_REPAIR_AUTONOMOUS empty=true repaired=0 busy=0 deferred=0",
+        "records": 226
+      },
+      {
+        "event_message": "CORPUS_REPAIR_AUTONOMOUS empty=false repaired=1 busy=0 deferred=0 refreshed=0 paused=f",
+        "records": 12
+      },
+      {
+        "event_message": "CORPUS_REPAIR_AUTONOMOUS empty=false repaired=0 busy=1 deferred=0 refreshed=0 paused=f",
+        "records": 1
+      }
+    ],
+    "repairs_before_daily_sweep": [
+      {
+        "event_message": "CORPUS_REPAIR_AUTONOMOUS empty=true repaired=0 busy=0 deferred=0",
+        "records": 109
+      },
+      {
+        "event_message": "CORPUS_REPAIR_AUTONOMOUS empty=false repaired=1 busy=0 deferred=0 refreshed=0 paused=f",
+        "records": 12
+      },
+      {
+        "event_message": "CORPUS_REPAIR_AUTONOMOUS empty=false repaired=0 busy=1 deferred=0 refreshed=0 paused=f",
+        "records": 1
+      }
+    ]
+  },
+  "counters": {
+    "from": "2026-12-21 08:04:52.87821+00",
+    "to": "2026-12-22T08:04:34.262444+00:00",
+    "measurement_settings": [
+      "block_size=8192",
+      "cron.timezone=GMT",
+      "track_io_timing=off",
+      "track_wal_io_timing=off"
+    ],
+    "global_deltas": {
+      "wal_bytes": 181163358,
+      "block_reads": 82409,
+      "temp_bytes": 5259884058,
+      "deadlocks": 0
+    },
+    "worker_deltas": [
+      {
+        "query": "call private.maintain_review_corpora_short_transactions()",
+        "calls": 1,
+        "exec_ms": 10796.187,
+        "reads": 427,
+        "dirtied": 16,
+        "written": 0,
+        "temp_written": 0,
+        "wal_bytes": 93561
+      },
+      {
+        "query": "call private.tick_review_corpus_repairs()",
+        "calls": 239,
+        "exec_ms": 12601.337,
+        "reads": 0,
+        "dirtied": 40,
+        "written": 0,
+        "temp_written": 0,
+        "wal_bytes": 123225
+      },
+      {
+        "query": "select private.maintain_recent_review_corpora_observed()",
+        "calls": 0,
+        "exec_ms": 0,
+        "reads": 0,
+        "dirtied": 0,
+        "written": 0,
+        "temp_written": 0,
+        "wal_bytes": 0
+      }
+    ],
+    "cron_job37_saved_seconds": 2818.966,
+    "cron_job37_saved_percent": 99.62
+  },
+  "qualification": {
+    "production_project_changed_organization_during_trial": true,
+    "actual_autonomous_repairs_confirmed": 12,
+    "actual_obsolete_source_removal_confirmed": false,
+    "individual_queue_delay_verified": false,
+    "paid_ai_calls_started_by_pilot": 0,
+    "blocked_jev_manually_retried": false,
+    "permanent_daily_schedule_approved": false
+  }
+}
