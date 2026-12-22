@@ -78,12 +78,12 @@ export function createRestaurantMap({ t, name, icon, photos, card, onCard, locat
   }
 
   function spacePins() {
-    if (!root.isConnected || !pins.size) return
+    if (!stackPins || !root.isConnected || !pins.size) return
     const occupied = []
     const reserve = pins.values().next().value.button.offsetWidth + 4
     const margin = reserve / 2
     const width = canvas.clientWidth
-    const rows = stackPins ? [0, -reserve, -2 * reserve, -3 * reserve] : [0]
+    const rows = [0, -reserve, -2 * reserve, -3 * reserve]
     for (const { group, element } of pins.values()) {
       const { x, y } = map.project(lngLat(group.restaurant.mapPosition))
       let shift = 0
