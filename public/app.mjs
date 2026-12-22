@@ -27,6 +27,9 @@ const outingMapEnabled = typeof __HELPEAT_OUTING_MAP__ !== 'undefined' && __HELP
 const realMode = mapValidation || Boolean(realConfig && (outingPilot || search.get('mode') !== 'demo'))
 const localOuting = outingMode === 'local' && ['localhost', '127.0.0.1'].includes(location.hostname)
 const productionOuting = outingMode === 'production' && realMode
+const storagePilotLoginKey = 'helpeat-outing-storage-login'
+const storagePilot = productionOuting && (search.get('catalogue') === 'storage'
+  || search.has('code') && sessionStorage.getItem(storagePilotLoginKey) === 'pending')
 const onIOS = /\b(iPhone|iPad|iPod)\b/.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const locationPreference = mapValidation ? 'helpeat-map-validation-language' : outingPilot ? 'helpeat-light-v12-language'
@@ -673,6 +676,9 @@ function journalRestaurants() {
 }
 
 function outing() {
+  if (storagePilot && state.outingAccess === 'denied') {
+    return heading(t('outingTitle'), t('outingIntro'), 'group') + empty('group', t('forbidden'), '')
+  }
   if (localOuting || outingPilot && realMode || productionOuting && state.outingAccess === 'granted') return outingV12()
   if (productionOuting && state.outingAccess !== 'denied') {
     return heading(t('outingTitle'), t('outingIntro'), 'group')
@@ -1005,7 +1011,7 @@ async function loadOutingZones() {
 }
 
 function outingHistoryKey() {
-  return 'helpeat-outing-history-v1:' + location.pathname + ':' + state.session.account.id
+  return 'helpeat-outing-history-v1:' + location.pathname + ':' + state.session.account.id + (storagePilot ? ':storage' : '')
 }
 
 function updateOutingHistory(history) {
@@ -1937,7 +1943,10 @@ async function action(element) {
     ? origin : null
   const actions = {
     'retry-preferences': loadStartupPreferences,
-    google: () => realClient?.signIn(),
+    google: () => {
+      if (storagePilot) sessionStorage.setItem(storagePilotLoginKey, 'pending')
+      return realClient?.signIn()
+    },
     'outing-logout': async () => {
       await api('logout', 'POST')
       updateOutingHistory(null)
@@ -2282,13 +2291,21 @@ async function initialize() {
     } else if (realMode) {
       const { createRealApi, googleReturn } = await import('./supabase.mjs')
       callback = googleReturn(location.href)
-      realClient = createRealApi(realConfig, new URL(location.pathname, location.origin))
+      if (callback && storagePilot) {
+        const returnUrl = new URL(callback.href)
+        returnUrl.searchParams.set('catalogue', 'storage')
+        returnUrl.hash = 'outing'
+        callback.href = returnUrl.href
+      }
+      realClient = createRealApi(storagePilot ? { ...realConfig, outingStoragePilot: true } : realConfig,
+        new URL(location.pathname, location.origin))
       waiting = setTimeout(() => showStartupRetry('serverSlow', 'status'), 8000)
     }
     state.session = await api(realMode && !outingPilot ? 'startup-session' : 'session')
     clearTimeout(waiting)
     if (callback) {
       history.replaceState(history.state, '', callback.href)
+      sessionStorage.removeItem(storagePilotLoginKey)
       if (!state.session.account && !state.session.authenticationError) {
         state.session.authenticationError = callback.hasCode ? 'authRestart' : 'authFailed'
       }

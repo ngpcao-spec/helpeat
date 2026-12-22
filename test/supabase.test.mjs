@@ -264,16 +264,23 @@ test('the restaurant pilot checks server access and uses its own OAuth callback'
 
 test('the public C release routes only outing requests to its dedicated endpoint', async () => {
   const requests = []
-  const api = createRealApi({ outingCatalogueC: true }, 'https://example.test', {
+  const client = {
     functions: { invoke: async (name, { body, timeout }) => {
       requests.push({ name, body, timeout })
       return { data: { version: 'recommendation-ai-light-v12', main: [{ suggestedDishes: ['Bún bò'] }] } }
     } },
-  }).api
+  }
+  const api = createRealApi({ outingCatalogueC: true }, 'https://example.test', client).api
   const data = await api('outing-v12', 'POST', { action: 'search', wish: 'Bún bò' })
   assert.deepEqual(data.main[0].suggestedDishes, ['Bún bò'])
-  assert.deepEqual(requests, [{ name: 'restaurant-light-v12-test/public',
-    body: { action: 'search', wish: 'Bún bò', client: 'helpeat' }, timeout: 115000 }])
+  const pilot = createRealApi({ outingCatalogueC: true, outingStoragePilot: true }, 'https://example.test', client).api
+  const publication = 'aaaaaaaa-0000-4000-8000-000000000003'
+  await pilot('outing-v12', 'POST', { action: 'search', wish: 'Bún bò', cataloguePublication: publication })
+  assert.deepEqual(requests, [
+    { name: 'restaurant-light-v12-test/public', body: { action: 'search', wish: 'Bún bò', client: 'helpeat' }, timeout: 115000 },
+    { name: 'helpeat-outing-storage-pilot', body: { action: 'search', wish: 'Bún bò', cataloguePublication: publication,
+      client: 'helpeat' }, timeout: 115000 },
+  ])
 })
 
 test('a validated session opens while the optional catalogue is pending and a failed catalogue can be retried', async () => {
