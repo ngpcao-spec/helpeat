@@ -4,7 +4,7 @@ import { icon } from './icons.mjs'
 import { outingSpecialties, outingWaitMessages, slots, translations } from './copy.mjs'
 import { createDemoApi, samplePhoto, staticDemo } from './demo.mjs'
 import { journalCatalogue, journalDishPhotos, recentConfirmedDishes, recentMealLimit } from './journal.mjs'
-import { addOutingPage, findOutingRestaurant, lastOutingPage, moreOutingRequest, readOutingHistory, saveOutingHistory } from './outing-history.mjs'
+import { addOutingPage, findOutingRestaurant, lastOutingPage, moreOutingRequest, readOutingHistory, readSavedOutingHistory, saveOutingHistory } from './outing-history.mjs'
 import { defaultOutingVisit, outingDateLabel, outingMoments, outingVisit, outingVisitLabel } from './outing-time.mjs'
 import { preloadOutingVideo, revealOutingCards, startOutingWait } from './outing-wait.mjs'
 import { createRecentMealsStrip } from './recent-meals-strip.mjs'
@@ -27,9 +27,7 @@ const outingMapEnabled = typeof __HELPEAT_OUTING_MAP__ !== 'undefined' && __HELP
 const realMode = mapValidation || Boolean(realConfig && (outingPilot || search.get('mode') !== 'demo'))
 const localOuting = outingMode === 'local' && ['localhost', '127.0.0.1'].includes(location.hostname)
 const productionOuting = outingMode === 'production' && realMode
-const storagePilotLoginKey = 'helpeat-outing-storage-login'
-const storagePilot = productionOuting && (search.get('catalogue') === 'storage'
-  || search.has('code') && sessionStorage.getItem(storagePilotLoginKey) === 'pending')
+const formerStorageLink = productionOuting && search.get('catalogue') === 'storage'
 const onIOS = /\b(iPhone|iPad|iPod)\b/.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const locationPreference = mapValidation ? 'helpeat-map-validation-language' : outingPilot ? 'helpeat-light-v12-language'
@@ -50,6 +48,7 @@ const state = {
   session: null, preferences: null, preferencesStatus: '', target: null, coordinates: null, position: null, locating: null, locationError: '',
   daily: null, dailyDetail: null, dailyView: 'list', exclude: [], journal: null, outing: null, outingInput: null, form: null,
   outingAccess: 'idle', outingZones: null, outingPending: false, stopOutingWait: null, outingHistory: null, outingError: '',
+  outingHistoryFormerPilot: false, outingOtherSaved: false,
   outingView: 'list', outingDetail: false, outingCoordinates: null,
   loading: '', toastTimer: 0, dailyRequest: 0, notificationLink: null, notificationTarget: false, checkedAt: 0, habits: null,
   push: null, pushSync: null, pushInviteShown: false,
@@ -676,7 +675,7 @@ function journalRestaurants() {
 }
 
 function outing() {
-  if (storagePilot && state.outingAccess === 'denied') {
+  if (productionOuting && state.outingAccess === 'denied') {
     return heading(t('outingTitle'), t('outingIntro'), 'group') + empty('group', t('forbidden'), '')
   }
   if (localOuting || outingPilot && realMode || productionOuting && state.outingAccess === 'granted') return outingV12()
@@ -953,6 +952,8 @@ function outingV12() {
         + esc(t('dailyMapPreviewOpen')) + '</a>' : '') + '</div>' : '')
     + (data ? '<div class="outing-results" aria-live="polite">'
       + outingResultsContent(history, data, busy) + '</div>' : '')
+    + (state.outingOtherSaved ? '<div class="action-row">'
+      + button('outing-other-saved', t('outingOtherSaved'), '', 'secondary', busy ? 'disabled' : '') + '</div>' : '')
     + (outingPilot ? '<div class="action-row">' + button('outing-logout', t('logout')) + '</div>' : '')
 }
 
@@ -1011,12 +1012,28 @@ async function loadOutingZones() {
 }
 
 function outingHistoryKey() {
-  return 'helpeat-outing-history-v1:' + location.pathname + ':' + state.session.account.id + (storagePilot ? ':storage' : '')
+  return 'helpeat-outing-history-v1:' + location.pathname + ':' + state.session.account.id
 }
 
-function updateOutingHistory(history) {
+function restoreOutingHistory(preferFormerPilot = false) {
+  const key = outingHistoryKey()
+  const saved = productionOuting ? readSavedOutingHistory(key, preferFormerPilot)
+    : { history: readOutingHistory(key), formerPilot: false, hasOther: false }
+  state.outingHistory = saved.history
+  state.outingHistoryFormerPilot = saved.formerPilot
+  state.outingOtherSaved = saved.hasOther
+  state.outingInput = saved.history?.criteria ?? null
+}
+
+function updateOutingHistory(history, continuing = false) {
   state.outingHistory = history
-  if (signedIn()) saveOutingHistory(outingHistoryKey(), history)
+  if (!signedIn()) return
+  const key = outingHistoryKey()
+  if (!continuing) {
+    state.outingHistoryFormerPilot = false
+    state.outingOtherSaved = Boolean(history && productionOuting && readOutingHistory(key + ':storage'))
+  }
+  saveOutingHistory(key + (state.outingHistoryFormerPilot ? ':storage' : ''), history)
 }
 
 function showOutingResults(reveal = false, append = false) {
@@ -1041,7 +1058,7 @@ function updateOutingMore(append = false) {
     else controls.insertAdjacentHTML('beforebegin', outingResultBatch(page))
   }
   controls.innerHTML = outingMoreActions(page, state.outingPending)
-  for (const input of main.querySelectorAll('#outing-v12-form fieldset, #outing-v12-form button.primary')) {
+  for (const input of main.querySelectorAll('#outing-v12-form fieldset, #outing-v12-form button.primary, [data-action="outing-other-saved"]')) {
     input.disabled = state.outingPending
   }
 }
@@ -1079,7 +1096,7 @@ async function searchOutingV12(values, trigger) {
     if (!more && previous && (['fallback', 'pending'].includes(data.source)
       || data.source === 'presel' && (data.main?.length || data.alternatives?.length))) throw Error('outingUnavailable')
     const history = addOutingPage(more ? previous : null, request, data)
-    updateOutingHistory(history)
+    updateOutingHistory(history, more)
     addedResults = !more || history.pages.length > previous.pages.length
   } catch (error) {
     if (previous) announce(t(error.message), true)
@@ -1943,10 +1960,7 @@ async function action(element) {
     ? origin : null
   const actions = {
     'retry-preferences': loadStartupPreferences,
-    google: () => {
-      if (storagePilot) sessionStorage.setItem(storagePilotLoginKey, 'pending')
-      return realClient?.signIn()
-    },
+    google: () => realClient?.signIn(),
     'outing-logout': async () => {
       await api('logout', 'POST')
       updateOutingHistory(null)
@@ -1956,6 +1970,16 @@ async function action(element) {
     'outing-area': () => document.querySelector('#outing-form [name="zone"]')?.focus(),
     position: () => geolocate(true),
     'outing-more': () => searchOutingV12(),
+    'outing-other-saved': () => {
+      if (state.outingPending || !state.outingOtherSaved) return
+      restoreOutingHistory(!state.outingHistoryFormerPilot)
+      state.outingDetail = false
+      state.outingError = ''
+      const origin = state.outingHistory?.criteria.origin
+      state.outingCoordinates = origin ? { lat: origin.latitude, lng: origin.longitude } : null
+      render()
+      showOutingResults()
+    },
     ...(outingMapEnabled ? { 'outing-list': () => setOutingView('list'), 'outing-map': () => setOutingView('map'),
       'outing-map-detail': () => setOutingView('list', id) } : {}),
     'outing-report': () => openOutingReport(id),
@@ -2291,21 +2315,13 @@ async function initialize() {
     } else if (realMode) {
       const { createRealApi, googleReturn } = await import('./supabase.mjs')
       callback = googleReturn(location.href)
-      if (callback && storagePilot) {
-        const returnUrl = new URL(callback.href)
-        returnUrl.searchParams.set('catalogue', 'storage')
-        returnUrl.hash = 'outing'
-        callback.href = returnUrl.href
-      }
-      realClient = createRealApi(storagePilot ? { ...realConfig, outingStoragePilot: true } : realConfig,
-        new URL(location.pathname, location.origin))
+      realClient = createRealApi(realConfig, new URL(location.pathname, location.origin))
       waiting = setTimeout(() => showStartupRetry('serverSlow', 'status'), 8000)
     }
     state.session = await api(realMode && !outingPilot ? 'startup-session' : 'session')
     clearTimeout(waiting)
     if (callback) {
       history.replaceState(history.state, '', callback.href)
-      sessionStorage.removeItem(storagePilotLoginKey)
       if (!state.session.account && !state.session.authenticationError) {
         state.session.authenticationError = callback.hasCode ? 'authRestart' : 'authFailed'
       }
@@ -2314,16 +2330,16 @@ async function initialize() {
       await api('preview', 'POST')
       state.session = await api('session')
     }
-    if (search.has('helpeat-retry')) {
+    if (search.has('helpeat-retry') || formerStorageLink) {
       const url = new URL(location.href)
       url.searchParams.delete('helpeat-retry')
+      if (formerStorageLink) url.searchParams.delete('catalogue')
       history.replaceState(history.state, '', url.href)
     }
     if (signedIn()) {
       state.preferences = state.session.account.preferences
       if (productionOuting || localOuting || outingPilot) {
-        state.outingHistory = readOutingHistory(outingHistoryKey())
-        state.outingInput = state.outingHistory?.criteria ?? null
+        restoreOutingHistory(formerStorageLink)
       }
       state.preferencesStatus = state.session.preferencesDeferred ? 'loading' : ''
       if (!state.preferencesStatus) {

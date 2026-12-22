@@ -68,6 +68,14 @@ export function readOutingHistory(key, storage) {
   return null
 }
 
+export function readSavedOutingHistory(key, preferFormerPilot = false, storage) {
+  const publicHistory = readOutingHistory(key, storage)
+  const formerPilotHistory = readOutingHistory(key + ':storage', storage)
+  const formerPilot = Boolean(formerPilotHistory && (preferFormerPilot || !publicHistory))
+  return { history: formerPilot ? formerPilotHistory : publicHistory, formerPilot,
+    hasOther: Boolean(publicHistory && formerPilotHistory) }
+}
+
 export function saveOutingHistory(key, history, storage) {
   try {
     const target = storage ?? globalThis.sessionStorage

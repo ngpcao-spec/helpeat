@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { addOutingPage, findOutingRestaurant, lastOutingPage, moreOutingRequest, readOutingHistory, saveOutingHistory } from '../public/outing-history.mjs'
+import { addOutingPage, findOutingRestaurant, lastOutingPage, moreOutingRequest, readOutingHistory, readSavedOutingHistory, saveOutingHistory } from '../public/outing-history.mjs'
 
 const restaurant = (id, placeId = null) => ({ id, placeId })
 const results = (main, alternatives = [], more = true, source = 'ai') => ({ main, alternatives, more, source })
@@ -94,4 +94,20 @@ test('a continuation keeps the publication across midnight and a restart', () =>
     assert.equal(readOutingHistory('test', { getItem: () => JSON.stringify({...second, pages:[...second.pages,page]}) }), null)
   }
   assert.equal(moreOutingRequest(addOutingPage(null, criteria(), results([restaurant('new')]))).cataloguePublication, undefined)
+})
+
+test('both pre-release search sessions stay accessible under the same account', () => {
+  const key = 'account-a'
+  const stored = new Map()
+  const storage = { getItem: name => stored.get(name) ?? null, setItem: (name, value) => stored.set(name, value) }
+  const earlier = addOutingPage(null, criteria(), results([restaurant('earlier')]))
+  const cataloguePublication = '11111111-1111-4111-8111-111111111111'
+  const pilot = addOutingPage(null, criteria(), { ...results([restaurant('pilot')]), cataloguePublication })
+  saveOutingHistory(key + ':storage', pilot, storage)
+  assert.deepEqual(readSavedOutingHistory(key, false, storage), { history: pilot, formerPilot: true, hasOther: false })
+  saveOutingHistory(key, earlier, storage)
+  assert.deepEqual(readSavedOutingHistory(key, false, storage), { history: earlier, formerPilot: false, hasOther: true })
+  assert.deepEqual(readSavedOutingHistory(key, true, storage), { history: pilot, formerPilot: true, hasOther: true })
+  assert.equal(moreOutingRequest(pilot).cataloguePublication, cataloguePublication)
+  assert.deepEqual(readSavedOutingHistory('account-b', true, storage), { history: null, formerPilot: false, hasOther: false })
 })
