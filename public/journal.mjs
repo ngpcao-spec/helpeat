@@ -30,10 +30,26 @@ function journalOffers(restaurants) {
   }
 }
 
+function publishedDishImages(restaurants) {
+  const images = new Map()
+  for (const { dishes } of restaurants) {
+    for (const dish of dishes) {
+      for (const { url, caption } of dishIllustrations(dish)) {
+        const reference = dish.imageReference
+        const id = caption === 'preparationIllustration' ? reference.imageDishId ?? reference.id : dish.id
+        const previous = images.get(id)
+        images.set(id, previous === undefined || previous === url ? url : null)
+      }
+    }
+  }
+  return images
+}
+
 export function journalCatalogue(restaurants, zone, coordinates) {
   const byVenue = new Map(restaurants.map(place => [place.id, place]))
   const area = new Set(inArea(restaurants, zone, coordinates).map(place => place.id))
   const offersFor = journalOffers(restaurants)
+  let historicalImages
   return entry => {
     const primary = byVenue.get(entry.restaurantId)
     const offers = offersFor(entry)
@@ -48,6 +64,13 @@ export function journalCatalogue(restaurants, zone, coordinates) {
       ? [ownOffer && primary.mainDishImage, ...dishImages]
       : dishImages.length ? dishImages : [mainImages.length === 1 && mainImages[0]])
       .filter(Boolean))]
+    // A saved specialty can retain its illustration after variants replace it in the menu.
+    if (!images.length && !ownOffer && primary && entry.id && primary.specialtySource !== 'restaurant_name'
+      && Object.values(primary.specialty ?? {}).some(title => exactName(title) === exactName(entry.name))) {
+      historicalImages ??= publishedDishImages(restaurants)
+      const image = historicalImages.get(entry.id)
+      if (image) images.push(image)
+    }
     return {
       images,
       ...(entry.restaurantId ? {

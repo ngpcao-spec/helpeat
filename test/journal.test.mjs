@@ -47,6 +47,31 @@ test('journal uses published preparation images for recorded offers and older na
   assert.deepEqual(lookup({ id: beef.id, name: beef.name.vi, restaurantId: 'other' }).images, [image('own-beef'), image('charcoal-beef')])
 })
 
+test('journal recovers a former specialty illustration by the saved dish identity', () => {
+  const entry = { id: 'old-noodle-dish', name: 'Hủ Tiếu', restaurantId: 'old-venue' }
+  const restaurant = {
+    ...venue(entry.restaurantId, 'Nha Trang', '', [dish('current-noodles', 'Hủ tiếu bò viên', image('current'))]),
+    specialty: { vi: 'HỦ TIẾU' }, specialtySource: 'menu',
+  }
+  const broth = {
+    ...dish('broth-variant', 'Hủ tiếu nước', ''),
+    imageReference: { id: 'broth-preparation', imageDishId: entry.id, imageUrl: image('old-noodles') },
+  }
+  const source = venue('other-venue', 'Nha Trang', '', [broth])
+  const lookup = journalCatalogue([restaurant, source], 'Nha Trang')
+  assert.deepEqual(lookup(entry).images, [image('old-noodles')])
+  assert.equal(lookup(entry).restaurant.id, entry.restaurantId)
+  assert.deepEqual(lookup({ ...entry, id: 'unknown-dish' }).images, [])
+  assert.deepEqual(lookup({ ...entry, restaurantId: 'unpublished-venue' }).images, [])
+  assert.deepEqual(lookup({ name: 'Cơm vit' }).images, [])
+  assert.deepEqual(lookup({ ...entry, name: 'Another specialty' }).images, [])
+
+  const sameImage = venue('another-venue', 'Nha Trang', '', [dish(entry.id, 'Hủ Tiếu', image('old-noodles'))])
+  assert.deepEqual(journalCatalogue([restaurant, source, sameImage], 'Nha Trang')(entry).images, [image('old-noodles')])
+  const conflict = venue('conflict', 'Nha Trang', '', [dish(entry.id, 'Hủ Tiếu', image('different-noodles'))])
+  assert.deepEqual(journalCatalogue([restaurant, source, conflict], 'Nha Trang')(entry).images, [])
+})
+
 test('recent dishes follow meal chronology, exclude plans and stop at the ten latest consumed dishes', () => {
   const meal = (date, slot, names, status = 'confirmed') => ({
     date, meal: slot, status, dishes: names.map(name => ({ name })),
