@@ -302,6 +302,11 @@ export function createRealApi(config, base, client = createClient(config.url, co
     }
     if (path === 'journal-catalog') return (body.allowCached && lastCatalogue?.result) || getCatalog()
     if (path === 'catalog-revision') return (await getCatalog()).revision ?? null
+    if (path === 'street-food-quality') {
+      return unwrap(await bounded(signal => withSignal(client.rpc('helpeat_street_food_quality', {
+        p_establishment: body.id, p_language: body.locale,
+      }), signal)))
+    }
     if (path === 'photo' && method === 'POST') {
       const { data, error } = await client.functions.invoke('helpeat-ai/photo', {
         body: { images: body.images, language: body.language }, timeout: 40_000,

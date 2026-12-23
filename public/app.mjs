@@ -40,6 +40,7 @@ let startupPreferences
 let journalHeadRequest
 let recentMealsRequest
 let recentMealsView
+let streetFoodQualityRequest
 const slotIcons = { breakfast: 'sun', lunch: 'sun', dinner: 'moon' }
 const journalIcons = { ...slotIcons, lunch: 'cloche' }
 const pages = { today: 'navToday', outing: 'navOuting', journal: 'navJournal', account: 'navAccount' }
@@ -522,7 +523,62 @@ function restaurantIssues(place) {
     + place.issues.map(issue => '<li>' + esc(name(issue)) + '</li>').join('') + '</ul></details>' : ''
 }
 
-function restaurantCard(place, isGroup = false) {
+function streetFoodQualitySlot(place) {
+  return realClient && !mapValidation && place.venueType === 'street_food'
+    ? '<div class="street-food-quality" data-street-food-quality="' + esc(place.id) + '" hidden></div>' : ''
+}
+
+function streetFoodQualityPanel(report) {
+  if (!among(report?.language, ['fr', 'vi']) || typeof report.summary !== 'string' || !report.summary.trim()) return ''
+  const format = new Intl.NumberFormat(lang(), { maximumFractionDigits: 2 })
+  const count = value => Number.isSafeInteger(value) && value >= 0
+  const counts = [['qualityReportPositive', report.positive], ['qualityReportNegative', report.negative]]
+    .filter(([, value]) => count(value))
+  const coverage = count(report.mentioned) && count(report.analysed)
+    && report.analysed > 0 && report.mentioned <= report.analysed
+  const google = Number.isFinite(report.googleAverage) && report.googleAverage >= 0 && report.googleAverage <= 5
+    && count(report.googleCount) && report.googleCount > 0
+  const date = typeof report.generatedAt === 'string' ? new Date(report.generatedAt) : null
+  return '<section aria-labelledby="street-food-quality-title">'
+    + '<h3 id="street-food-quality-title">' + t('qualityReportTitle') + '</h3>'
+    + '<small>HOME Reviews' + (date && Number.isFinite(+date)
+      ? ' · ' + esc(new Intl.DateTimeFormat(lang(), { dateStyle: 'medium', timeZone: 'Asia/Ho_Chi_Minh' }).format(date)) : '') + '</small>'
+    + (google ? '<p class="street-food-quality-score"><strong>' + esc(format.format(report.googleAverage))
+      + '</strong> / 5</p><small>' + esc(format.format(report.googleCount)) + ' ' + t('qualityReportGoogle') + '</small>' : '')
+    + (counts.length ? '<dl>' + counts.map(([label, value]) => '<div><dt>' + t(label) + '</dt><dd>'
+      + esc(format.format(value)) + '</dd></div>').join('') + '</dl>' : '')
+    + (coverage ? '<small>' + t('qualityReportCoverage') + ' · ' + esc(format.format(report.mentioned)) + ' / '
+      + esc(format.format(report.analysed)) + ' · '
+      + esc(new Intl.NumberFormat(lang(), { style: 'percent' }).format(report.mentioned / report.analysed)) + '</small>' : '')
+    + (counts.length || coverage ? '<small>' + t('qualityReportMethod') + '</small>' : '')
+    + (report.language !== state.locale ? '<small>' + t('qualityReportOtherLanguage') + '</small>' : '')
+    + '<p class="street-food-quality-summary" lang="' + report.language + '">' + esc(report.summary) + '</p></section>'
+}
+
+function renderStreetFoodQuality() {
+  const slot = main.querySelector('[data-street-food-quality]')
+  if (!slot) {
+    streetFoodQualityRequest = null
+    return
+  }
+  const id = slot.dataset.streetFoodQuality
+  const locale = state.locale
+  const key = JSON.stringify([state.session.account.id, id, locale])
+  if (streetFoodQualityRequest?.key !== key) {
+    streetFoodQualityRequest = { key, promise: api('street-food-quality', 'GET', { id, locale }).catch(() => null) }
+  }
+  const request = streetFoodQualityRequest
+  void request.promise.then(report => {
+    if (!slot.isConnected || request !== streetFoodQualityRequest) return
+    const panel = streetFoodQualityPanel(report)
+    if (panel) {
+      slot.innerHTML = panel
+      slot.hidden = false
+    }
+  })
+}
+
+function restaurantCard(place, isGroup = false, detail = false) {
   const distance = place.distanceKm == null ? '' : new Intl.NumberFormat(lang(), {
     style: 'unit', unit: 'kilometer', maximumFractionDigits: 1,
   }).format(place.distanceKm)
@@ -547,7 +603,8 @@ function restaurantCard(place, isGroup = false) {
       + (place.capacity == null ? '<p>' + t('capacityUnknown') + '</p>' : '<p>' + t('capacity') + ' · ' + esc(place.capacity) + '</p>')
       + '<details><summary>' + t('menu') + '</summary><ul>'
       + place.menu.map(item => '<li>' + esc(name(item)) + '</li>').join('') + '</ul></details>' : '')
-    + restaurantIssues(place) + (place.maps ? restaurantDirections(place.maps) : '') + '</article>'
+    + restaurantIssues(place) + (detail ? streetFoodQualitySlot(place) : '')
+    + (place.maps ? restaurantDirections(place.maps) : '') + '</article>'
 }
 
 function dishDetailRestaurant(place) {
@@ -570,7 +627,7 @@ function dishDetailRestaurant(place) {
       : realMode && place.mealSlotsKnown === false ? row('clock', t('serviceUnknown')) : '')
     + (place.price == null ? '' : row('wallet', priceRange(place))) + '</div>'
     + (place.specialtySource === 'restaurant_name' ? '<small>' + t('namedSpecialtyAvailability') + '</small>' : '')
-    + restaurantIssues(place) + '</div></section>'
+    + restaurantIssues(place) + '</div>' + streetFoodQualitySlot(place) + '</section>'
 }
 
 function dishContext(id) {
@@ -666,7 +723,7 @@ function journalRestaurants() {
     button('journal-address-retry', t('retry'), 'redo'))
   const { restaurant, restaurants } = journalCatalogue(catalogue.restaurants,
     state.preferences.zone, state.coordinates)(selected.dish)
-  if (selected.dish.restaurantId) return title + (restaurant ? restaurantCard(restaurant)
+  if (selected.dish.restaurantId) return title + (restaurant ? restaurantCard(restaurant, false, true)
     : empty('pin', t('journalVenueUnavailable'), ''))
   const hasArea = state.preferences.zone || state.coordinates
   return title + (restaurants.length ? restaurants.map(place => restaurantCard(place)).join('')
@@ -1291,6 +1348,7 @@ function render() {
   if (!state.session) return
   renderChrome()
   if (!signedIn()) {
+    streetFoodQualityRequest = null
     main.innerHTML = signIn()
     if (dailyMapEnabled) dailyMapView?.suspend()
     outingMapView?.suspend()
@@ -1304,6 +1362,7 @@ function render() {
     ? '<section class="panel form-panel" role="status"><p>' + t('preferencesUnavailable') + '</p>'
       + button('retry-preferences', t('retry')) + '</section>' : ''
   main.innerHTML = preferencesNotice + page
+  renderStreetFoodQuality()
   renderRecentMeals()
   if (dailyMapEnabled) renderDailyMap()
   if (outingMapEnabled) renderOutingMap()
