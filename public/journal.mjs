@@ -40,13 +40,12 @@ export function journalCatalogue(restaurants, zone, coordinates) {
     const ownOffer = offers.find(offer => offer.place === primary)
     const listed = offers.filter(offer => offer.dish.source !== 'restaurant_name')
     const nearby = listed.filter(offer => area.has(offer.place.id))
-    // For an addressless entry, prefer an image of the dish itself. Use
-    // another address's specialty illustration only when its image is unique.
-    const ordered = [...nearby, ...listed]
-    const dishImages = ordered.map(offer => offer.dish.image).filter(Boolean)
-    const mainImages = [...new Set(ordered.map(offer => offer.place.mainDishImage).filter(Boolean))]
+    const imageOffers = primary ? [ownOffer].filter(Boolean) : [...nearby, ...listed]
+    const dishImages = imageOffers.flatMap(({ dish }) => dishIllustrations(dish).map(({ url }) => url))
+    // For an addressless entry, keep a specialty image as a fallback when it is unique.
+    const mainImages = [...new Set(imageOffers.map(offer => offer.place.mainDishImage).filter(Boolean))]
     const images = [...new Set((primary
-      ? [ownOffer && primary.mainDishImage, ownOffer?.dish.image]
+      ? [ownOffer && primary.mainDishImage, ...dishImages]
       : dishImages.length ? dishImages : [mainImages.length === 1 && mainImages[0]])
       .filter(Boolean))]
     return {

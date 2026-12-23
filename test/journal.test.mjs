@@ -29,6 +29,24 @@ test('journal preserves the image for a known venue and only lists documented di
   assert.deepEqual(lookup({ name: 'Món tự ghi', restaurantId: 'old-venue' }).images, [])
 })
 
+test('journal uses published preparation images for recorded offers and older name-only entries', () => {
+  const beef = { ...dish('beef-banh-mi', 'Bánh mì bò Mỹ - USDA', ''),
+    imageReference: { id: 'charcoal-beef', imageUrl: image('charcoal-beef') } }
+  const egg = { ...dish('egg-banh-mi', 'Banh mi pate & fried egg', ''),
+    imageReference: { id: 'egg-and-pate', imageUrl: image('egg-and-pate') } }
+  const withOwnImage = { ...beef, image: image('own-beef') }
+  const lookup = journalCatalogue([
+    venue('my-banh-mi', 'Nha Trang', '', [beef]),
+    venue('hoi-an-1996', 'Nha Trang', '', [egg]),
+    venue('other', 'Nha Trang', '', [withOwnImage]),
+  ], 'Nha Trang')
+
+  assert.deepEqual(lookup({ id: beef.id, name: beef.name.vi, restaurantId: 'my-banh-mi' }).images, [image('charcoal-beef')])
+  assert.deepEqual(lookup({ name: egg.name.vi, restaurantId: 'hoi-an-1996' }).images, [image('egg-and-pate')])
+  assert.deepEqual(lookup({ name: egg.name.vi }).images, [image('egg-and-pate')])
+  assert.deepEqual(lookup({ id: beef.id, name: beef.name.vi, restaurantId: 'other' }).images, [image('own-beef'), image('charcoal-beef')])
+})
+
 test('recent dishes follow meal chronology, exclude plans and stop at the ten latest consumed dishes', () => {
   const meal = (date, slot, names, status = 'confirmed') => ({
     date, meal: slot, status, dishes: names.map(name => ({ name })),
