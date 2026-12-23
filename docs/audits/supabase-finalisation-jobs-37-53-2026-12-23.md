@@ -1,0 +1,48 @@
+# Supabase · Finalisation des jobs 37 et 53
+
+**23 décembre 2026, heure du Vietnam.** Les deux diagnostics et le pilote de 48 heures sont préparés hors production. Les 19 contrôles ciblés passent sur PostgreSQL 17.12 local. La production a été consultée en lecture seule. Les jobs 37, 53 et 56 restent à six minutes. [Rapport de départ](https://github.com/ngpcao-spec/helpeat/blob/b278ea892cbf30b9689ab17a6bd979480661dd71/docs/audits/supabase-qualification-jobs-37-53-2026-12-23.md) · [Résultats et mesures brutes](supabase-finalisation-jobs-37-53/preuves.json)
+
+## Job 37 · Traçabilité et pilote
+
+La mise en file est horodatée lors de la création de l’entrée. Les signaux regroupés gardent cet horodatage tant que l’entrée reste en attente. Les entrées qui existaient déjà au moment de l’installation gardent une heure inconnue. Une tentative trace la prise en charge après validation de la réservation. Le message de clôture est émis après validation du traitement. Il indique l’issue, l’heure de résolution et la durée depuis la mise en file en cas de succès, ainsi que le nombre de sources réellement retirées pendant la transaction. Une tentative interrompue peut être identifiée par une prise en charge sans clôture. La reprise garde la même heure de mise en file.
+
+Le journal contient l’identifiant interne de l’établissement, un identifiant de tentative, des heures, des compteurs et un résultat. Il n’ajoute ni texte ni identifiant d’avis, ni contenu de rapport. Le consommateur garde ses 17 déclencheurs de capture, sa cadence de six minutes et ses transactions de réparation courtes. Une file vide ne produit aucun nouveau message. La taille du lot existante borne les nouvelles traces à 40 messages par passage. La rétention des journaux PostgreSQL sur le plan Pro est de sept jours. Aucun export permanent ni nouvelle table de journal. [SQL de traçabilité](supabase-finalisation-jobs-37-53/job37-tracabilite.sql) · [Rétention des journaux Supabase](https://supabase.com/docs/guides/observability/logs)
+
+**Rejeux isolés.** Le premier cas a horodaté la résolution d’une réparation en 954,935 ms, attente incluse. Le cas de source obsolète a conservé la source pendant un bail. Après réception simulée, il a conservé le reçu, retiré exactement une ancienne source et gardé la nouvelle. Une transaction interrompue au délai existant a laissé l’événement en file. Le journal a relié la reprise à sa mise en file sans déclarer la tentative interrompue résolue. Ces délais sont ceux du scénario synthétique.
+
+**Pilote préparable à 03 h 20.** L’activation est une action séparée, sous garde des commandes Cron et des versions qualifiées. Elle programme uniquement le job 37 à `20 20 * * *` GMT, conserve le 56 toutes les six minutes et enregistre une échéance à 48 heures. Un Cron temporaire sans appel externe vérifie la santé toutes les six minutes, au créneau `5-59/6 * * * *`. Le retour à six minutes et le retrait du superviseur sont atomiques. Le superviseur déclenche aussi le retour si le balayage échoue, si le job 56 est indisponible, si un état dépasse 150 avis ou si une réparation a plus de 24 minutes et reste due depuis plus de 12 minutes. Un arrêt manuel prend le même chemin. En fonctionnement normal du Cron, le retour a lieu lors du premier contrôle disponible à l’échéance, avec un délai de planification inférieur ou égal à six minutes. Les tests ont exécuté les commandes stockées dans un ordonnanceur simulé, avec une horloge accélérée. Le déclenchement par le service Cron hébergé et les délais naturels du nouveau pilote restent à observer. [Superviseur](supabase-finalisation-jobs-37-53/job37-pilote-48h.sql) · [Activation gardée](supabase-finalisation-jobs-37-53/job37-activer-pilote.sql) · [Arrêt manuel](supabase-finalisation-jobs-37-53/job37-arreter-pilote.sql) · [Retrait de la traçabilité](supabase-finalisation-jobs-37-53/job37-retirer-tracabilite.sql) · [Supabase Cron](https://supabase.com/docs/guides/cron)
+
+## Job 53 · Trois requêtes répétées
+
+Le registre conserve trois paires d’empreintes de requête identiques, pour six tâches et six empreintes de reçu distinctes, dans la même organisation et le même établissement. Le rapprochement des demandes a retrouvé deux rapports manuels vietnamiens, liés explicitement par `restart_of`. Les détails des six tâches ont été supprimés selon leur cycle de vie. Le registre des tentatives ne conserve pas leur identifiant de rapport. La chronologie, le même périmètre et la filiation des rapports expliquent les répétitions sans permettre de réattribuer chaque reçu par identifiant de lot.
+
+| Événement réel du 22 décembre | Constat |
+| --- | --- |
+| Première tentative, 21 h 21 | Partage JEV actif. Trois requêtes réservées entre 21 h 21 min 59 s et 21 h 22 min 46 s. Arrêt à 21 h 24 min 43 s sur `JEV_BATCH_CLAIM_FAILED`. Nettoyage de la tentative enregistré à 21 h 24 min 52 s. |
+| Nouvelle tentative, 22 h 35 | Relance manuelle de la première tentative. Les trois mêmes empreintes ont été réservées entre 22 h 35 min 15 s et 22 h 35 min 23 s. Rapport publié à 22 h 36 min 17 s. |
+
+Le garde actif `pin_shared_jev_request` désactive le partage sur une relance qui accepte la possibilité d’une nouvelle charge. Cette relance manuelle était une nouvelle demande légitime. Elle a suivi un chemin qui n’utilise pas la déduplication entre consommateurs. Les deux tentatives ne se chevauchent pas. Les éléments disponibles ne montrent ni concurrence de consommateurs dans ce cas ni défaut démontré du job 53. Le registre indique **61 193 tokens entrants et 31 873 sortants** pour les trois secondes occurrences. Aucun identifiant de requête du fournisseur n’est présent sur les six tâches. Une double facturation reste **non vérifiée**. Les journaux confirment l’erreur de prise en charge de la première tentative sans attribuer son déclenchement au nettoyage JEV.
+
+**Rejeux isolés.** Un lot expiré est resté en place pendant son bail actif. À la fin du bail et après réception simulée, le nettoyage du lot sans autre consommateur a archivé le reçu au registre. Son résultat brut a suivi la purge du lot. Dans le cas avec un autre consommateur valide, le lot est resté protégé. Le second consommateur a attendu la même réservation puis a lu le même résultat et reçu, sans réservation supplémentaire. Le nettoyage physique n’a déclenché aucun appel. La cadence quotidienne et l’accumulation sur 24 heures restent hors de cette recette.
+
+Le candidat de diagnostic JEV trace la décision d’allocation, la réservation, le reçu, la présence du partage et la filiation d’une relance dans les chemins normaux. L’identifiant fournisseur n’est consigné que lorsqu’il est déjà disponible dans la réponse enregistrée. Les traces de tâche signalent une transition SQL et se rapprochent du registre pour établir sa validation. Le diagnostic conserve les mêmes résultats, n’ajoute aucune relance et ne change aucun critère d’expiration. Le job 53 reste toutes les six minutes. [Diagnostic JEV](supabase-finalisation-jobs-37-53/job53-tracabilite.sql) · [Retrait du diagnostic](supabase-finalisation-jobs-37-53/job53-retirer-tracabilite.sql)
+
+## Coût de l’instrumentation
+
+Mesures locales sur 12 paires alternées par scénario, avec le même jeu synthétique. Les temps couvrent les opérations PostgreSQL sur la connexion locale. Le WAL correspond au delta local pendant le scénario. Les mesures n’incluent pas l’enveloppe d’ingestion des journaux hébergés.
+
+| Scénario | Temps médian sans trace | Avec trace | Écart | WAL médian sans / avec |
+| --- | ---: | ---: | ---: | ---: |
+| Mise en file et réparation d’un corpus | 43,174 ms | 44,983 ms | +1,809 ms | 952 / 960 octets |
+| Allocation JEV déjà liée, réservation et reçu | 36,445 ms | 37,294 ms | +0,849 ms | 440 / 440 octets |
+| Superviseur sain, sans changement | Sans objet | 18,673 ms | Sans objet | 0 octet sur 12 passages |
+
+Un second passage local du job 37 a confirmé le retrait de la traçabilité et a mesuré +0,610 ms par réparation et 11,255 ms par contrôle sain. La variation entre les séries est mesurée sur le poste de recette. Sur les exemples vérifiés, les messages de réparation représentent **296 à 360 octets** de JSON utile par événement de trace. Un cas JEV avec une allocation et deux transitions a ajouté **1 517 octets**. Le coût réel de l’ingestion Supabase et celui du superviseur sur Nano restent à mesurer sur le pilote. Le superviseur a une seule ligne d’état et les contrôles sains n’écrivent aucune ligne. Aucun nouveau service, abonnement ou appel IA. [Mesures détaillées](supabase-finalisation-jobs-37-53/preuves.json) · [Mesure de l’ingestion des journaux Supabase](https://supabase.com/docs/guides/platform/manage-your-usage/logs-ingest)
+
+## Production avant la prochaine préparation Helpeat
+
+Au relevé du 23 décembre à 09 h 42, les horaires et les empreintes des jobs 37, 53, 56 et 59 sont identiques au départ. Les 17 déclencheurs de capture sont présents et le superviseur du pilote est absent. Le job 59 garde ses lots de huit et sa fenêtre de 00 h 00 à 06 h 00. Le catalogue actif est toujours `5bcb0eea-e1a4-4806-9d9e-c71b7aef7daa`, avec 114 changements détectés en attente et aucun brouillon au relevé. Daily, HOME AI, Helpeat-Test et la taille Nano sont restés hors des opérations de cette intervention.
+
+- **OK local** pour la traçabilité, le retrait de source, les reprises, les protections JEV ciblées et le retour du pilote.
+- **OK en production** pour la filiation de la relance manuelle et la stabilité des horaires et de la publication Helpeat.
+- **Non vérifié** pour la facturation fournisseur, les mesures de traces sur Nano et le premier passage du superviseur dans le Cron hébergé.

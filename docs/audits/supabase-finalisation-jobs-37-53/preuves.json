@@ -1,0 +1,396 @@
+{
+  "date": "2026-12-23",
+  "time_zone": "Asia/Ho_Chi_Minh",
+  "production": {
+    "access": "read-only",
+    "verified_at": "2026-12-23 02:42:43.237516+00",
+    "jobs": [
+      {
+        "id": 37,
+        "hash": "070617921de0ce0586b83929dcf43914",
+        "active": true,
+        "schedule": "3-59/6 * * * *"
+      },
+      {
+        "id": 53,
+        "hash": "e3996aa2a60869fe298679b430f86e37",
+        "active": true,
+        "schedule": "2-59/6 * * * *"
+      },
+      {
+        "id": 56,
+        "hash": "1a7e2c5a7e373ebeb202a49080814f0d",
+        "active": true,
+        "schedule": "4-59/6 * * * *"
+      },
+      {
+        "id": 59,
+        "hash": "ebcb8058d74883d4dc98687f67cb3273",
+        "active": true,
+        "schedule": "* 17-22 * * *"
+      }
+    ],
+    "pilot_watchdogs": 0,
+    "capture_triggers": 17,
+    "storage": {
+      "active_publication": "5bcb0eea-e1a4-4806-9d9e-c71b7aef7daa",
+      "pending_changes_detected": 114,
+      "coordinator": {
+        "batch": 8,
+        "draft": null,
+        "enabled": true,
+        "admissions": 108
+      }
+    },
+    "jev_duplicate_investigation": {
+      "repeated_request_fingerprints": 3,
+      "records": 6,
+      "provider_ids": 0,
+      "first_manual_attempt_started": "2026-12-22T21:21:05.616836+07:00",
+      "first_manual_attempt_ended": "2026-12-22T21:24:43.769945+07:00",
+      "first_status": "JEV_BATCH_CLAIM_FAILED",
+      "second_manual_attempt_started": "2026-12-22T22:35:04.133583+07:00",
+      "second_manual_attempt_published": "2026-12-22T22:36:17.953706+07:00",
+      "second_restarts_first": true,
+      "sharing_enabled_first": true,
+      "sharing_enabled_second": false,
+      "repeated_input_tokens": 61193,
+      "repeated_output_tokens": 31873,
+      "live_tasks_remaining": 0,
+      "billing_verified": false
+    }
+  },
+  "isolated": {
+    "database": "17.12 local",
+    "synthetic_data": true,
+    "scheduler": "clock and cron SQL stubs",
+    "notifications_or_provider_calls": 0,
+    "job37": {
+      "checks": [
+        "Sortie à vide sans nouvelle trace",
+        "Horodatages corrélés et mise en file préservée malgré le regroupement",
+        "Source obsolète reportée pendant le bail, retirée et tracée après reçu",
+        "Pas de prise en charge fictive si verrou métier déjà détenu",
+        "Interruption sans faux succès et corrélation de la reprise",
+        "Retour à 48 heures et désinscription du superviseur",
+        "Retour sur file en retard avec événement préservé",
+        "Retour après deux échecs du job 56",
+        "Retour après échec du balayage quotidien",
+        "Retour sur dépassement de la limite de rétention dans un état",
+        "Arrêt manuel et retrait de la trace avec file préservée et définitions restaurées"
+      ],
+      "candidate_hashes": {
+        "tick": "15fb0d825898270c309dddd09d2b4027",
+        "retire": "911d1bc625f01bbf24214810099c5ec5"
+      },
+      "payload_bytes": [
+        296,
+        357,
+        298,
+        326,
+        298,
+        359,
+        298,
+        298,
+        360
+      ],
+      "normal_repair": {
+        "duration_ms": 954.935,
+        "result": "resolved"
+      },
+      "source_retirement": {
+        "duration_ms": 995.229,
+        "result": "resolved",
+        "retired": 1
+      },
+      "measurements": {
+        "pairs": 12,
+        "control_ms": 43.174,
+        "traced_ms": 44.983,
+        "control_wal": 952,
+        "traced_wal": 960,
+        "watchdog_ms": 18.673,
+        "watchdog_wal": 0,
+        "samples": {
+          "control": [
+            {
+              "ms": 45.651,
+              "wal": 952
+            },
+            {
+              "ms": 45.675,
+              "wal": 952
+            },
+            {
+              "ms": 50.916,
+              "wal": 952
+            },
+            {
+              "ms": 38.707,
+              "wal": 952
+            },
+            {
+              "ms": 41.817,
+              "wal": 952
+            },
+            {
+              "ms": 46.503,
+              "wal": 952
+            },
+            {
+              "ms": 47.883,
+              "wal": 952
+            },
+            {
+              "ms": 40.467,
+              "wal": 952
+            },
+            {
+              "ms": 35.378,
+              "wal": 1432
+            },
+            {
+              "ms": 43.697,
+              "wal": 1432
+            },
+            {
+              "ms": 42.651,
+              "wal": 952
+            },
+            {
+              "ms": 42.481,
+              "wal": 952
+            }
+          ],
+          "traced": [
+            {
+              "ms": 42.262,
+              "wal": 960
+            },
+            {
+              "ms": 43.104,
+              "wal": 960
+            },
+            {
+              "ms": 46.304,
+              "wal": 960
+            },
+            {
+              "ms": 39.277,
+              "wal": 960
+            },
+            {
+              "ms": 45.058,
+              "wal": 960
+            },
+            {
+              "ms": 44.908,
+              "wal": 960
+            },
+            {
+              "ms": 52.204,
+              "wal": 984
+            },
+            {
+              "ms": 38.385,
+              "wal": 1016
+            },
+            {
+              "ms": 41.163,
+              "wal": 1576
+            },
+            {
+              "ms": 56.574,
+              "wal": 1384
+            },
+            {
+              "ms": 48.105,
+              "wal": 960
+            },
+            {
+              "ms": 50.131,
+              "wal": 960
+            }
+          ]
+        },
+        "guardSamples": [
+          {
+            "ms": 28.031,
+            "wal": 0
+          },
+          {
+            "ms": 74.015,
+            "wal": 0
+          },
+          {
+            "ms": 23.114,
+            "wal": 0
+          },
+          {
+            "ms": 18.081,
+            "wal": 0
+          },
+          {
+            "ms": 17.383,
+            "wal": 0
+          },
+          {
+            "ms": 16.567,
+            "wal": 0
+          },
+          {
+            "ms": 16.732,
+            "wal": 0
+          },
+          {
+            "ms": 16.151,
+            "wal": 0
+          },
+          {
+            "ms": 19.265,
+            "wal": 0
+          },
+          {
+            "ms": 16.457,
+            "wal": 0
+          },
+          {
+            "ms": 22.091,
+            "wal": 0
+          },
+          {
+            "ms": 30.881,
+            "wal": 0
+          }
+        ]
+      }
+    },
+    "job53": {
+      "checks": [
+        "Lot expiré protégé par son seul bail actif",
+        "Reçu tardif archivé à la purge du lot sans consommateur actif, sans relance",
+        "Deuxième consommateur compatible en attente de la même réservation",
+        "Réutilisation réelle dans le rejeu et protection du lot expiré par le consommateur tiers",
+        "Décision de réutilisation tracée, résultat public identique",
+        "Tentative et reçu recoupés via empreinte, run et tentative manuelle d’origine",
+        "Instrumentation privée, cadence et commande du job 53 intactes",
+        "Désinstallation du diagnostic et réemploi toujours disponible"
+      ],
+      "candidate_hash": "6238968c87084075f39d3c920fa96db5",
+      "payload_bytes": [
+        237,
+        602,
+        678
+      ],
+      "measurements": {
+        "pairs": 12,
+        "control_ms": 36.445,
+        "traced_ms": 37.293,
+        "control_wal": 440,
+        "traced_wal": 440,
+        "samples": {
+          "control": [
+            {
+              "ms": 26.047,
+              "wal": 1144
+            },
+            {
+              "ms": 29.696,
+              "wal": 440
+            },
+            {
+              "ms": 31.757,
+              "wal": 464
+            },
+            {
+              "ms": 24.045,
+              "wal": 568
+            },
+            {
+              "ms": 54.938,
+              "wal": 440
+            },
+            {
+              "ms": 63.036,
+              "wal": 440
+            },
+            {
+              "ms": 52.683,
+              "wal": 2664
+            },
+            {
+              "ms": 47.671,
+              "wal": 440
+            },
+            {
+              "ms": 41.133,
+              "wal": 440
+            },
+            {
+              "ms": 43.652,
+              "wal": 440
+            },
+            {
+              "ms": 26.337,
+              "wal": 440
+            },
+            {
+              "ms": 26.939,
+              "wal": 440
+            }
+          ],
+          "traced": [
+            {
+              "ms": 23.095,
+              "wal": 1208
+            },
+            {
+              "ms": 39.11,
+              "wal": 440
+            },
+            {
+              "ms": 33.518,
+              "wal": 440
+            },
+            {
+              "ms": 35.477,
+              "wal": 440
+            },
+            {
+              "ms": 40.214,
+              "wal": 440
+            },
+            {
+              "ms": 76.628,
+              "wal": 440
+            },
+            {
+              "ms": 55.025,
+              "wal": 584
+            },
+            {
+              "ms": 53.737,
+              "wal": 440
+            },
+            {
+              "ms": 41.406,
+              "wal": 536
+            },
+            {
+              "ms": 31.098,
+              "wal": 440
+            },
+            {
+              "ms": 27.413,
+              "wal": 440
+            },
+            {
+              "ms": 28.033,
+              "wal": 440
+            }
+          ]
+        }
+      }
+    }
+  }
+}
