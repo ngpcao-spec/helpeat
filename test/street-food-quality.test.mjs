@@ -78,7 +78,7 @@ before(async () => {
     if (i !== 6) await db.query('insert into public.current_report_publications values ($1, $2, $3, $4, $5)',
       [venue(i), i === 5 ? otherOrg : org, 'vi', '2026-07-22T13:22:06Z', publication])
   }
-  const migration = new URL('../supabase/migrations/20261223034545_helpeat_street_food_quality.sql', import.meta.url)
+  const migration = new URL('../supabase/migrations/20261223040354_helpeat_street_food_quality.sql', import.meta.url)
   await db.exec(await readFile(migration, 'utf8'))
 })
 
