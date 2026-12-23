@@ -854,7 +854,7 @@ function outingMapCard(place, _dish, coordinates) {
 
 const outingMapView = outingMapEnabled ? mapOutlet('[data-outing-map]', {
   name: value => value, photos: ({ restaurant }) => restaurant.photo ? [restaurant.photo] : [],
-  card: outingMapCard, listAction: 'outing-list', selectMessage: 'outingMapSelect', keepSelection: false, stackPins: true,
+  card: outingMapCard, listAction: 'outing-list', selectMessage: 'outingMapSelect', keepSelection: false,
 }, renderOutingMap) : null
 
 function renderOutingMap() {

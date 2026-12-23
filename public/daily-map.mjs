@@ -8,7 +8,7 @@ const lngLat = ({ lng, lat }) => [lng, lat]
 const samePosition = (a, b) => a?.lat === b?.lat && a?.lng === b?.lng
 
 export function createRestaurantMap({ t, name, icon, photos, card, onCard, locate, listAction,
-  selectMessage = 'dailyMapSelect', keepSelection = true, stackPins = false }) {
+  selectMessage = 'dailyMapSelect', keepSelection = true }) {
   setWorkerUrl(workerUrl)
   const root = document.createElement('div')
   root.className = 'daily-map'
@@ -77,44 +77,11 @@ export function createRestaurantMap({ t, name, icon, photos, card, onCard, locat
     userMarker?.getElement().setAttribute('aria-label', t('dailyMapUser'))
   }
 
-  function spacePins() {
-    if (!stackPins || !root.isConnected || !pins.size) return
-    const occupied = []
-    const reserve = pins.values().next().value.button.offsetWidth + 4
-    const margin = reserve / 2
-    const width = canvas.clientWidth
-    const rows = [0, -reserve, -2 * reserve, -3 * reserve]
-    for (const { group, element } of pins.values()) {
-      const { x, y } = map.project(lngLat(group.restaurant.mapPosition))
-      let shift = 0
-      let rise = 0
-      for (const rowOffset of rows) {
-        if (rowOffset && y + rowOffset < reserve + 10) continue
-        const row = occupied.filter(point => Math.abs(y + rowOffset - point.y) < reserve)
-        const offsets = [0, ...row.flatMap(point => [
-          Math.floor(point.x - x - reserve), Math.ceil(point.x - x + reserve),
-        ])].sort((a, b) => Math.abs(a) - Math.abs(b))
-        const available = offsets.find(offset => x + offset >= margin && x + offset <= width - margin
-          && row.every(point => Math.abs(x + offset - point.x) >= reserve))
-        if (available === undefined) continue
-        shift = available
-        rise = rowOffset
-        break
-      }
-      occupied.push({ x: x + shift, y: y + rise })
-      element.style.setProperty('--pin-shift', shift + 'px')
-      element.style.setProperty('--pin-rise', rise + 'px')
-      element.style.setProperty('--pin-stem', Math.hypot(10 - rise, shift) + 'px')
-      element.style.setProperty('--pin-angle', Math.atan2(shift, 10 - rise) + 'rad')
-    }
-  }
-
   function fit() {
     const bounds = new LngLatBounds()
     for (const { restaurant } of places) bounds.extend(lngLat(restaurant.mapPosition))
     map.stop()
     map.fitBounds(bounds, { padding: { top: 82, right: 49, bottom: 38, left: 36 }, maxZoom: 16, duration: 0 })
-    spacePins()
   }
 
   function renderCard() {
@@ -232,10 +199,8 @@ export function createRestaurantMap({ t, name, icon, photos, card, onCard, locat
         || !current.queryRenderedFeatures().some(feature => feature.source === 'openmaptiles')) return
       clearTimeout(timer)
       setStage('ready')
-      spacePins()
     })
     current.addControl(new NavigationControl({ showCompass: false }), 'top-right')
-    for (const event of ['zoom', 'moveend', 'resize']) current.on(event, spacePins)
     addPins()
     fit()
     showUser()

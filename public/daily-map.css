@@ -79,10 +79,9 @@
 .daily-map-pin::before {
   bottom: 2px;
   width: 2px;
-  height: var(--pin-stem, 10px);
+  height: 10px;
   background: var(--accent);
-  transform: translateX(-50%) rotate(var(--pin-angle, 0rad));
-  transform-origin: bottom;
+  transform: translateX(-50%);
 }
 .daily-map-pin::after {
   bottom: -2px;
@@ -106,7 +105,6 @@
   background: #30261c;
   color: var(--ink);
   font-weight: 750;
-  transform: translate(var(--pin-shift, 0), var(--pin-rise, 0));
   box-shadow: 0 2px 8px #0008;
   pointer-events: auto;
 }
