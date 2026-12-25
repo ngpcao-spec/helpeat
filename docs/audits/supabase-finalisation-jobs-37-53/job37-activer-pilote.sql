@@ -1,4 +1,4 @@
--- Action distincte à exécuter après recette et validation.
+-- Action distincte à exécuter après application du correctif, recette et validation.
 begin;
 set local lock_timeout='500ms';
 set local statement_timeout='5s';
@@ -11,6 +11,13 @@ begin
   if not pg_try_advisory_xact_lock(hashtextextended('home.review_corpus_daily_pilot',0)) then
     raise exception 'Une activation est déjà en cours';
   end if;
+  select j.jobid into watcher
+  from cron.job j join private.review_corpus_daily_pilot p on p.watchdog_id=j.jobid
+  where p.id and p.stopped_at is not null
+    and j.jobname='home-reviews-corpus-daily-pilot-watch-v1' and j.username=current_user
+    and not j.active and j.schedule='5-59/6 * * * *'
+    and j.command='select private.watch_review_corpus_daily_pilot()';
+
   if current_setting('cron.timezone',true) is distinct from 'GMT'
      or not exists (
        select 1 from cron.job where jobid=37 and active and username=current_user
@@ -35,14 +42,19 @@ begin
      ) or exists (select 1 from public.review_corpus_states where retained_count>150)
      or exists (select 1 from private.review_corpus_repair_queue)
      or exists (select 1 from private.review_corpus_daily_pilot where stopped_at is null)
-     or exists (select 1 from cron.job where jobname='home-reviews-corpus-daily-pilot-watch-v1') then
+     or exists (select 1 from cron.job where jobname='home-reviews-corpus-daily-pilot-watch-v1'
+       and jobid is distinct from watcher) then
     raise exception 'Le corpus, la file ou le superviseur ne sont pas prêts';
   end if;
 
   started := clock_timestamp();
-  watcher := cron.schedule('home-reviews-corpus-daily-pilot-watch-v1','5-59/6 * * * *',
-    'select private.watch_review_corpus_daily_pilot()');
-  if watcher is null then raise exception 'Impossible de programmer le retour automatique'; end if;
+  if watcher is null then
+    watcher := cron.schedule('home-reviews-corpus-daily-pilot-watch-v1','5-59/6 * * * *',
+      'select private.watch_review_corpus_daily_pilot()');
+    if watcher is null then raise exception 'Impossible de programmer le retour automatique'; end if;
+  else
+    perform cron.alter_job(watcher, active => true);
+  end if;
   insert into private.review_corpus_daily_pilot(id,started_at,expires_at,watchdog_id)
   values(true,started,started+interval '48 hours',watcher)
   on conflict(id) do update set started_at=excluded.started_at,expires_at=excluded.expires_at,

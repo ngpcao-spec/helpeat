@@ -1,0 +1,19 @@
+name: Validate Job 37 supervisor
+
+on:
+  push:
+    branches: [codex/job37-superviseur-api-cron-20261225]
+
+permissions:
+  contents: read
+
+jobs:
+  pg-cron:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Exercise rollback in disposable Supabase PostgreSQL
+        run: bash test/job37-supervisor/run.sh
