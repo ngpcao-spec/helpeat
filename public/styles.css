@@ -331,9 +331,6 @@ main:has(.dish-detail) { padding-top: .8rem; padding-bottom: calc(8rem + env(saf
 .street-food-quality small { display: block; margin-top: .2rem; font-size: .82rem; }
 .street-food-quality-score { margin-top: .45rem; }
 .street-food-quality-score strong { font: 700 1.65rem/1.2 var(--display); color: var(--accent-light); }
-.street-food-quality dl { display: grid; gap: .2rem; margin: .6rem 0 .35rem; }
-.street-food-quality dl div { display: flex; justify-content: space-between; gap: .75rem; font-size: .875rem; }
-.street-food-quality dd { margin: 0; font-weight: 650; color: var(--accent-light); }
 .street-food-quality-summary { margin-top: .65rem; white-space: pre-line; text-align: justify; color: var(--ink); }
 .dish-detail-actions { display: grid; gap: .5rem; padding: .1rem .25rem 0; }
 .dish-detail-actions > .button.primary {

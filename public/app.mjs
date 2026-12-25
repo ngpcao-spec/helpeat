@@ -531,26 +531,15 @@ function streetFoodQualitySlot(place) {
 function streetFoodQualityPanel(report) {
   if (!among(report?.language, ['fr', 'vi']) || typeof report.summary !== 'string' || !report.summary.trim()) return ''
   const format = new Intl.NumberFormat(lang(), { maximumFractionDigits: 2 })
-  const count = value => Number.isSafeInteger(value) && value >= 0
-  const counts = [['qualityReportPositive', report.positive], ['qualityReportNegative', report.negative]]
-    .filter(([, value]) => count(value))
-  const coverage = count(report.mentioned) && count(report.analysed)
-    && report.analysed > 0 && report.mentioned <= report.analysed
   const google = Number.isFinite(report.googleAverage) && report.googleAverage >= 0 && report.googleAverage <= 5
-    && count(report.googleCount) && report.googleCount > 0
+    && Number.isSafeInteger(report.googleCount) && report.googleCount > 0
   const date = typeof report.generatedAt === 'string' ? new Date(report.generatedAt) : null
   return '<section aria-labelledby="street-food-quality-title">'
     + '<h3 id="street-food-quality-title">' + t('qualityReportTitle') + '</h3>'
     + '<small>HOME Reviews' + (date && Number.isFinite(+date)
       ? ' · ' + esc(new Intl.DateTimeFormat(lang(), { dateStyle: 'medium', timeZone: 'Asia/Ho_Chi_Minh' }).format(date)) : '') + '</small>'
     + (google ? '<p class="street-food-quality-score"><strong>' + esc(format.format(report.googleAverage))
-      + '</strong> / 5</p><small>' + esc(format.format(report.googleCount)) + ' ' + t('qualityReportGoogle') + '</small>' : '')
-    + (counts.length ? '<dl>' + counts.map(([label, value]) => '<div><dt>' + t(label) + '</dt><dd>'
-      + esc(format.format(value)) + '</dd></div>').join('') + '</dl>' : '')
-    + (coverage ? '<small>' + t('qualityReportCoverage') + ' · ' + esc(format.format(report.mentioned)) + ' / '
-      + esc(format.format(report.analysed)) + ' · '
-      + esc(new Intl.NumberFormat(lang(), { style: 'percent' }).format(report.mentioned / report.analysed)) + '</small>' : '')
-    + (counts.length || coverage ? '<small>' + t('qualityReportMethod') + '</small>' : '')
+      + '</strong> / 5</p>' : '')
     + (report.language !== state.locale ? '<small>' + t('qualityReportOtherLanguage') + '</small>' : '')
     + '<p class="street-food-quality-summary" lang="' + report.language + '">' + esc(report.summary) + '</p></section>'
 }
