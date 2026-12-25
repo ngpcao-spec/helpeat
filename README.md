@@ -1,10 +1,10 @@
-# Helpeat
+# Ăn Gì Now
 
-Helpeat est une PWA pour le Vietnam. La version de production utilise Supabase Auth et des tables propres à Helpeat dans le projet de HOME Reviews.
+Ăn Gì Now est une PWA pour le Vietnam. La version de production utilise Supabase Auth et des tables propres à l’application dans le projet de HOME Reviews.
 
 ## Démonstration publique
 
-[Ouvrir Helpeat](https://ngpcao-spec.github.io/helpeat/) · [Ouvrir la démonstration](https://ngpcao-spec.github.io/helpeat/?mode=demo) · [Confidentialité](https://ngpcao-spec.github.io/helpeat/privacy.html)
+[Ouvrir Ăn Gì Now](https://ngpcao-spec.github.io/helpeat/) · [Ouvrir la démonstration](https://ngpcao-spec.github.io/helpeat/?mode=demo) · [Confidentialité](https://ngpcao-spec.github.io/helpeat/privacy.html)
 
 La démonstration présente un catalogue fictif et des résultats photo prédéfinis. Ses fiches et prix portent une mention de démonstration. Son journal et ses réglages restent dans le navigateur. Elle fonctionne sans compte et sans connexion à Supabase, OpenAI ou Apify.
 

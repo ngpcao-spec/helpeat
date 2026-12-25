@@ -1,4 +1,5 @@
 const scope = new URL(self.registration.scope)
+const appName = 'Ăn Gì Now'
 const cachePrefix = 'helpeat-shell:' + scope.pathname + ':'
 const release = 'source'
 const assetFiles = ['styles.css', 'app.mjs', 'copy.mjs', 'icons.mjs', 'catalog.mjs', 'time.mjs', 'demo.mjs', 'journal.mjs',
@@ -96,10 +97,11 @@ self.addEventListener('fetch', event => {
 self.addEventListener('push', event => {
   try {
     const data = event.data?.json()
-    if (!data?.body || !/^\d{4}-\d{2}-\d{2}$/.test(data.date)
+    if (typeof data?.body !== 'string' || !data.body || !/^\d{4}-\d{2}-\d{2}$/.test(data.date)
       || !['breakfast', 'lunch', 'dinner'].includes(data.meal)) return
-    event.waitUntil(self.registration.showNotification('HELPEAT', {
-      body: data.body, icon: new URL('icon-192.png', scope).href, badge: new URL('icon-192.png', scope).href,
+    event.waitUntil(self.registration.showNotification(appName, {
+      body: data.body.replace('Helpeat', appName),
+      icon: new URL('icon-192.png', scope).href, badge: new URL('icon-192.png', scope).href,
       tag: data.test ? 'helpeat-test' : data.date + '-' + data.meal,
       data: '?date=' + data.date + '&meal=' + data.meal + '#today',
     }))

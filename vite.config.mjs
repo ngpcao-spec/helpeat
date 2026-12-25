@@ -65,10 +65,11 @@ export default defineConfig({
       if (googleTest || outingPilot || mapValidation) {
         const file = resolve(outDir, 'manifest.webmanifest')
         const manifest = JSON.parse(await readFile(file, 'utf8'))
-        manifest.name = outingMapPreview ? 'Helpeat · Bản đồ V2'
-          : mapValidation ? 'Helpeat · Bản đồ thử' : outingPilot ? 'Helpeat · Light V12' : 'HELPEAT · Validation'
-        manifest.short_name = outingMapPreview ? 'Helpeat V2'
-          : mapValidation ? 'Helpeat · Carte' : outingPilot ? 'Helpeat V12' : 'HELPEAT Test'
+        const appName = manifest.name
+        manifest.name = appName + (outingMapPreview ? ' · Bản đồ V2'
+          : mapValidation ? ' · Bản đồ thử' : outingPilot ? ' · Light V12' : ' · Validation')
+        manifest.short_name = appName + (outingMapPreview ? ' V2'
+          : mapValidation ? ' · Carte' : outingPilot ? ' V12' : ' Test')
         if (outingMapPreview) manifest.start_url = './#outing'
         else if (!mapValidation) manifest.start_url = outingPilot ? './' : './?mode=real#today'
         await writeFile(file, JSON.stringify(manifest, null, 2))

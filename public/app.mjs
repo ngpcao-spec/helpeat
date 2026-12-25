@@ -1,7 +1,7 @@
 import { dailyCandidateLimit, dishIllustrations, distance } from './catalog.mjs'
 import { dailyMapPlaces, outingMapPlaces } from './daily-map-positions.mjs'
 import { icon } from './icons.mjs'
-import { outingSpecialties, outingWaitMessages, slots, translations } from './copy.mjs'
+import { appName, outingSpecialties, outingWaitMessages, slots, translations } from './copy.mjs'
 import { createDemoApi, samplePhoto, staticDemo } from './demo.mjs'
 import { journalCatalogue, journalDishPhotos, recentConfirmedDishes, recentMealLimit } from './journal.mjs'
 import { addOutingPage, findOutingRestaurant, lastOutingPage, moreOutingRequest, readOutingHistory, readSavedOutingHistory, saveOutingHistory } from './outing-history.mjs'
@@ -149,8 +149,9 @@ function demoTag() {
 function renderChrome() {
   document.documentElement.lang = state.locale
   document.querySelector('#skip').textContent = t('skip')
-  header.innerHTML = '<div class="header-inner"><a class="brand" href="#today"><span class="brand-icon">'
-    + icon('bowl') + '</span><span>Helpeat</span></a><div class="header-actions">'
+  header.innerHTML = '<div class="header-inner"><a class="brand" href="#today">'
+    + '<img class="brand-icon" src="./icon-192.png" width="44" height="44" alt="">'
+    + '<span lang="vi">' + appName + '</span></a><div class="header-actions">'
     + (outingPilot ? '<span class="preview-label">Light V12</span>'
       : state.session?.demo ? '<span class="demo-mode">' + t('demoMode') + '</span>'
       : state.session?.preview ? '<span class="preview-label">' + t(mapValidation ? 'dailyMapPreview' : 'preview') + '</span>' : '')
@@ -161,7 +162,7 @@ function renderChrome() {
   if (nav.hidden) return
   const { screen, from } = route()
   const active = screen === 'journal-restaurants' && from === 'today' ? 'today' : screen
-  nav.setAttribute('aria-label', 'Helpeat')
+  nav.setAttribute('aria-label', appName)
   nav.innerHTML = Object.entries(pages).map(([key, symbol]) => {
     const chosen = key === active || (key === 'today' && among(active, ['dish', 'addresses']))
       || (key === 'journal' && active === 'journal-restaurants')
@@ -1218,7 +1219,7 @@ function notificationsPanel() {
 }
 
 function account() {
-  return heading(state.session.account.name || t('account'), 'Helpeat', 'person')
+  return heading(state.session.account.name || t('account'), appName, 'person')
     + '<section class="panel form-panel"><h2>' + t('language') + '</h2>'
     + '<div class="language-switch">' + ['vi', 'fr'].map(locale =>
       button('select-language', locale === 'vi' ? 'Tiếng Việt' : 'Français', '', 'secondary',

@@ -1,3 +1,5 @@
+import { appName } from './copy.mjs'
+
 const videoUrl = new URL('./assets/helpeat-mascotte.mp4', import.meta.url)
 const posterUrl = new URL('./assets/helpeat-mascotte.webp', import.meta.url)
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -96,11 +98,11 @@ export function startOutingWait(messages, button) {
     if (closed || screen || document.hidden) return
     screen = document.createElement('section')
     screen.className = 'outing-wait'
-    screen.setAttribute('aria-label', 'Helpeat AI')
+    screen.setAttribute('aria-label', appName + ' AI')
     screen.tabIndex = -1
     screen.innerHTML = '<div class="outing-wait-stage"><img class="outing-wait-poster" alt="">'
       + '<video autoplay muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true"></video>'
-      + '<h2>Helpeat AI</h2><p role="status" aria-atomic="true"></p></div>'
+      + '<h2>' + appName + ' AI</h2><p role="status" aria-atomic="true"></p></div>'
     screen.querySelector('img').src = posterUrl.href
     video = screen.querySelector('video')
     video.muted = true

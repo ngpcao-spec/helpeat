@@ -212,7 +212,7 @@ test('worker refuses unauthorized ticks, emits predefined messages and treats un
   assert.equal(calls.find(call => call.fn === 'helpeat_push_device').data.p_user, a)
 })
 
-test('service worker displays a visible Helpeat notification and opens or reuses the production PWA', async () => {
+test('service worker displays the current brand and opens or reuses the production PWA', async () => {
   const scope = 'https://ngpcao-spec.github.io/helpeat/'
   const listeners = new Map()
   const calls = []
@@ -230,9 +230,11 @@ test('service worker displays a visible Helpeat notification and opens or reuses
     listeners.get(name)({ ...event, waitUntil: promise => { pending = promise } })
     await pending
   }
-  await emit('push', { data: { json: () => ({ meal: 'lunch', date: '2026-11-30', body: 'Une idée pour ton déjeuner ?' }) } })
+  await emit('push', { data: { json: () => ({ meal: 'lunch', date: '2026-11-30',
+    body: 'Une idée pour ton déjeuner ? Découvre les suggestions Helpeat.' }) } })
   const [{ title, options }] = calls
-  assert.equal(title, 'HELPEAT')
+  assert.equal(title, 'Ăn Gì Now')
+  assert.equal(options.body, 'Une idée pour ton déjeuner ? Découvre les suggestions Ăn Gì Now.')
   assert.equal(options.icon, scope + 'icon-192.png')
   assert.equal(options.tag, '2026-11-30-lunch')
   const notification = { data: options.data, close: () => calls.push('closed') }

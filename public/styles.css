@@ -33,13 +33,15 @@ h1, h2, h3 { overflow-wrap: anywhere; }
 .header-inner, main { width: min(100% - 3rem - var(--safe-left) - var(--safe-right), 1120px); margin-inline: auto; }
 .header-inner { display: flex; height: 100%; justify-content: space-between; align-items: center; gap: .75rem; }
 .brand, .header-actions { display: flex; align-items: center; gap: .75rem; }
-.brand { font: 700 1.65rem/1 var(--display); letter-spacing: -.05em; }
-.brand-icon, .heading-icon, .empty-icon, .slot-icon {
+.brand {
+  flex: none; gap: .6rem; font: 700 clamp(1.25rem, 6.2vw, 1.65rem)/1.15 var(--display);
+  letter-spacing: -.045em; white-space: nowrap;
+}
+.brand-icon { display: block; border-radius: 13px; flex: none; }
+.heading-icon, .empty-icon, .slot-icon {
   display: inline-grid; place-items: center; color: var(--accent); background: #332a20;
   border-radius: 12px; width: 2.75rem; height: 2.75rem; flex: none;
 }
-.brand-icon { background: #d8bc97; color: #24211d; border-radius: 13px; }
-.brand-icon .icon { width: 1.45rem; height: 1.45rem; }
 .header-actions { min-width: 0; }
 .preview-label { font-size: .8rem; color: var(--muted); white-space: nowrap; }
 .demo-mode, .demo-tag {
@@ -47,7 +49,9 @@ h1, h2, h3 { overflow-wrap: anywhere; }
   border-radius: 99px; padding: .12rem .5rem; font-size: .74rem; font-weight: 700; white-space: nowrap;
 }
 .demo-tag { margin-top: .25rem; }
-.button.location-button { color: var(--accent); border-color: var(--line); background: transparent; max-width: min(42vw, 15rem); }
+.button.location-button {
+  min-width: 0; max-width: min(42vw, 15rem); color: var(--accent); border-color: var(--line); background: transparent;
+}
 .location-button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 main { min-height: 65vh; padding: 2rem 0 calc(7rem + env(safe-area-inset-bottom)); }
 .hero {
@@ -466,7 +470,6 @@ dialog:modal ~ .toast.visible { position: fixed; }
 @media (max-width: 350px) {
   .header-actions { gap: .35rem; }
   .button.location-button { max-width: 31vw; padding-inline: .45rem; }
-  .brand { font-size: 1.45rem; }
 }
 .outing-results { padding-bottom: 1.5rem; }
 html:has(.outing-result-group) { scroll-padding-bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px)); }
