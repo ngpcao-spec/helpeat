@@ -1,0 +1,78 @@
+name: iOS offline demo journal
+on:
+  push:
+    branches: [ios/lot-1-demo]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  journal:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run ios:sync
+
+      - name: Create a new iPhone simulator
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/evidence"
+          xcodebuild -version
+          xcrun simctl list runtimes --json > "$RUNNER_TEMP/runtimes.json"
+          python3 - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          runtimes = json.loads((Path(os.environ["RUNNER_TEMP"]) / "runtimes.json").read_text())["runtimes"]
+          for rt in sorted(runtimes, key=lambda r: tuple(map(int, r["version"].split("."))), reverse=True):
+              if not rt["isAvailable"] or ".iOS-" not in rt["identifier"]:
+                  continue
+              phones = [d for d in rt["supportedDeviceTypes"] if d["name"].startswith("iPhone")]
+              if phones:
+                  break
+          else:
+              raise SystemExit("No supported iPhone runtime")
+          phone = next((d for d in phones if d["name"] == "iPhone 17 Pro"), phones[0])
+          udid = subprocess.check_output(["xcrun", "simctl", "create", "Offline Journal", phone["identifier"], rt["identifier"]], text=True).strip()
+          print(phone["name"], rt["name"], udid)
+          with open(os.environ["GITHUB_ENV"], "a") as f: print("SIM_ID=" + udid, file=f)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f: print(phone["name"], rt["name"], udid, file=f)
+          PY
+      - name: Build tests and install on the fresh simulator
+        run: |
+          xcrun simctl bootstatus "$SIM_ID" -b
+          xcodebuild build-for-testing -project ios/App/App.xcodeproj -scheme OfflineJournal \
+            -configuration Debug -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" -resultBundlePath "$RUNNER_TEMP/evidence/Build.xcresult"
+          xcrun simctl install "$SIM_ID" "$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios16.4-simulator \
+            ios/ci/network-probe.swift -o "$RUNNER_TEMP/network-probe"
+          codesign --force --sign - "$RUNNER_TEMP/network-probe"
+
+      - name: Verify network isolation and exercise both app launches
+        run: bash ios/ci/offline-journal.sh
+      - name: Verify Xcode test count and export the journal screenshot
+        run: |
+          results="$RUNNER_TEMP/evidence/Journal.xcresult"
+          xcrun xcresulttool get test-results summary --path "$results" | tee "$RUNNER_TEMP/evidence/tests.json"
+          jq -e '.passedTests == 1 and .failedTests == 0 and .skippedTests == 0' "$RUNNER_TEMP/evidence/tests.json"
+          xcrun xcresulttool export attachments --path "$results" --output-path "$RUNNER_TEMP/attachments"
+          image=$(jq -er '[.[].attachments[] | select(.suggestedHumanReadableName | startswith("journal-apres-relance")) | .exportedFileName] | select(length == 1) | .[0]' "$RUNNER_TEMP/attachments/manifest.json")
+          cp "$RUNNER_TEMP/attachments/$image" "$RUNNER_TEMP/evidence/journal-apres-relance.png"
+          test -s "$RUNNER_TEMP/evidence/journal-apres-relance.png"
+      - name: Archive Xcode results and journal screenshot
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-offline-journal
+          path: ${{ runner.temp }}/evidence/
+          if-no-files-found: error
