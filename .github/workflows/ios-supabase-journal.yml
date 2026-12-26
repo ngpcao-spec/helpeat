@@ -51,6 +51,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Create a fresh iPhone
+        run: python3 ios/ci/create-simulator.py "Supabase Journal"
+      - name: Boot the iPhone
+        run: |
+          xcrun simctl boot "$SIM_ID"
+          xcrun simctl bootstatus "$SIM_ID" -b
       - name: Start Docker for the isolated Supabase CLI stack
         run: bash ios/ci/start-docker.sh
       - name: Start the disposable Apple-enabled Supabase stack and apply the journal migration
@@ -65,6 +71,12 @@ jobs:
         run: |
           node ios/ci/journal-accounts.mjs prepare
           node ios/ci/journal-accounts.mjs prepare apple
+      - name: Compile the interactive Apple development bundle
+        run: |
+          npm run ios:sync:apple
+          xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination "generic/platform=iOS Simulator" ARCHS="$(uname -m)" \
+            -derivedDataPath "$RUNNER_TEMP/AppleDev" -resultBundlePath "$RUNNER_TEMP/evidence/AppleDev.xcresult"
       - name: Bundle the app for the local Supabase endpoint
         run: |
           npm run ios:sync:test
@@ -75,14 +87,8 @@ jobs:
         run: |
           xcodebuild build -project ios/App/App.xcodeproj -scheme App \
             -configuration Debug -destination "generic/platform=iOS Simulator" ARCHS="$(uname -m)" \
-            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) HELPEAT_SYNC_TEST' \
+            CODE_SIGN_ENTITLEMENTS= 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) HELPEAT_SYNC_TEST' \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" -resultBundlePath "$RUNNER_TEMP/evidence/Build.xcresult"
-      - name: Create a fresh iPhone
-        run: python3 ios/ci/create-simulator.py "Supabase Journal"
-      - name: Boot the iPhone
-        run: |
-          xcrun simctl boot "$SIM_ID"
-          xcrun simctl bootstatus "$SIM_ID" -b
       - name: Save the meal from the iPhone editor
         run: bash ios/ci/supabase-journal.sh a write
       - name: Verify the stored row and test RLS directly by meal ID
@@ -99,12 +105,6 @@ jobs:
         run: bash ios/ci/supabase-journal.sh apple-a read
       - name: View the second account's journal (simulated Apple)
         run: bash ios/ci/supabase-journal.sh apple-b other
-      - name: Compile the interactive Apple development bundle
-        run: |
-          npm run ios:sync:apple
-          xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Debug \
-            -destination "generic/platform=iOS Simulator" ARCHS="$(uname -m)" \
-            -derivedDataPath "$RUNNER_TEMP/AppleDev" -resultBundlePath "$RUNNER_TEMP/evidence/AppleDev.xcresult"
       - name: Show API request paths and status codes on failure
         if: failure()
         run: |

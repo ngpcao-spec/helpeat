@@ -1,6 +1,7 @@
 // Runs in an isolated WKContentWorld. Only the rendered UI is shared with the app.
 async function exerciseJournal({ phase, marker, simulatedApple }) {
   const report = window.webkit.messageHandlers.journalEvidence
+  report.postMessage({ started: true, phase })
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
   const visible = element => element && element.getClientRects().length > 0 && !element.disabled
   async function waitFor(description, find) {

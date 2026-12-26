@@ -24,17 +24,42 @@ if test -f "$RUNNER_TEMP/containers" && grep -Fxq "$container" "$RUNNER_TEMP/con
 fi
 echo "$container" >> "$RUNNER_TEMP/containers"
 fixture="$container/Library"
-install -m 600 "$HELPEAT_ISOLATED_STACK/$account.json" "$fixture/journal-test.json"
-cp ios/ci/journal-interface.js "$fixture/journal-interface.js"
-jq -ncr --arg phase "$phase" --arg marker "$JOURNAL_MARKER" --argjson simulated "$simulated" \
-  '{phase:$phase,marker:$marker,simulatedApple:$simulated} | "exerciseJournal(" + tojson + ")"' >> "$fixture/journal-interface.js"
+launch_phase() {
+  install -m 600 "$HELPEAT_ISOLATED_STACK/$account.json" "$fixture/journal-test.json"
+  cp ios/ci/journal-interface.js "$fixture/journal-interface.js"
+  jq -ncr --arg phase "$phase" --arg marker "$JOURNAL_MARKER" --argjson simulated "$simulated" \
+    '{phase:$phase,marker:$marker,simulatedApple:$simulated} | "exerciseJournal(" + tojson + ")"' >> "$fixture/journal-interface.js"
+  xcrun simctl launch "$SIM_ID" "$bundle"
+}
 test ! -e "$fixture/journal-result.json"
-xcrun simctl launch "$SIM_ID" "$bundle"
-
+test ! -e "$fixture/journal-started.json"
+launch_phase
+# A cold simulator can stall before the WKWebView loads its first document.
+# Only retry a launch that never reached the UI driver, before any interaction.
 for attempt in {1..180}; do
-  test ! -e "$fixture/journal-result.json" || break
+  [[ ! -e "$fixture/journal-started.json" ]] || break
   sleep 2
 done
+if [[ ! -e "$fixture/journal-started.json" ]]; then
+  echo "The UI driver has not started. Restarting the app in the same simulator container."
+  xcrun simctl terminate "$SIM_ID" "$bundle" || true
+  test ! -e "$fixture/journal-started.json"
+  launch_phase
+fi
+for attempt in {1..240}; do
+  [[ ! -e "$fixture/journal-result.json" ]] || break
+  sleep 2
+done
+if [[ ! -e "$fixture/journal-result.json" ]]; then
+  if [[ -e "$fixture/journal-started.json" ]]; then
+    echo "The UI driver started but did not finish."
+  elif [[ -e "$fixture/journal-test.json" ]]; then
+    echo "The native test controller did not load its fixture."
+  else
+    echo "The native controller loaded its fixture but WebKit did not start the UI driver."
+  fi
+  /usr/bin/memory_pressure -Q || true
+fi
 xcrun simctl io "$SIM_ID" screenshot "$evidence/$phase.png"
 test -s "$fixture/journal-result.json"
 cp "$fixture/journal-result.json" "$evidence/$phase.json"

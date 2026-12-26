@@ -27,7 +27,8 @@ private final class JournalTestController: CAPBridgeViewController, WKScriptMess
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let result = message.body as? [String: Any],
               let data = try? JSONSerialization.data(withJSONObject: result) else { return }
-        try? data.write(to: library.appendingPathComponent("journal-result.json"), options: .atomic)
+        let name = result["started"] as? Bool == true ? "journal-started.json" : "journal-result.json"
+        try? data.write(to: library.appendingPathComponent(name), options: .atomic)
     }
 }
 #endif
