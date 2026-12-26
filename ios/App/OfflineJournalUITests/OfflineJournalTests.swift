@@ -12,13 +12,25 @@ final class OfflineJournalTests: XCTestCase {
             XCTAssertTrue(element.waitForExistence(timeout: 30), app.debugDescription)
             element.tap()
         }
+        func openTab(_ label: String, showing destination: XCUIElement) {
+            let tab = app.links[label]
+            XCTAssertTrue(tab.waitForExistence(timeout: 30), app.debugDescription)
+            // WebKit can redraw the fixed tab bar during a cold start. Confirm the
+            // destination after a real touch and resolve its on-screen frame anew.
+            for _ in 0..<3 {
+                let center = tab.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                center.tap()
+                if destination.waitForExistence(timeout: 5) { return }
+            }
+            XCTFail("Could not open \(label). \(app.debugDescription)")
+        }
 
         XCTAssertEqual(app.state, .notRunning)
         app.launch()
         XCTAssertTrue(named("CI network blocked").waitForExistence(timeout: 45), app.debugDescription)
-        tap(app.links["Tài khoản"])
+        openTab("Tài khoản", showing: named("Français"))
         tap(named("Français"))
-        tap(app.links["Mes repas"])
+        openTab("Mes repas", showing: app.buttons["Ajouter par photo"])
         XCTAssertFalse(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", marker)).firstMatch.exists)
         tap(app.buttons["Ajouter par photo"])
         tap(app.buttons["Utiliser la photo d’exemple"])
@@ -64,7 +76,7 @@ final class OfflineJournalTests: XCTestCase {
         app.launchArguments = ["-journal-relaunch"]
         app.launch()
         XCTAssertTrue(named("CI network blocked").waitForExistence(timeout: 45), app.debugDescription)
-        tap(app.links["Mes repas"])
+        openTab("Mes repas", showing: app.buttons["Ajouter par photo"])
         XCTAssertTrue(row.waitForExistence(timeout: 20), app.debugDescription)
         let restored = try displayedMeal(row)
         XCTAssertEqual(restored.date, saved.date)
