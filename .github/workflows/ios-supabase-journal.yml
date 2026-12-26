@@ -26,10 +26,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Start Docker for the isolated Supabase CLI stack
-        run: |
-          brew install colima docker
-          colima start --cpu 2 --memory 4 --vm-type vz --mount-type virtiofs
-          docker info --format '{{.ServerVersion}}'
+        run: bash ios/ci/start-docker.sh
       - name: Start Supabase with the repository's local Auth hook
         run: |
           umask 077
