@@ -3,6 +3,7 @@ on:
   push:
     branches: [ios/lot-1-demo]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -28,25 +29,7 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/evidence"
           xcodebuild -version
-          xcrun simctl list runtimes --json > "$RUNNER_TEMP/runtimes.json"
-          python3 - <<'PY'
-          import json, os, subprocess
-          from pathlib import Path
-          runtimes = json.loads((Path(os.environ["RUNNER_TEMP"]) / "runtimes.json").read_text())["runtimes"]
-          for rt in sorted(runtimes, key=lambda r: tuple(map(int, r["version"].split("."))), reverse=True):
-              if not rt["isAvailable"] or ".iOS-" not in rt["identifier"]:
-                  continue
-              phones = [d for d in rt["supportedDeviceTypes"] if d["name"].startswith("iPhone")]
-              if phones:
-                  break
-          else:
-              raise SystemExit("No supported iPhone runtime")
-          phone = next((d for d in phones if d["name"] == "iPhone 17 Pro"), phones[0])
-          udid = subprocess.check_output(["xcrun", "simctl", "create", "Offline Journal", phone["identifier"], rt["identifier"]], text=True).strip()
-          print(phone["name"], rt["name"], udid)
-          with open(os.environ["GITHUB_ENV"], "a") as f: print("SIM_ID=" + udid, file=f)
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f: print(phone["name"], rt["name"], udid, file=f)
-          PY
+          python3 ios/ci/create-simulator.py "Offline Journal"
       - name: Build tests and install on the fresh simulator
         run: |
           xcrun simctl boot "$SIM_ID"

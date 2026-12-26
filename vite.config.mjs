@@ -9,10 +9,15 @@ const root = fileURLToPath(new URL('./public/', import.meta.url))
 const pwaAssets = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'privacy.html']
 
 export default defineConfig(({ mode }) => {
-  const iosDemo = mode === 'ios'
-  // A native build must stay in demo mode even in a shell configured for Pages.
-  const env = iosDemo ? {} : process.env
-  const outDir = fileURLToPath(new URL(iosDemo ? './dist-ios/' : './dist/', import.meta.url))
+  const iosSyncTest = mode === 'ios-supabase-test'
+  const native = mode === 'ios' || iosSyncTest
+  const testKey = process.env.HELPEAT_SIMULATOR_PUBLISHABLE_KEY
+  if (iosSyncTest && !/^sb_publishable_[\w-]+$/.test(testKey ?? '')) {
+    throw new Error('The isolated simulator requires a local publishable key')
+  }
+  // Native builds never inherit Pages settings.
+  const env = native ? {} : process.env
+  const outDir = fileURLToPath(new URL(native ? './dist-ios/' : './dist/', import.meta.url))
   const realKey = env.VITE_HELPEAT_SUPABASE_PUBLISHABLE_KEY
   const realEnabled = env.VITE_HELPEAT_ENABLE_REAL === 'true'
   const outingV12 = env.VITE_HELPEAT_OUTING_V12
@@ -37,7 +42,7 @@ export default defineConfig(({ mode }) => {
     root,
     publicDir: false,
     envDir: false,
-    base: iosDemo ? './' : outingMapPreview ? '/helpeat-openfreemap-validation/v2/'
+    base: native ? './' : outingMapPreview ? '/helpeat-openfreemap-validation/v2/'
       : mapValidation ? '/helpeat-openfreemap-validation/' : outingPilot ? '/helpeat/pilot-v12/' : '/helpeat/',
     server: googleTest?.listen,
     preview: outingV12 === 'local' ? { host: '127.0.0.1', proxy: {
@@ -45,12 +50,15 @@ export default defineConfig(({ mode }) => {
     } } : googleTest?.listen,
     define: {
       __HELPEAT_STATIC_DEMO__: true,
+      __HELPEAT_SIMULATOR_SYNC__: JSON.stringify(iosSyncTest),
       __HELPEAT_DAILY_MAP__: JSON.stringify(dailyMap),
       __HELPEAT_OUTING_MAP__: JSON.stringify(outingMap),
       __HELPEAT_DAILY_MAP_PREVIEW__: JSON.stringify(mapValidation),
       __HELPEAT_OUTING_V12__: JSON.stringify(outingMapPreview || outingCatalogueC ? 'production'
         : ['local', 'pilot', 'production'].includes(outingV12) ? outingV12 : null),
-      __HELPEAT_REAL_CONFIG__: JSON.stringify(googleTest?.client ?? (realEnabled || mapValidation ? {
+      __HELPEAT_REAL_CONFIG__: JSON.stringify(iosSyncTest ? {
+        url: 'http://127.0.0.1:54321', key: testKey,
+      } : googleTest?.client ?? (realEnabled || mapValidation ? {
         url: productionUrl, key: realKey,
         ...(outingPilot ? { outingPilot: true, origin: 'https://ngpcao-spec.github.io' } : {}),
         ...(outingCatalogueC ? { outingCatalogueC: true } : {}),
@@ -58,14 +66,14 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0,
-      rolldownOptions: iosDemo ? { output: { codeSplitting: false } } : undefined,
+      rolldownOptions: native ? { output: { codeSplitting: false } } : undefined,
     },
     plugins: [googleTest?.plugin, {
       name: 'helpeat-pwa',
       apply: 'build',
       async closeBundle() {
         await Promise.all(pwaAssets.map(file => copyFile(resolve(root, file), resolve(outDir, file))))
-        if (iosDemo) return
+        if (native) return
         if (dailyMap || outingMap) {
           const licenses = resolve(outDir, 'licenses')
           await mkdir(licenses, { recursive: true })

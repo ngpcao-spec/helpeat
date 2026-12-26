@@ -53,7 +53,7 @@
           if (retrying) showRetry()
           else location.replace(retryUrl.href)
         }, true)
-        if ('%MODE%' !== 'ios' && 'serviceWorker' in navigator) {
+        if (!['ios', 'ios-supabase-test'].includes('%MODE%') && 'serviceWorker' in navigator) {
           const worker = navigator.serviceWorker
           let previouslyControlled = Boolean(worker.controller)
           const update = document.getElementById('app-update')

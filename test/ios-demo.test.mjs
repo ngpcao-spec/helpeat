@@ -26,3 +26,20 @@ test('the native bundle stays local and demo-only in the Pages production enviro
   assert.equal(pages.base, '/helpeat/')
   assert.equal(JSON.parse(pages.define.__HELPEAT_REAL_CONFIG__).outingCatalogueC, true)
 })
+
+test('the simulator sync build accepts only a publishable key and always targets loopback', t => {
+  const env = { VITE_HELPEAT_ENABLE_REAL: 'true', VITE_HELPEAT_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_pages' }
+  t.mock.property(process, 'env', env)
+  const build = () => viteConfig({ mode: 'ios-supabase-test' })
+  assert.throws(build, /local publishable key/)
+  env.HELPEAT_SIMULATOR_PUBLISHABLE_KEY = 'sb_secret_test'
+  assert.throws(build, /local publishable key/)
+  env.HELPEAT_SIMULATOR_PUBLISHABLE_KEY = 'sb_publishable_simulator'
+  const ios = build()
+  assert.equal(ios.base, './')
+  assert.equal(basename(ios.build.outDir), 'dist-ios')
+  assert.deepEqual(JSON.parse(ios.define.__HELPEAT_REAL_CONFIG__), {
+    url: 'http://127.0.0.1:54321', key: env.HELPEAT_SIMULATOR_PUBLISHABLE_KEY,
+  })
+  assert.equal(JSON.parse(viteConfig({ mode: 'production' }).define.__HELPEAT_SIMULATOR_SYNC__), false)
+})

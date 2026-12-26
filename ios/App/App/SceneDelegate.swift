@@ -1,5 +1,19 @@
 import UIKit
 import Capacitor
+#if HELPEAT_SYNC_TEST && targetEnvironment(simulator)
+import WebKit
+
+private final class JournalTestController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        super.capacitorDidLoad()
+        let file = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/journal-test.json")
+        guard let data = try? Data(contentsOf: file), let json = String(data: data, encoding: .utf8) else { return }
+        try? FileManager.default.removeItem(at: file)
+        let source = "if (location.protocol === 'capacitor:' && location.hostname === 'localhost') globalThis.helpeatTestIdentity = \(json);"
+        webView?.configuration.userContentController.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
+}
+#endif
 #if HELPEAT_OFFLINE_TEST && targetEnvironment(simulator)
 import WebKit
 
@@ -33,6 +47,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window = UIWindow(windowScene: windowScene)
         #if HELPEAT_OFFLINE_TEST && targetEnvironment(simulator)
         window?.rootViewController = OfflineProbeController()
+        #elseif HELPEAT_SYNC_TEST && targetEnvironment(simulator)
+        window?.rootViewController = JournalTestController()
         #else
         window?.rootViewController = CAPBridgeViewController()
         #endif
