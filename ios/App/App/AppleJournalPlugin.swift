@@ -10,7 +10,7 @@ import Security
 final class AppleJournalPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
     let identifier = "AppleJournalPlugin"
     let jsName = "AppleJournal"
-    let pluginMethods = [CAPPluginMethod(name: "authorize", returnType: CAPPluginReturnPromise)]
+    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "authorize", returnType: CAPPluginReturnPromise)]
 
     private struct Request {
         let controller: ASAuthorizationController
