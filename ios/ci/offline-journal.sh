@@ -16,6 +16,10 @@ probe online
 probe offline
 grep -Fx 'DENY example.com:443' "$log"
 echo "Network denial verified before first launch."
+# Supply plain text to the simulator keyboard's Paste action.
+marker='Repas hors ligne lot iOS'
+printf '%s' "$marker" | xcrun simctl pbcopy "$SIM_ID"
+[[ "$(xcrun simctl pbpaste "$SIM_ID")" == "$marker" ]]
 plans=("$RUNNER_TEMP"/DerivedData/Build/Products/*.xctestrun)
 [[ ${#plans[@]} == 1 && -f "${plans[0]}" ]]
 xcodebuild test-without-building -xctestrun "${plans[0]}" \
