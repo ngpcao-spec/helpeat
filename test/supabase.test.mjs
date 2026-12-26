@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { after, before, test } from 'node:test'
 import { PGlite } from '@electric-sql/pglite'
-import { createRealApi, googleClaims, googleOptions, googleReturn } from '../public/supabase.mjs'
+import { createRealApi, googleClaims, journalClaims, googleOptions, googleReturn } from '../public/supabase.mjs'
 
 const sql = path => readFile(new URL('../supabase/' + path, import.meta.url), 'utf8')
 const userA = 'aaaaaaaa-0000-4000-8000-000000000001'
@@ -365,4 +365,31 @@ test('confirmed meals update habits atomically while plans, invalid edits and de
   } finally {
     await resetRole()
   }
+})
+
+test('Apple journal sessions require verified OAuth claims and ignore contact information', () => {
+  const apple = { sub: userA, app_metadata: { provider: 'apple', providers: ['apple'] }, amr: [{ method: 'oauth' }] }
+  assert.ok(journalClaims(apple))
+  assert.ok(journalClaims({ ...apple, email: 'hidden@privaterelay.appleid.com' }))
+  assert.ok(journalClaims(claims(userB)))
+  for (const rejected of [
+    { ...apple, is_anonymous: true }, { ...apple, sub: '' }, { ...apple, amr: [{ method: 'password' }] },
+    { ...apple, app_metadata: { provider: 'email' }, user_metadata: apple.app_metadata },
+    { ...apple, app_metadata: { provider: 'apple', providers: ['apple', 'github'] } },
+  ]) assert.equal(journalClaims(rejected), false)
+})
+
+test('Apple cancellation skips the exchange and native credentials use the original nonce', async () => {
+  const exchanges = []
+  const auth = { async signInWithIdToken(params) {
+    exchanges.push(params)
+    return params.token === 'fixture-token' ? { data: { session: {} } } : { error: { message: 'invalid' } }
+  } }
+  const api = createRealApi({ appleDevelopment: true }, 'capacitor://localhost', { auth })
+  await api.signInApple(async () => ({ cancelled: true }))
+  await assert.rejects(api.signInApple(async () => ({ token: 'fixture-token' })), /authFailed/)
+  assert.equal(exchanges.length, 0)
+  await api.signInApple(async () => ({ token: 'fixture-token', nonce: 'raw-test-nonce' }))
+  assert.deepEqual(exchanges[0], { provider: 'apple', token: 'fixture-token', nonce: 'raw-test-nonce' })
+  await assert.rejects(api.signInApple(async () => ({ token: 'invalid', nonce: 'raw-test-nonce' })), /authFailed/)
 })

@@ -49,6 +49,15 @@ export function googleClaims(claims) {
     && claims.amr.some(entry => entry.method === 'oauth'))
 }
 
+export function journalClaims(claims) {
+  if (googleClaims(claims)) return true
+  const metadata = claims?.app_metadata
+  return Boolean(claims?.sub && !claims.is_anonymous && metadata?.provider === 'apple'
+    && (metadata.providers === undefined || (Array.isArray(metadata.providers)
+      && metadata.providers.length === 1 && metadata.providers[0] === 'apple'))
+    && Array.isArray(claims.amr) && claims.amr.some(entry => entry?.method === 'oauth'))
+}
+
 export function googleOptions(base) {
   const redirect = new URL(base)
   redirect.searchParams.set('mode', 'real')
@@ -99,7 +108,8 @@ function googleDirections(place) {
 
 export function createRealApi(config, base, client = createClient(config.url, config.key, {
   auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true,
-    storageKey: config.outingPilot ? 'helpeat-light-v12-pilot-auth-v1' : storageKey },
+    storageKey: config.appleDevelopment ? 'helpeat-ios-apple-dev-v1'
+      : config.outingPilot ? 'helpeat-light-v12-pilot-auth-v1' : storageKey },
   global: { fetch: (input, init) => fetch(input, String(input).endsWith('/rpc/helpeat_record_discovery_views')
     ? { ...init, keepalive: true } : init) },
 })) {
@@ -274,7 +284,7 @@ export function createRealApi(config, base, client = createClient(config.url, co
     if (!session) return { ...common, account: null }
     const { claims } = unwrap(await client.auth.getClaims())
     signal.throwIfAborted()
-    if (!googleClaims(claims) || claims.sub !== session.user.id) {
+    if (!(config.outingPilot ? googleClaims(claims) : journalClaims(claims)) || claims.sub !== session.user.id) {
       unwrap(await client.auth.signOut({ scope: 'local' }))
       return { ...common, account: null, authenticationError: 'signInRequired' }
     }
@@ -502,6 +512,16 @@ export function createRealApi(config, base, client = createClient(config.url, co
     api,
     preferences: userId => bounded(signal => readPreferences(userId, signal)),
     catalogueBudget: id => lastCatalogue?.result.restaurants.find(restaurant => restaurant.id === id)?.budget,
+    async signInApple(authorize) {
+      if (!config.appleDevelopment) throw new Error('authFailed')
+      const credential = await authorize()
+      if (credential?.cancelled) return
+      if (!credential?.token || !credential.nonce) throw new Error('authFailed')
+      const result = await client.auth.signInWithIdToken({
+        provider: 'apple', token: credential.token, nonce: credential.nonce,
+      })
+      if (result.error || !result.data.session) throw new Error('authFailed')
+    },
     async signIn() {
       unwrap(await client.auth.signInWithOAuth({ provider: 'google', options: googleOptions(base) }))
     },

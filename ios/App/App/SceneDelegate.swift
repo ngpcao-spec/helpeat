@@ -27,7 +27,8 @@ private final class JournalTestController: CAPBridgeViewController, WKScriptMess
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let result = message.body as? [String: Any],
               let data = try? JSONSerialization.data(withJSONObject: result) else { return }
-        try? data.write(to: library.appendingPathComponent("journal-result.json"), options: .atomic)
+        let name = result["started"] as? Bool == true ? "journal-started.json" : "journal-result.json"
+        try? data.write(to: library.appendingPathComponent(name), options: .atomic)
     }
 }
 #endif
@@ -55,6 +56,15 @@ private final class OfflineProbeController: CAPBridgeViewController {
 }
 #endif
 
+#if DEBUG
+private final class AppleDevelopmentController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        super.capacitorDidLoad()
+        bridge?.registerPluginInstance(AppleJournalPlugin())
+    }
+}
+#endif
+
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
@@ -66,6 +76,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window?.rootViewController = OfflineProbeController()
         #elseif HELPEAT_SYNC_TEST && targetEnvironment(simulator)
         window?.rootViewController = JournalTestController()
+        #elseif DEBUG
+        window?.rootViewController = AppleDevelopmentController()
         #else
         window?.rootViewController = CAPBridgeViewController()
         #endif

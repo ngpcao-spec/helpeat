@@ -43,3 +43,15 @@ test('the simulator sync build accepts only a publishable key and always targets
   })
   assert.equal(JSON.parse(viteConfig({ mode: 'production' }).define.__HELPEAT_SIMULATOR_SYNC__), false)
 })
+
+test('Apple development uses an explicit test endpoint and key, independently of Pages', t => {
+  const env = { HELPEAT_SIMULATOR_PUBLISHABLE_KEY: 'sb_publishable_test', VITE_HELPEAT_ENABLE_REAL: 'true' }
+  t.mock.property(process, 'env', env)
+  const build = () => viteConfig({ mode: 'ios-apple-dev' })
+  assert.equal(JSON.parse(build().define.__HELPEAT_REAL_CONFIG__).url, 'http://127.0.0.1:54321')
+  assert.equal(JSON.parse(build().define.__HELPEAT_SIMULATOR_SYNC__), false)
+  env.HELPEAT_APPLE_TEST_URL = 'https://ihuztjkblywzjdruusdj.supabase.co'
+  assert.throws(build, /development Supabase project/)
+  env.HELPEAT_APPLE_TEST_URL = 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co'
+  assert.equal(JSON.parse(build().define.__HELPEAT_REAL_CONFIG__).appleDevelopment, true)
+})

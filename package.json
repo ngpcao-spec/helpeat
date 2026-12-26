@@ -11,6 +11,7 @@
     "build": "vite build",
     "build:ios": "vite build --mode ios",
     "ios:sync": "npm run build:ios && cap sync ios",
+    "ios:sync:apple": "vite build --mode ios-apple-dev && cap sync ios",
     "ios:sync:test": "vite build --mode ios-supabase-test && cap sync ios",
     "preview": "vite preview",
     "preview:server": "node server/index.mjs --preview",

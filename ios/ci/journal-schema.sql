@@ -19,4 +19,5 @@ alter table private.dish_images enable row level security;
 \i supabase/migrations/20261129005603_helpeat_public_release.sql
 \i supabase/migrations/20261130004606_helpeat_recommendation_statistics.sql
 \i supabase/migrations/20261203100923_helpeat_visual_journal.sql
+\i supabase/migrations/20261226065747_helpeat_apple_journal.sql
 notify pgrst, 'reload schema';

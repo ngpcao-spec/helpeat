@@ -1,23 +1,7 @@
 import XCTest
 
-extension XCUIElement {
-    // WebKit can expose only the first characters while the simulator keyboard
-    // is catching up. Resume at the actual field value, and require an exact match.
-    func enterJournalName(_ name: String) {
-        tap()
-        var prefix = ""
-        for _ in 0..<3 {
-            typeText(String(name.dropFirst(prefix.count)))
-            let exact = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", name), object: self)
-            if XCTWaiter.wait(for: [exact], timeout: 5) == .completed { return }
-            guard let current = value as? String, name.hasPrefix(current) else { break }
-            prefix = current
-        }
-        XCTAssertEqual(value as? String, name)
-    }
-}
-
 final class OfflineJournalTests: XCTestCase {
+    @MainActor
     func testJournalSurvivesOfflineRelaunch() throws {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "com.ngpcao.helpeat")
@@ -61,7 +45,20 @@ final class OfflineJournalTests: XCTestCase {
             "Rechercher ou saisir un plat"))
         let field = fields.element(boundBy: 1)
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        field.enterJournalName(marker)
+        // Paste through the system keyboard in one edit. Character-by-character
+        // synthesis can lose focus when WebKit opens the dish suggestions.
+        field.tap()
+        field.typeKey("v", modifierFlags: .command)
+        func hasCompleteName() -> Bool {
+            let exact = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", marker), object: field)
+            return XCTWaiter.wait(for: [exact], timeout: 8) == .completed
+        }
+        if !hasCompleteName() {
+            field.press(forDuration: 1.2)
+            let paste = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Paste", "Coller", "Dán"])).firstMatch
+            tap(paste)
+            XCTAssertTrue(hasCompleteName(), field.debugDescription)
+        }
         if app.toolbars.buttons["Done"].exists { app.toolbars.buttons["Done"].tap() }
         tap(app.buttons["Enregistrer"])
 
