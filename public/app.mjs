@@ -1601,21 +1601,20 @@ function readPosition(options) {
   return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, options))
 }
 
-function gpsPreferenceKey() {
+function legacyGpsPreferenceKey() {
   return 'helpeat-use-gps:' + state.session.account.id
 }
 
 async function locateAtStartup() {
-  if (onIOS && localStorage.getItem(gpsPreferenceKey()) !== 'yes') {
-    // iOS may report "prompt" even after permission was granted. Wait for a tap on the first visit.
-    try {
-      const permission = await navigator.permissions?.query({ name: 'geolocation' })
-      if (permission?.state !== 'granted') return
-    } catch {
-      return
-    }
+  // A previous GPS choice does not renew the browser's permission for this page.
+  try {
+    const permission = await navigator.permissions?.query({ name: 'geolocation' })
+    if (permission?.state !== 'granted') return
+  } catch {
+    return
   }
-  if (!state.preferences.zone && !state.coordinates && !state.locating && !state.locationError && !dialog.open) {
+  if (!document.hidden && !state.preferences.zone && !state.coordinates && !state.locating
+    && !state.locationError && !dialog.open) {
     await geolocate()
   }
 }
@@ -1647,7 +1646,6 @@ async function geolocate(selectPosition = false) {
     const areaForm = dialog.open && dialog.querySelector('#area-form')
     if (areaForm && areaForm.querySelector('button[type="submit"]:disabled')) return
     if (request.selectPosition && zone) await savePreferences({ zone: '' })
-    if (realMode && !outingPilot && request.selectPosition) localStorage.setItem(gpsPreferenceKey(), 'yes')
     if (!state.position || position.timestamp >= state.position.timestamp) state.position = position
     state.coordinates = { lat: Math.round(position.coords.latitude * 1000) / 1000,
       lng: Math.round(position.coords.longitude * 1000) / 1000 }
@@ -2125,7 +2123,7 @@ async function action(element) {
     'erase-data': async () => {
       if (!window.confirm(t('eraseDataConfirm'))) return
       await api('erase-data', 'DELETE')
-      localStorage.removeItem(gpsPreferenceKey())
+      localStorage.removeItem(legacyGpsPreferenceKey())
       await detachPush()
       await api('logout', 'POST')
       updateOutingHistory(null)
@@ -2195,7 +2193,7 @@ document.addEventListener('submit', async event => {
   try {
     if (form.id === 'area-form') {
       await savePreferences({ zone: String(values.get('zone')).trim() })
-      if (realMode && !outingPilot) localStorage.removeItem(gpsPreferenceKey())
+      if (realMode && !outingPilot) localStorage.removeItem(legacyGpsPreferenceKey())
       state.locationError = ''
       dialog.close()
       state.exclude = []
@@ -2424,7 +2422,7 @@ async function initialize() {
       if (route().screen === 'account') void loadHabits()
       if (route().screen === 'outing') void loadOutingZones()
       if (!realMode && !state.session.demo && !state.preferences.zone && state.session.catalog === 'ready'
-        && state.session.zones.length) void geolocate()
+        && state.session.zones.length) void locateAtStartup()
     }
   } catch (error) {
     clearTimeout(waiting)
