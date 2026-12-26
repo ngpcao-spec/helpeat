@@ -1,7 +1,7 @@
 name: iOS Supabase journal
 on:
   push:
-    branches: [ios/lot-2-supabase]
+    branches: [ios/lot-2-supabase, ios/lot-3-apple]
   workflow_dispatch:
 
 permissions:
@@ -15,9 +15,31 @@ jobs:
   offline:
     uses: ./.github/workflows/ios-offline-journal.yml
 
+  apple-auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      JOURNAL_MARKER: Repas iOS ${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Exercise the migrated journal with two local Apple-claim fixtures
+        run: |
+          export HELPEAT_ISOLATED_STACK="$RUNNER_TEMP/apple-development"
+          bash ios/ci/prepare-apple-supabase.sh "$HELPEAT_ISOLATED_STACK" ci
+          node ios/ci/journal-accounts.mjs prepare apple
+          node ios/ci/journal-accounts.mjs reconnect apple
+          node ios/ci/journal-accounts.mjs verify apple
+
   sync:
     runs-on: macos-26-intel
-    timeout-minutes: 100
+    timeout-minutes: 150
     env:
       JOURNAL_MARKER: Repas iOS ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
@@ -31,32 +53,18 @@ jobs:
       - run: npm ci
       - name: Start Docker for the isolated Supabase CLI stack
         run: bash ios/ci/start-docker.sh
-      - name: Start Supabase with the repository's local Auth hook
+      - name: Start the disposable Apple-enabled Supabase stack and apply the journal migration
         run: |
-          umask 077
-          stack="$RUNNER_TEMP/helpeat-auth-validation"
+          stack="$RUNNER_TEMP/helpeat-apple-development"
           echo "HELPEAT_ISOLATED_STACK=$stack" >> "$GITHUB_ENV"
-          mkdir -p "$stack/supabase" "$RUNNER_TEMP/evidence"
-          cp test/fixtures/isolated-supabase.toml "$stack/supabase/config.toml"
-          cp test/fixtures/isolated-auth-claims.sql "$stack/supabase/seed.sql"
-          cd "$stack"
+          mkdir -p "$RUNNER_TEMP/evidence"
           export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
-          if ! npx --yes supabase@2.118.0 start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > start.log 2>&1; then
-            grep -Ei 'error|failed|unhealthy|timeout|denied|no space' start.log | tail -20
-            exit 1
-          fi
-          npx --yes supabase@2.118.0 status -o json > status.json
-          jq -er '"HELPEAT_SIMULATOR_PUBLISHABLE_KEY=" + (.PUBLISHABLE_KEY | select(startswith("sb_publishable_")))' status.json >> "$GITHUB_ENV"
-      - name: Install journal schema and provision two disposable accounts
+          bash ios/ci/prepare-apple-supabase.sh "$stack" ci
+          jq -er '"HELPEAT_SIMULATOR_PUBLISHABLE_KEY=" + (.PUBLISHABLE_KEY | select(startswith("sb_publishable_")))' "$stack/status.json" >> "$GITHUB_ENV"
+      - name: Provision disposable fixture accounts
         run: |
-          db=supabase_db_helpeat-auth-validation
-          docker exec "$db" mkdir -p /tmp/journal/test
-          docker cp test/fixtures "$db:/tmp/journal/test/fixtures"
-          docker cp supabase "$db:/tmp/journal/supabase"
-          sed -n '/^create table public.profiles (/,$p' test/fixtures/home-reviews-provisioning.sql |
-            docker exec -i "$db" sh -c 'cat > /tmp/journal/home-tables.sql'
-          docker exec -iw /tmp/journal "$db" psql -X -U postgres -v ON_ERROR_STOP=1 < ios/ci/journal-schema.sql
           node ios/ci/journal-accounts.mjs prepare
+          node ios/ci/journal-accounts.mjs prepare apple
       - name: Bundle the app for the local Supabase endpoint
         run: |
           npm run ios:sync:test
@@ -83,10 +91,24 @@ jobs:
         run: bash ios/ci/supabase-journal.sh a read
       - name: Open a fresh installation as the other account
         run: bash ios/ci/supabase-journal.sh b other
+      - name: Save from a simulated Apple-only session on the iPhone
+        run: bash ios/ci/supabase-journal.sh apple-a write
+      - name: Verify Apple-only ownership and row isolation in local Supabase
+        run: node ios/ci/journal-accounts.mjs verify apple
+      - name: Sign out, sign in again and verify the date and slot (simulated Apple)
+        run: bash ios/ci/supabase-journal.sh apple-a read
+      - name: View the second account's journal (simulated Apple)
+        run: bash ios/ci/supabase-journal.sh apple-b other
+      - name: Compile the interactive Apple development bundle
+        run: |
+          npm run ios:sync:apple
+          xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination "generic/platform=iOS Simulator" ARCHS="$(uname -m)" \
+            -derivedDataPath "$RUNNER_TEMP/AppleDev" -resultBundlePath "$RUNNER_TEMP/evidence/AppleDev.xcresult"
       - name: Show API request paths and status codes on failure
         if: failure()
         run: |
-          docker logs supabase_kong_helpeat-auth-validation 2>&1 | sed -nE \
+          docker logs supabase_kong_helpeat-apple-development 2>&1 | sed -nE \
             's#.*"(GET|POST|OPTIONS|PATCH|DELETE) ([^? "]+)[^"]* HTTP/[^"]+" ([0-9]{3}) .*#\1 \2 \3#p' | tail -70
       - name: Archive simulator evidence
         if: always()

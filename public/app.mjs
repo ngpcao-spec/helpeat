@@ -36,6 +36,8 @@ const pushInstallationKey = mapValidation ? 'helpeat-map-validation-push-install
 const pushOwnerKey = mapValidation ? 'helpeat-map-validation-push-owner' : 'helpeat-push-owner'
 const demoApi = staticDemo && !realMode ? createDemoApi(localStorage) : null
 let realClient
+let appleDevelopment
+let simulatedAppleLogin
 let startupPreferences
 let journalHeadRequest
 let recentMealsRequest
@@ -187,9 +189,12 @@ function signIn() {
   const error = authError ? t(authError)
     : search.get('auth') === 'failed' || search.has('error') || search.has('error_code') || search.has('code') ? t('authFailed') : ''
   return (outingPilot ? heading(t('outingTitle'), t('outingPilotSignIn'), 'group') : hero(false))
-    + '<section class="panel sign-in"><h2>' + t('google') + '</h2>'
+    + '<section class="panel sign-in"><h2>' + t(appleDevelopment || simulatedAppleLogin ? 'account' : 'google') + '</h2>'
     + (error ? '<p class="inline-error">' + esc(error) + '</p>' : '')
-    + (state.session.google ? button('google', t('google'), '', 'primary')
+    + (appleDevelopment ? '<button type="button" data-action="apple" class="apple-sign-in"><img width="280" height="44" src="'
+      + esc(appleDevelopment.appleButton(state.locale)) + '" alt="' + esc(t('apple')) + '"></button>'
+      : simulatedAppleLogin ? button('apple', t('appleTest'), '', 'primary')
+      : state.session.google ? button('google', t('google'), '', 'primary')
       : '<p>' + t('googleUnavailable') + '</p>') + '</section>'
     + '<div class="action-row">' + privacyLink() + (outingPilot ? '' : modeLink()) + '</div>'
 }
@@ -2009,6 +2014,17 @@ async function action(element) {
     ? origin : null
   const actions = {
     'retry-preferences': loadStartupPreferences,
+    apple: async () => {
+      element.disabled = true
+      try {
+        if (simulatedAppleLogin) await simulatedAppleLogin()
+        else await realClient.signInApple(appleDevelopment.authorizeApple)
+      } catch {
+        announce(t('authFailed'))
+      } finally {
+        element.disabled = false
+      }
+    },
     google: () => realClient?.signIn(),
     'outing-logout': async () => {
       await api('logout', 'POST')
@@ -2135,7 +2151,7 @@ async function action(element) {
       await detachPush()
       await api('logout', 'POST')
       updateOutingHistory(null)
-      const url = new URL(location.pathname, location.origin)
+      const url = new URL(location.pathname, location.href)
       location.replace(url.href)
     },
   }
@@ -2364,9 +2380,13 @@ async function initialize() {
     } else if (realMode) {
       const { createRealApi, googleReturn } = await import('./supabase.mjs')
       callback = googleReturn(location.href)
-      const client = typeof __HELPEAT_SIMULATOR_SYNC__ !== 'undefined' && __HELPEAT_SIMULATOR_SYNC__
+      if (typeof __HELPEAT_APPLE_DEV__ !== 'undefined' && __HELPEAT_APPLE_DEV__) {
+        appleDevelopment = await import('./apple-development.mjs')
+      }
+      const fixture = typeof __HELPEAT_SIMULATOR_SYNC__ !== 'undefined' && __HELPEAT_SIMULATOR_SYNC__
         ? await (await import('../ios/ci/password-session.mjs')).simulatorClient(realConfig) : undefined
-      realClient = createRealApi(realConfig, new URL(location.pathname, location.href), client)
+      simulatedAppleLogin = fixture?.login
+      realClient = createRealApi(realConfig, new URL(location.pathname, location.href), fixture?.client)
       waiting = setTimeout(() => showStartupRetry('serverSlow', 'status'), 8000)
     }
     state.session = await api(realMode && !outingPilot ? 'startup-session' : 'session')

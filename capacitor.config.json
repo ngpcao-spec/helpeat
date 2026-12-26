@@ -1,5 +1,8 @@
 {
   "appId": "com.ngpcao.helpeat",
   "appName": "Ăn Gì Now",
-  "webDir": "dist-ios"
+  "webDir": "dist-ios",
+  "ios": {
+    "loggingBehavior": "none"
+  }
 }

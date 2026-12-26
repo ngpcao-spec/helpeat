@@ -10,9 +10,10 @@ const pwaAssets = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'priv
 
 export default defineConfig(({ mode }) => {
   const iosSyncTest = mode === 'ios-supabase-test'
-  const native = mode === 'ios' || iosSyncTest
+  const appleDev = mode === 'ios-apple-dev'
+  const native = mode === 'ios' || iosSyncTest || appleDev
   const testKey = process.env.HELPEAT_SIMULATOR_PUBLISHABLE_KEY
-  if (iosSyncTest && !/^sb_publishable_[\w-]+$/.test(testKey ?? '')) {
+  if ((iosSyncTest || appleDev) && !/^sb_publishable_[\w-]+$/.test(testKey ?? '')) {
     throw new Error('The isolated simulator requires a local publishable key')
   }
   // Native builds never inherit Pages settings.
@@ -30,6 +31,11 @@ export default defineConfig(({ mode }) => {
   const outingMap = outingMapPreview || (realEnabled && (outingCatalogueC || outingV12 === 'production')
     && env.VITE_HELPEAT_OUTING_MAP === 'true')
   const productionUrl = 'https://ihuztjkblywzjdruusdj.supabase.co'
+  const appleUrl = process.env.HELPEAT_APPLE_TEST_URL || 'http://127.0.0.1:54321'
+  if (appleDev && appleUrl !== 'http://127.0.0.1:54321'
+      && (!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(appleUrl) || appleUrl === productionUrl)) {
+    throw new Error('Select the loopback stack or a dedicated development Supabase project')
+  }
   if ((realEnabled || mapValidation) && !/^sb_publishable_[\w-]+$/.test(realKey ?? '')) {
     throw new Error('A Supabase publishable key is required for an approved real-mode build')
   }
@@ -50,13 +56,14 @@ export default defineConfig(({ mode }) => {
     } } : googleTest?.listen,
     define: {
       __HELPEAT_STATIC_DEMO__: true,
+      __HELPEAT_APPLE_DEV__: JSON.stringify(appleDev),
       __HELPEAT_SIMULATOR_SYNC__: JSON.stringify(iosSyncTest),
       __HELPEAT_DAILY_MAP__: JSON.stringify(dailyMap),
       __HELPEAT_OUTING_MAP__: JSON.stringify(outingMap),
       __HELPEAT_DAILY_MAP_PREVIEW__: JSON.stringify(mapValidation),
       __HELPEAT_OUTING_V12__: JSON.stringify(outingMapPreview || outingCatalogueC ? 'production'
         : ['local', 'pilot', 'production'].includes(outingV12) ? outingV12 : null),
-      __HELPEAT_REAL_CONFIG__: JSON.stringify(iosSyncTest ? {
+      __HELPEAT_REAL_CONFIG__: JSON.stringify(appleDev ? { url: appleUrl, key: testKey, appleDevelopment: true } : iosSyncTest ? {
         url: 'http://127.0.0.1:54321', key: testKey,
       } : googleTest?.client ?? (realEnabled || mapValidation ? {
         url: productionUrl, key: realKey,

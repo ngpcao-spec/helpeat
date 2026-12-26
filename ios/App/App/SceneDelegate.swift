@@ -55,6 +55,15 @@ private final class OfflineProbeController: CAPBridgeViewController {
 }
 #endif
 
+#if DEBUG
+private final class AppleDevelopmentController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        super.capacitorDidLoad()
+        bridge?.registerPluginInstance(AppleJournalPlugin())
+    }
+}
+#endif
+
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
@@ -66,6 +75,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window?.rootViewController = OfflineProbeController()
         #elseif HELPEAT_SYNC_TEST && targetEnvironment(simulator)
         window?.rootViewController = JournalTestController()
+        #elseif DEBUG
+        window?.rootViewController = AppleDevelopmentController()
         #else
         window?.rootViewController = CAPBridgeViewController()
         #endif

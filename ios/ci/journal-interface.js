@@ -1,5 +1,5 @@
 // Runs in an isolated WKContentWorld. Only the rendered UI is shared with the app.
-async function exerciseJournal({ phase, marker }) {
+async function exerciseJournal({ phase, marker, simulatedApple }) {
   const report = window.webkit.messageHandlers.journalEvidence
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
   const visible = element => element && element.getClientRects().length > 0 && !element.disabled
@@ -24,6 +24,19 @@ async function exerciseJournal({ phase, marker }) {
   }
   try {
     const journalLink = '#nav a[href="#journal"]'
+    const login = 'button[data-action="apple"]'
+    const stageKey = 'helpeat-ci-apple-reconnect'
+    if (simulatedApple) {
+      if (sessionStorage.getItem(stageKey) === 'signing-out') {
+        const signIn = await control(login)
+        if (findVisible(journalLink)) throw new Error('The journal is still open after logout')
+        sessionStorage.setItem(stageKey, 'reconnecting')
+        click(signIn)
+      } else {
+        const first = await waitFor('sign-in screen or journal', () => findVisible(login) || findVisible(journalLink))
+        if (first.matches(login)) click(first)
+      }
+    }
     await control(journalLink)
     let recorded
     if (phase === 'write') {
@@ -56,9 +69,17 @@ async function exerciseJournal({ phase, marker }) {
     }
     if (recorded && (date !== recorded.date || slot !== recorded.slot)) throw new Error('Editor and journal disagree')
     if (phase === 'other' && dish(marker)) throw new Error('Foreign meal visible')
+    if (simulatedApple && phase === 'read' && sessionStorage.getItem(stageKey) !== 'reconnecting') {
+      click(await control('#nav a[href="#account"]'))
+      const logout = await control('button[data-action="logout"]')
+      sessionStorage.setItem(stageKey, 'signing-out')
+      click(logout)
+      // The app navigates to its signed-out screen. The driver resumes there.
+      return
+    }
     row.scrollIntoView({ block: 'center' })
     await sleep(350)
-    report.postMessage({ ok: true, phase, name: expected, date, slot,
+    report.postMessage({ ok: true, phase, reconnected: simulatedApple && phase === 'read' && sessionStorage.getItem(stageKey) === 'reconnecting', name: expected, date, slot,
       heading: row.closest('.journal-day').querySelector('h2').textContent,
       slotLabel: row.querySelector('.journal-meal-slot').textContent })
   } catch (error) {

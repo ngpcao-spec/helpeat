@@ -9,6 +9,12 @@ begin
     claims := jsonb_set(claims, '{app_metadata}', '{"provider":"google","providers":["google"]}');
     claims := jsonb_set(claims, '{amr}',
       jsonb_build_array(jsonb_build_object('method', 'oauth', 'timestamp', claims->'iat')));
+  elsif claims->>'email' in ('apple-a@example.test','apple-b@example.test') then
+    -- Password grant in this disposable stack only. Simulate Supabase claims
+    -- for an Apple-only account; this does not issue or verify Apple ID tokens.
+    claims := jsonb_set(claims, '{app_metadata}', '{"provider":"apple","providers":["apple"]}');
+    claims := jsonb_set(claims, '{amr}',
+      jsonb_build_array(jsonb_build_object('method', 'oauth', 'timestamp', claims->'iat')));
   end if;
   return jsonb_set(event, '{claims}', claims);
 end;

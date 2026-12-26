@@ -10,9 +10,14 @@ export async function simulatorClient(config) {
     throw new Error('signInRequired')
   }
   const client = createClient(config.url, config.key, {
-    auth: { persistSession: false, detectSessionInUrl: false, autoRefreshToken: false },
+    auth: { persistSession: credentials.simulateApple === true, detectSessionInUrl: false, autoRefreshToken: false },
   })
-  const signed = await client.auth.signInWithPassword(credentials)
-  if (signed.error || !signed.data.session) throw new Error('signInRequired')
-  return client
+  const login = async () => {
+    const { email, password } = credentials
+    const signed = await client.auth.signInWithPassword({ email, password })
+    if (signed.error || !signed.data.session) throw new Error('signInRequired')
+  }
+  if (credentials.simulateApple === true) return { client, login }
+  await login()
+  return { client }
 }

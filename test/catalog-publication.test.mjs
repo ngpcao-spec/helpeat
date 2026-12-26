@@ -61,6 +61,7 @@ before(async () => {
   await db.exec(await read('../supabase/migrations/20261207153805_helpeat_retained_review_ratings.sql'))
   await db.exec(await read('../supabase/migrations/20261221084128_helpeat_meal_discovery.sql'))
   await db.exec(await read('../supabase/migrations/20261221094943_helpeat_daily_refresh.sql'))
+  await db.exec(await read('../supabase/migrations/20261226065747_helpeat_apple_journal.sql'))
   await query('insert into auth.users (id) values ($1),($2),($3)', [owner, googleA, googleB])
   const [{ id: org }] = (await query('select id from public.organizations where created_by=$1', [owner])).rows
   await query("insert into private.dish_names values ($1,'Phở'),($2,'Bún'),($3,'Cơm')", [phoDish, bunDish, disabledDish])
@@ -759,4 +760,29 @@ test('refresh previous-meal reads and erasure use the authenticated owner and Vi
   await asRole('anon', {}, () => assert.rejects(refreshState(today, 'lunch'), { code: '42501' }))
   await userA(() => assert.rejects(refreshQuery('claim', [googleA, today, 'lunch', 0]), { code: '42501' }))
   await userA(() => assert.rejects(query('select * from private.helpeat_daily_refreshes'), { code: '42501' }))
+})
+
+test('Apple-only journal RLS binds meals and dishes to auth.uid across sessions', async () => {
+  const first = 'aaaaaaaa-0000-4000-8000-000000000008'
+  const other = 'aaaaaaaa-0000-4000-8000-000000000009'
+  await query('insert into auth.users (id) values ($1),($2)', [first, other])
+  const apple = sub => ({ sub, app_metadata: { provider: 'apple', providers: ['apple'] }, amr: [{ method: 'oauth' }] })
+  const dish = 'Repas Apple RLS'
+  const id = await asRole('authenticated', apple(first), async () => {
+    const row = (await query("select public.helpeat_save_recommended_meal(current_date-1,'lunch','confirmed',$1,null) id", [[dish]])).rows[0]
+    assert.equal((await query('select public.helpeat_google_user() id')).rows[0].id, null)
+    return row.id
+  })
+  await asRole('authenticated', { ...apple(first), session_id: 'new-session' }, async () => {
+    const [meal] = (await query('select * from public.helpeat_journal_entries(current_date-1,current_date)')).rows
+    assert.equal(meal.meal_slot, 'lunch')
+    assert.equal(meal.helpeat_meal_items[0].name, dish)
+  })
+  for (const claims of [apple(other), { ...apple(first), amr: [{ method: 'password' }] },
+    { ...apple(first), is_anonymous: true }, { ...apple(first), app_metadata: {}, user_metadata: apple(first).app_metadata }]) {
+    await asRole('authenticated', claims, async () => {
+      assert.deepEqual((await query('select id from public.helpeat_meals where id=$1', [id])).rows, [])
+      assert.deepEqual((await query('select name from public.helpeat_meal_items where meal_id=$1', [id])).rows, [])
+    })
+  }
 })
