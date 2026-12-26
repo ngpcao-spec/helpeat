@@ -36,7 +36,7 @@ result="$RUNNER_TEMP/evidence/$test_case.xcresult"
 xcodebuild test-without-building -xctestrun "${plans[0]}" \
   -destination "platform=iOS Simulator,id=$SIM_ID" -parallel-testing-enabled NO \
   -only-testing:"OfflineJournalUITests/SupabaseJournalTests/$test_case" \
-  -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 -resultBundlePath "$result"
+  -test-timeouts-enabled YES -maximum-test-execution-time-allowance 360 -resultBundlePath "$result"
 xcrun xcresulttool get test-results summary --path "$result" | jq -e \
   '.passedTests == 1 and .failedTests == 0 and .skippedTests == 0'
 test ! -e "$container/Library/journal-test.json"

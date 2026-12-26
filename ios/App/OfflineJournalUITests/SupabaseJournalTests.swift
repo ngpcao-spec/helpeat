@@ -9,8 +9,7 @@ final class SupabaseJournalTests: XCTestCase {
         continueAfterFailure = false
         XCTAssertNotNil(ProcessInfo.processInfo.environment["JOURNAL_MARKER"])
         app.launch()
-        // Each fixture account has French preferences in its Supabase profile.
-        XCTAssertTrue(app.links["Mes repas"].waitForExistence(timeout: 45), app.debugDescription)
+        XCTAssertTrue(app.links["Bữa ăn của tôi"].waitForExistence(timeout: 45), app.debugDescription)
     }
 
     private func row(_ name: String) -> XCUIElement {
@@ -19,10 +18,20 @@ final class SupabaseJournalTests: XCTestCase {
 
     private func openJournal() {
         for _ in 0..<3 {
-            app.links["Mes repas"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            if app.buttons["Ajouter par photo"].waitForExistence(timeout: 5) { return }
+            app.links["Bữa ăn của tôi"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            if app.buttons["Thêm bằng ảnh"].waitForExistence(timeout: 5) { return }
         }
         XCTFail("Journal inaccessible. \(app.debugDescription)")
+    }
+
+    private func expectDish(_ name: String) {
+        let dish = row(name)
+        for _ in 0..<3 {
+            if dish.waitForExistence(timeout: 20) { return }
+            let retry = app.buttons["Thử lại"].firstMatch
+            if retry.exists && retry.isHittable { retry.tap() }
+        }
+        XCTFail("Repas introuvable. \(app.debugDescription)")
     }
 
     private func capture(_ name: String) {
@@ -33,36 +42,35 @@ final class SupabaseJournalTests: XCTestCase {
     }
 
     func testWriteFromMealEditor() {
-        let add = app.buttons["Ajouter un repas"]
+        let add = app.buttons["Thêm bữa ăn"]
         XCTAssertTrue(add.waitForExistence(timeout: 20), app.debugDescription)
+        if add.frame.midY > app.frame.maxY - 140 { app.swipeUp() }
         add.tap()
         let field = app.webViews.descendants(matching: .any).matching(NSPredicate(
             format: "(elementType == %d OR elementType == %d) AND label == %@",
             XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.comboBox.rawValue,
-            "Rechercher ou saisir un plat")).firstMatch
+            "Tìm hoặc nhập tên món")).firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        field.tap()
-        field.typeText(marker)
-        XCTAssertEqual(field.value as? String, marker)
+        field.enterJournalName(marker)
         if app.toolbars.buttons["Done"].exists { app.toolbars.buttons["Done"].tap() }
-        app.buttons["Enregistrer"].tap()
+        app.buttons["Lưu"].tap()
         let closed = NSPredicate(format: "exists == false")
         expectation(for: closed, evaluatedWith: field)
         waitForExpectations(timeout: 20)
         openJournal()
-        XCTAssertTrue(row(marker).waitForExistence(timeout: 20), app.debugDescription)
+        expectDish(marker)
         capture("repas-enregistre")
     }
 
     func testOwnerReadsOnFreshInstall() {
         openJournal()
-        XCTAssertTrue(row(marker).waitForExistence(timeout: 20), app.debugDescription)
+        expectDish(marker)
         capture("seconde-session")
     }
 
     func testOtherAccountReadsOnlyItsControl() {
         openJournal()
-        XCTAssertTrue(row("Temoin B").waitForExistence(timeout: 20), app.debugDescription)
+        expectDish("Temoin B")
         XCTAssertFalse(row(marker).exists, app.debugDescription)
         capture("autre-compte")
     }

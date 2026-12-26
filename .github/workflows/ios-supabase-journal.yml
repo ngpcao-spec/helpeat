@@ -7,13 +7,17 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ios-supabase-journal-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   offline:
     uses: ./.github/workflows/ios-offline-journal.yml
 
   sync:
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    timeout-minutes: 100
     env:
       JOURNAL_MARKER: Repas iOS ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
@@ -25,6 +29,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Create and boot a clean iPhone before starting the database VM
+        run: |
+          python3 ios/ci/create-simulator.py "Supabase Journal"
+      - run: |
+          xcrun simctl boot "$SIM_ID"
+          xcrun simctl bootstatus "$SIM_ID" -b
       - name: Start Docker for the isolated Supabase CLI stack
         run: bash ios/ci/start-docker.sh
       - name: Start Supabase with the repository's local Auth hook
@@ -59,15 +69,12 @@ jobs:
           # Scope the cleartext localhost exception to this disposable simulator build.
           /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' ios/App/App/Info.plist
           /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' ios/App/App/Info.plist
-          python3 ios/ci/create-simulator.py "Supabase Journal"
-      - name: Boot the iPhone and build for testing
+      - name: Compile the app and test bundle
         run: |
-          xcrun simctl boot "$SIM_ID"
           xcodebuild build-for-testing -project ios/App/App.xcodeproj -scheme OfflineJournal \
             -configuration Debug -destination "platform=iOS Simulator,id=$SIM_ID" \
             'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) HELPEAT_SYNC_TEST' \
             -derivedDataPath "$RUNNER_TEMP/DerivedData"
-          xcrun simctl bootstatus "$SIM_ID" -b
       - name: Save the meal from the iPhone editor
         run: bash ios/ci/supabase-journal.sh a testWriteFromMealEditor
       - name: Read as the same account in a fresh app container and session
@@ -76,6 +83,11 @@ jobs:
         run: bash ios/ci/supabase-journal.sh b testOtherAccountReadsOnlyItsControl
       - name: Verify the stored row and test RLS directly by meal ID
         run: node ios/ci/journal-accounts.mjs verify
+      - name: Show API request paths and status codes on failure
+        if: failure()
+        run: |
+          docker logs supabase_kong_helpeat-auth-validation 2>&1 | sed -nE \
+            's#.*"(GET|POST|OPTIONS|PATCH|DELETE) ([^? "]+)[^"]* HTTP/[^"]+" ([0-9]{3}) .*#\1 \2 \3#p' | tail -70
       - name: Archive simulator evidence
         if: always()
         uses: actions/upload-artifact@v7

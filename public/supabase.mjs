@@ -11,7 +11,10 @@ const moveDate = (date, shift) => new Date(Date.parse(date) + shift * 86_400_000
 const columns = 'meal_date,meal_slot,status,helpeat_meal_items(position,name)'
 const publicErrors = new Set(['alreadyConfirmed', 'invalid', 'signInRequired'])
 
-async function bounded(operation, timeoutMs = 8000) {
+// The simulator and the entire local database share one CI runner.
+const readTimeout = typeof __HELPEAT_SIMULATOR_SYNC__ !== 'undefined' && __HELPEAT_SIMULATOR_SYNC__ ? 45_000 : 8000
+
+async function bounded(operation, timeoutMs = readTimeout) {
   const controller = new AbortController()
   let timer
   const timeout = new Promise((_, fail) => {

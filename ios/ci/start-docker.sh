@@ -21,5 +21,5 @@ tar xzf docker.tgz --strip-components 1 -C bin docker/docker
 chmod +x bin/colima
 export PATH="$dir/bin:$PATH"
 echo "$dir/bin" >> "$GITHUB_PATH"
-colima start --cpu 2 --memory 4 --vm-type vz --mount-type virtiofs
+colima start --cpu 2 --memory 3 --vm-type vz --mount-type virtiofs
 docker info --format '{{.ServerVersion}}'

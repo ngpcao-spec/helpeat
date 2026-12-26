@@ -33,7 +33,7 @@ if (process.argv[2] === 'prepare') {
     const credentials = { email: 'journal-' + account + '@example.test', password: randomBytes(24).toString('hex') }
     ok(await admin.auth.admin.createUser({ ...credentials, email_confirm: true }))
     const { journal } = await session(credentials)
-    await journal.api('preferences', 'PUT', { locale: 'fr', zone: 'Da Nang',
+    await journal.api('preferences', 'PUT', { locale: 'vi', zone: 'Da Nang',
       times: { breakfast: '06:00', lunch: '10:00', dinner: '16:30' } })
     assert.deepEqual((await journal.api('journal')).entries, [])
     if (account === 'b') await journal.api('meal', 'PUT', { date: vietnamTime().date,

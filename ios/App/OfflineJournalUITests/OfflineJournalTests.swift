@@ -1,5 +1,22 @@
 import XCTest
 
+extension XCUIElement {
+    // WebKit can expose only the first characters while the simulator keyboard
+    // is catching up. Resume at the actual field value, and require an exact match.
+    func enterJournalName(_ name: String) {
+        tap()
+        var prefix = ""
+        for _ in 0..<3 {
+            typeText(String(name.dropFirst(prefix.count)))
+            let exact = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", name), object: self)
+            if XCTWaiter.wait(for: [exact], timeout: 5) == .completed { return }
+            guard let current = value as? String, name.hasPrefix(current) else { break }
+            prefix = current
+        }
+        XCTAssertEqual(value as? String, name)
+    }
+}
+
 final class OfflineJournalTests: XCTestCase {
     func testJournalSurvivesOfflineRelaunch() throws {
         continueAfterFailure = false
@@ -44,9 +61,7 @@ final class OfflineJournalTests: XCTestCase {
             "Rechercher ou saisir un plat"))
         let field = fields.element(boundBy: 1)
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        field.tap()
-        field.typeText(marker)
-        XCTAssertEqual(field.value as? String, marker)
+        field.enterJournalName(marker)
         if app.toolbars.buttons["Done"].exists { app.toolbars.buttons["Done"].tap() }
         tap(app.buttons["Enregistrer"])
 
