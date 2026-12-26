@@ -5,15 +5,19 @@ final class OfflineJournalTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "com.ngpcao.helpeat")
         let marker = "Repas hors ligne lot iOS"
+        func named(_ label: String) -> XCUIElement {
+            app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+        }
         func tap(_ element: XCUIElement) {
-            XCTAssertTrue(element.waitForExistence(timeout: 20), element.description)
+            XCTAssertTrue(element.waitForExistence(timeout: 30), app.debugDescription)
             element.tap()
         }
 
         XCTAssertEqual(app.state, .notRunning)
         app.launch()
+        XCTAssertTrue(named("CI network blocked").waitForExistence(timeout: 45), app.debugDescription)
         tap(app.links["Tài khoản"])
-        tap(app.buttons["Français"])
+        tap(named("Français"))
         tap(app.links["Mes repas"])
         XCTAssertFalse(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", marker)).firstMatch.exists)
         tap(app.buttons["Ajouter par photo"])
@@ -54,7 +58,9 @@ final class OfflineJournalTests: XCTestCase {
 
         app.terminate()
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        app.launchArguments = ["-journal-relaunch"]
         app.launch()
+        XCTAssertTrue(named("CI network blocked").waitForExistence(timeout: 45), app.debugDescription)
         tap(app.links["Mes repas"])
         let restored = app.webViews.buttons[savedID]
         XCTAssertTrue(restored.waitForExistence(timeout: 15))

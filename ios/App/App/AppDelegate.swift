@@ -1,5 +1,9 @@
 import UIKit
 import Capacitor
+#if HELPEAT_OFFLINE_TEST && targetEnvironment(simulator)
+import Network
+import WebKit
+#endif
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -7,7 +11,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        #if HELPEAT_OFFLINE_TEST && targetEnvironment(simulator)
+        guard #available(iOS 17.0, *) else { fatalError("Simulator proxy requires iOS 17") }
+        let proxy = ProxyConfiguration(httpCONNECTProxy: .hostPort(host: "127.0.0.1", port: 18443))
+        NWParameters.PrivacyContext.default.proxyConfigurations = [proxy]
+        WKWebsiteDataStore.default().proxyConfigurations = [proxy]
+        #endif
         return true
     }
 

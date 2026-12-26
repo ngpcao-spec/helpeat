@@ -52,6 +52,7 @@ jobs:
           xcrun simctl bootstatus "$SIM_ID" -b
           xcodebuild build-for-testing -project ios/App/App.xcodeproj -scheme OfflineJournal \
             -configuration Debug -destination "platform=iOS Simulator,id=$SIM_ID" \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) HELPEAT_OFFLINE_TEST' \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" -resultBundlePath "$RUNNER_TEMP/evidence/Build.xcresult"
           xcrun simctl install "$SIM_ID" "$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/App.app"
           xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios16.4-simulator \
