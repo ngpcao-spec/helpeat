@@ -29,6 +29,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Check the cache of public Supabase images for the Intel runner
+        id: images
+        uses: actions/cache/restore@v5
+        with:
+          path: .helpeat-ci-images
+          key: helpeat-supabase-cli-2.118.0-linux-amd64-v1
+          enableCrossOsArchive: true
+          lookup-only: true
       - name: Exercise the migrated journal with two local Apple-claim fixtures
         run: |
           export HELPEAT_ISOLATED_STACK="$RUNNER_TEMP/apple-development"
@@ -37,7 +45,26 @@ jobs:
           node ios/ci/journal-accounts.mjs reconnect apple
           node ios/ci/journal-accounts.mjs verify apple
 
+      - name: Export the public images used by the isolated stack
+        if: steps.images.outputs.cache-hit != 'true'
+        run: |
+          mkdir .helpeat-ci-images
+          docker ps --filter name=helpeat-apple-development --format '{{.Image}}' | sort -u > .helpeat-ci-images/images
+          grep -q '/postgres:' .helpeat-ci-images/images
+          grep -q '/gotrue:' .helpeat-ci-images/images
+          grep -q '/postgrest:' .helpeat-ci-images/images
+          grep -q '/kong:' .helpeat-ci-images/images
+          xargs docker image save < .helpeat-ci-images/images | gzip -1 > .helpeat-ci-images/upstream.tar.gz
+      - name: Cache the upstream image layers for macOS
+        if: steps.images.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: .helpeat-ci-images
+          key: helpeat-supabase-cli-2.118.0-linux-amd64-v1
+          enableCrossOsArchive: true
+
   sync:
+    needs: apple-auth
     runs-on: macos-26-intel
     timeout-minutes: 150
     env:
@@ -57,8 +84,23 @@ jobs:
         run: |
           xcrun simctl boot "$SIM_ID"
           xcrun simctl bootstatus "$SIM_ID" -b
+      - name: Shut down the initialized iPhone during backend setup
+        run: xcrun simctl shutdown "$SIM_ID"
+      - name: Restore the upstream Supabase image layers on the Mac
+        id: images
+        uses: actions/cache/restore@v5
+        with:
+          path: .helpeat-ci-images
+          key: helpeat-supabase-cli-2.118.0-linux-amd64-v1
+          enableCrossOsArchive: true
       - name: Start Docker for the isolated Supabase CLI stack
         run: bash ios/ci/start-docker.sh
+      - name: Load the public images into the disposable Docker VM
+        if: steps.images.outputs.cache-hit == 'true'
+        run: |
+          docker load -i .helpeat-ci-images/upstream.tar.gz
+          while IFS= read -r image; do docker image inspect "$image" --format '{{.Os}}/{{.Architecture}}'; done < .helpeat-ci-images/images
+          rm .helpeat-ci-images/upstream.tar.gz
       - name: Start the disposable Apple-enabled Supabase stack and apply the journal migration
         run: |
           stack="$RUNNER_TEMP/helpeat-apple-development"
@@ -89,6 +131,10 @@ jobs:
             -configuration Debug -destination "generic/platform=iOS Simulator" ARCHS="$(uname -m)" \
             CODE_SIGN_ENTITLEMENTS= 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) HELPEAT_SYNC_TEST' \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" -resultBundlePath "$RUNNER_TEMP/evidence/Build.xcresult"
+      - name: Resume the initialized iPhone for the journal tests
+        run: |
+          xcrun simctl boot "$SIM_ID"
+          xcrun simctl bootstatus "$SIM_ID" -b
       - name: Save the meal from the iPhone editor
         run: bash ios/ci/supabase-journal.sh a write
       - name: Verify the stored row and test RLS directly by meal ID
