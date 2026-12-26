@@ -1,5 +1,36 @@
 import UIKit
 import Capacitor
+#if HELPEAT_SYNC_TEST && targetEnvironment(simulator)
+import WebKit
+
+private final class JournalTestController: CAPBridgeViewController, WKScriptMessageHandler {
+    private let library = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library")
+
+    override func capacitorDidLoad() {
+        super.capacitorDidLoad()
+        guard let scripts = webView?.configuration.userContentController else { return }
+        let loginFile = library.appendingPathComponent("journal-test.json")
+        let scriptFile = library.appendingPathComponent("journal-interface.js")
+        guard let login = try? String(contentsOf: loginFile, encoding: .utf8),
+              let driver = try? String(contentsOf: scriptFile, encoding: .utf8) else { return }
+        try? FileManager.default.removeItem(at: loginFile)
+        try? FileManager.default.removeItem(at: scriptFile)
+        let local = "location.protocol === 'capacitor:' && location.hostname === 'localhost'"
+        scripts.addUserScript(WKUserScript(source: "if (\(local)) globalThis.helpeatTestIdentity = \(login);",
+                                           injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let world = WKContentWorld.world(name: "JournalUITest")
+        scripts.add(self, contentWorld: world, name: "journalEvidence")
+        scripts.addUserScript(WKUserScript(source: "if (\(local)) {\n" + driver + "\n}",
+                                           injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: world))
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let result = message.body as? [String: Any],
+              let data = try? JSONSerialization.data(withJSONObject: result) else { return }
+        try? data.write(to: library.appendingPathComponent("journal-result.json"), options: .atomic)
+    }
+}
+#endif
 #if HELPEAT_OFFLINE_TEST && targetEnvironment(simulator)
 import WebKit
 
@@ -33,6 +64,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window = UIWindow(windowScene: windowScene)
         #if HELPEAT_OFFLINE_TEST && targetEnvironment(simulator)
         window?.rootViewController = OfflineProbeController()
+        #elseif HELPEAT_SYNC_TEST && targetEnvironment(simulator)
+        window?.rootViewController = JournalTestController()
         #else
         window?.rootViewController = CAPBridgeViewController()
         #endif

@@ -2364,7 +2364,9 @@ async function initialize() {
     } else if (realMode) {
       const { createRealApi, googleReturn } = await import('./supabase.mjs')
       callback = googleReturn(location.href)
-      realClient = createRealApi(realConfig, new URL(location.pathname, location.origin))
+      const client = typeof __HELPEAT_SIMULATOR_SYNC__ !== 'undefined' && __HELPEAT_SIMULATOR_SYNC__
+        ? await (await import('../ios/ci/password-session.mjs')).simulatorClient(realConfig) : undefined
+      realClient = createRealApi(realConfig, new URL(location.pathname, location.href), client)
       waiting = setTimeout(() => showStartupRetry('serverSlow', 'status'), 8000)
     }
     state.session = await api(realMode && !outingPilot ? 'startup-session' : 'session')
