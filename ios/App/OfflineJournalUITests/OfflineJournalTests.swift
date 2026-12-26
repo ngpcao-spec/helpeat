@@ -40,21 +40,24 @@ final class OfflineJournalTests: XCTestCase {
 
         let row = app.webViews.buttons.containing(NSPredicate(format: "label CONTAINS %@", marker)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15))
-        let savedID = row.identifier
-        XCTAssertNotNil(savedID.range(of: #"^journal-\d{4}-\d{2}-\d{2}-(breakfast|lunch|dinner)-1$"#,
-                                      options: .regularExpression), savedID)
-        let parts = savedID.components(separatedBy: "-")
-        let date = parts[1...3].joined(separator: "-")
-        let slot = try XCTUnwrap(["breakfast": "Petit-déjeuner", "lunch": "Déjeuner", "dinner": "Dîner"][parts[4]])
-        XCTAssertTrue(row.label.contains(slot))
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.dateFormat = "yyyy-MM-dd"
-        let savedDay = try XCTUnwrap(formatter.date(from: date))
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "EEEE d MMMM"
-        let heading = formatter.string(from: savedDay)
+        // WKWebView exposes the journal's text and frames to VoiceOver/XCTest.
+        // Read the closest date heading above this dish, including across midnight.
+        func displayedMeal(_ dish: XCUIElement) throws -> (date: String, slot: String) {
+            let days = app.webViews.descendants(matching: .any).matching(NSPredicate(
+                format: "label MATCHES[c] %@", #"(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+\d{1,2}\s+\p{L}+"#))
+            let dishFrame = dish.frame
+            let headings = days.allElementsBoundByIndex.filter {
+                !$0.frame.isEmpty && $0.frame.maxY <= dishFrame.midY
+            }
+            let heading = try XCTUnwrap(headings.max { $0.frame.maxY < $1.frame.maxY }, app.debugDescription)
+            let slot = try XCTUnwrap(["Petit-déjeuner", "Déjeuner", "Dîner"].first { slot in
+                dish.label.contains(slot) || dish.descendants(matching: .any)
+                    .matching(NSPredicate(format: "label ==[c] %@", slot)).firstMatch.exists
+            }, dish.debugDescription)
+            return (heading.label, slot)
+        }
+        let saved = try displayedMeal(row)
+        print("Saved journal: \(saved.date), \(saved.slot), \(marker)")
 
         app.terminate()
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
@@ -62,14 +65,12 @@ final class OfflineJournalTests: XCTestCase {
         app.launch()
         XCTAssertTrue(named("CI network blocked").waitForExistence(timeout: 45), app.debugDescription)
         tap(app.links["Mes repas"])
-        let restored = app.webViews.buttons[savedID]
-        XCTAssertTrue(restored.waitForExistence(timeout: 15))
-        XCTAssertTrue(restored.label.contains(marker))
-        XCTAssertTrue(restored.label.contains(slot))
-        XCTAssertTrue(app.webViews.descendants(matching: .any).matching(
-            NSPredicate(format: "label ==[c] %@", heading)).firstMatch.exists, heading)
-        XCTAssertTrue(restored.isHittable)
-        print("Restored journal: \(date), \(slot), \(marker)")
+        XCTAssertTrue(row.waitForExistence(timeout: 20), app.debugDescription)
+        let restored = try displayedMeal(row)
+        XCTAssertEqual(restored.date, saved.date)
+        XCTAssertEqual(restored.slot, saved.slot)
+        XCTAssertTrue(row.isHittable, row.debugDescription)
+        print("Restored journal: \(restored.date), \(restored.slot), \(marker)")
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screenshot.name = "journal-apres-relance"
         screenshot.lifetime = .keepAlways

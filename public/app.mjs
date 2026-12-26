@@ -686,8 +686,7 @@ function journal() {
             + (image ? '<img class="journal-dish-image" src="' + esc(image) + '" alt="" loading="lazy" decoding="async"'
               + ' referrerpolicy="no-referrer" data-images="' + esc(JSON.stringify(backups)) + '">' : '')
             + '</a>'
-            + '<button class="journal-edit" id="journal-' + date + '-' + meal + '-' + index
-            + '" type="button" data-action="edit-meal" data-date="' + date
+            + '<button class="journal-edit" type="button" data-action="edit-meal" data-date="' + date
             + '" data-meal="' + meal + '"><span class="journal-meal-slot">' + icon(journalIcons[meal]) + t(meal) + '</span>'
             + '<strong>' + esc(dish.name) + '</strong>'
             + (restaurantName ? '<small class="journal-restaurant-name">' + esc(restaurantName) + '</small>' : '')
