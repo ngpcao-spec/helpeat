@@ -71,7 +71,7 @@ final class OfflineJournalTests: XCTestCase {
         XCTAssertEqual(restored.slot, saved.slot)
         XCTAssertTrue(row.isHittable, row.debugDescription)
         print("Restored journal: \(restored.date), \(restored.slot), \(marker)")
-        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        let screenshot = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
         screenshot.name = "journal-apres-relance"
         screenshot.lifetime = .keepAlways
         add(screenshot)
