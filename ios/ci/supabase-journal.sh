@@ -1,42 +1,39 @@
 #!/bin/bash
 set -euo pipefail
 umask 077
-products="$RUNNER_TEMP/DerivedData/Build/Products"
-plans=("$products"/*.xctestrun)
-[[ $# == 2 && ${#plans[@]} == 1 && -f "${plans[0]}" ]]
 account=$1
-test_case=$2
+phase=$2
+case "$account/$phase" in a/write|a/read|b/other) ;; *) exit 2 ;; esac
 bundle=com.ngpcao.helpeat
-# A different app data container for every phase, also unlinking all WKWebView data.
+evidence="$RUNNER_TEMP/evidence"
 if xcrun simctl get_app_container "$SIM_ID" "$bundle" data >/dev/null 2>&1; then
+  xcrun simctl terminate "$SIM_ID" "$bundle"
   xcrun simctl uninstall "$SIM_ID" "$bundle"
 fi
-xcrun simctl install "$SIM_ID" "$products/Debug-iphonesimulator/App.app"
+xcrun simctl install "$SIM_ID" "$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/App.app"
 container=$(xcrun simctl get_app_container "$SIM_ID" "$bundle" data)
-if test -f "$RUNNER_TEMP/containers"; then
-  ! grep -Fxq "$container" "$RUNNER_TEMP/containers" || exit 1
+if test -f "$RUNNER_TEMP/containers" && grep -Fxq "$container" "$RUNNER_TEMP/containers"; then
+  echo "Reused data container" >&2
+  exit 1
 fi
 echo "$container" >> "$RUNNER_TEMP/containers"
-install -m 600 "$HELPEAT_ISOLATED_STACK/$account.json" "$container/Library/journal-test.json"
+fixture="$container/Library"
+install -m 600 "$HELPEAT_ISOLATED_STACK/$account.json" "$fixture/journal-test.json"
+cp ios/ci/journal-interface.js "$fixture/journal-interface.js"
+jq -ncr --arg phase "$phase" --arg marker "$JOURNAL_MARKER" \
+  '{phase:$phase,marker:$marker} | "exerciseJournal(" + tojson + ")"' >> "$fixture/journal-interface.js"
+test ! -e "$fixture/journal-result.json"
+xcrun simctl launch "$SIM_ID" "$bundle"
 
-python3 - "${plans[0]}" <<'PY'
-import os, plistlib, sys
-from pathlib import Path
-path = Path(sys.argv[1])
-plan = plistlib.loads(path.read_bytes())
-if "TestConfigurations" in plan:
-    targets = [target for config in plan["TestConfigurations"] for target in config["TestTargets"]]
-else:
-    targets = [value for name, value in plan.items() if name != "__xctestrun_metadata__"]
-assert len(targets) == 1, "Expected one UI test target"
-targets[0].setdefault("EnvironmentVariables", {})["JOURNAL_MARKER"] = os.environ["JOURNAL_MARKER"]
-path.write_bytes(plistlib.dumps(plan))
-PY
-result="$RUNNER_TEMP/evidence/$test_case.xcresult"
-xcodebuild test-without-building -xctestrun "${plans[0]}" \
-  -destination "platform=iOS Simulator,id=$SIM_ID" -parallel-testing-enabled NO \
-  -only-testing:"OfflineJournalUITests/SupabaseJournalTests/$test_case" \
-  -test-timeouts-enabled YES -maximum-test-execution-time-allowance 360 -resultBundlePath "$result"
-xcrun xcresulttool get test-results summary --path "$result" | jq -e \
-  '.passedTests == 1 and .failedTests == 0 and .skippedTests == 0'
-test ! -e "$container/Library/journal-test.json"
+for attempt in {1..180}; do
+  test ! -e "$fixture/journal-result.json" || break
+  sleep 2
+done
+xcrun simctl io "$SIM_ID" screenshot "$evidence/$phase.png"
+test -s "$fixture/journal-result.json"
+cp "$fixture/journal-result.json" "$evidence/$phase.json"
+cat "$evidence/$phase.json"
+jq -e --arg phase "$phase" '.ok == true and .phase == $phase' "$evidence/$phase.json"
+if [[ "$phase" == read ]]; then
+  jq -es 'map({name,date,slot,heading,slotLabel}) | .[0] == .[1]' "$evidence/write.json" "$evidence/read.json"
+fi

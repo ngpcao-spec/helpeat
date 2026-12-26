@@ -29,12 +29,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Create and boot a clean iPhone before starting the database VM
-        run: |
-          python3 ios/ci/create-simulator.py "Supabase Journal"
-      - run: |
-          xcrun simctl boot "$SIM_ID"
-          xcrun simctl bootstatus "$SIM_ID" -b
       - name: Start Docker for the isolated Supabase CLI stack
         run: bash ios/ci/start-docker.sh
       - name: Start Supabase with the repository's local Auth hook
@@ -63,26 +57,32 @@ jobs:
             docker exec -i "$db" sh -c 'cat > /tmp/journal/home-tables.sql'
           docker exec -iw /tmp/journal "$db" psql -X -U postgres -v ON_ERROR_STOP=1 < ios/ci/journal-schema.sql
           node ios/ci/journal-accounts.mjs prepare
-      - name: Build the loopback-only app and UI tests
+      - name: Bundle the app for the local Supabase endpoint
         run: |
           npm run ios:sync:test
           # Scope the cleartext localhost exception to this disposable simulator build.
           /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' ios/App/App/Info.plist
           /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' ios/App/App/Info.plist
-      - name: Compile the app and test bundle
+      - name: Compile the simulator app
         run: |
-          xcodebuild build-for-testing -project ios/App/App.xcodeproj -scheme OfflineJournal \
-            -configuration Debug -destination "platform=iOS Simulator,id=$SIM_ID" \
+          xcodebuild build -project ios/App/App.xcodeproj -scheme App \
+            -configuration Debug -destination "generic/platform=iOS Simulator" ARCHS="$(uname -m)" \
             'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) HELPEAT_SYNC_TEST' \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData"
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" -resultBundlePath "$RUNNER_TEMP/evidence/Build.xcresult"
+      - name: Create a fresh iPhone
+        run: python3 ios/ci/create-simulator.py "Supabase Journal"
+      - name: Boot the iPhone
+        run: |
+          xcrun simctl boot "$SIM_ID"
+          xcrun simctl bootstatus "$SIM_ID" -b
       - name: Save the meal from the iPhone editor
-        run: bash ios/ci/supabase-journal.sh a testWriteFromMealEditor
-      - name: Read as the same account in a fresh app container and session
-        run: bash ios/ci/supabase-journal.sh a testOwnerReadsOnFreshInstall
-      - name: Open a fresh installation as the other account
-        run: bash ios/ci/supabase-journal.sh b testOtherAccountReadsOnlyItsControl
+        run: bash ios/ci/supabase-journal.sh a write
       - name: Verify the stored row and test RLS directly by meal ID
         run: node ios/ci/journal-accounts.mjs verify
+      - name: Read as the same account in a fresh app container and session
+        run: bash ios/ci/supabase-journal.sh a read
+      - name: Open a fresh installation as the other account
+        run: bash ios/ci/supabase-journal.sh b other
       - name: Show API request paths and status codes on failure
         if: failure()
         run: |
@@ -93,5 +93,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ios-supabase-journal
-          path: ${{ runner.temp }}/evidence/*.xcresult
+          path: ${{ runner.temp }}/evidence/
           if-no-files-found: ignore

@@ -3,14 +3,31 @@ import Capacitor
 #if HELPEAT_SYNC_TEST && targetEnvironment(simulator)
 import WebKit
 
-private final class JournalTestController: CAPBridgeViewController {
+private final class JournalTestController: CAPBridgeViewController, WKScriptMessageHandler {
+    private let library = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library")
+
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
-        let file = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/journal-test.json")
-        guard let data = try? Data(contentsOf: file), let json = String(data: data, encoding: .utf8) else { return }
-        try? FileManager.default.removeItem(at: file)
-        let source = "if (location.protocol === 'capacitor:' && location.hostname === 'localhost') globalThis.helpeatTestIdentity = \(json);"
-        webView?.configuration.userContentController.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        guard let scripts = webView?.configuration.userContentController else { return }
+        let loginFile = library.appendingPathComponent("journal-test.json")
+        let scriptFile = library.appendingPathComponent("journal-interface.js")
+        guard let login = try? String(contentsOf: loginFile, encoding: .utf8),
+              let driver = try? String(contentsOf: scriptFile, encoding: .utf8) else { return }
+        try? FileManager.default.removeItem(at: loginFile)
+        try? FileManager.default.removeItem(at: scriptFile)
+        let local = "location.protocol === 'capacitor:' && location.hostname === 'localhost'"
+        scripts.addUserScript(WKUserScript(source: "if (\(local)) globalThis.helpeatTestIdentity = \(login);",
+                                           injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let world = WKContentWorld.world(name: "JournalUITest")
+        scripts.add(self, contentWorld: world, name: "journalEvidence")
+        scripts.addUserScript(WKUserScript(source: "if (\(local)) {\n" + driver + "\n}",
+                                           injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: world))
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let result = message.body as? [String: Any],
+              let data = try? JSONSerialization.data(withJSONObject: result) else { return }
+        try? data.write(to: library.appendingPathComponent("journal-result.json"), options: .atomic)
     }
 }
 #endif
