@@ -16,7 +16,7 @@ const fixtureDishes = [...documented, ...Array.from({ length: 62 }, (_, index) =
   id: 'dish-' + String(index).padStart(2, '0'), name: 'Món thử ' + String(index).padStart(2, '0'),
 }))].map(dish => ({ ...dish, enabled: true, priceVnd: 30000 }))
 
-function replay({ dishes = fixtureDishes, pause } = {}) {
+function replay({ dishes = fixtureDishes, pause, pendingResult } = {}) {
   const catalogue = { source: 'HOME Reviews', version: 1, restaurants: [{ id: place, name: 'Test Nha Trang',
     venueType: 'street_food', latitude: coordinates.lat, longitude: coordinates.lng, dishes }] }
   const identities = dishFamilies(homeCatalog(catalogue))
@@ -24,7 +24,9 @@ function replay({ dishes = fixtureDishes, pause } = {}) {
   const placements = []
   const edge = []
   const rpc = []
-  const getState = key => rounds.get(key) ?? { status: 'new', generation: 0, primary: [], discoveries: [], excludedFamilies: [] }
+  const empty = { status: 'new', generation: 0, primary: [], discoveries: [], excludedFamilies: [] }
+  if (pendingResult) rounds.set(date + ':dinner', { ...empty, status: 'pending', recoverable: true })
+  const getState = key => rounds.get(key) ?? empty
   const stateFor = (key, full = true) => ({ ...getState(key), ...(full ? {
     today: date, cooldownDays: 7, history: [{ mainDish: 'mon thu 61', date: '2026-12-14', meal: 'lunch' }], placements,
     consumed: [{ name: 'Món thử 60', count: 2, recentCount: 2 }],
@@ -43,10 +45,12 @@ function replay({ dishes = fixtureDishes, pause } = {}) {
         if (name === 'helpeat_daily_refresh_state') return { data: stateFor(key, !params.p_summary) }
         if (name === 'helpeat_daily_refresh_begin') {
           const { p_expected: expected, p_manual: manual } = params
-          if (expected !== round.generation || round.status === 'pending' || round.status === 'ready' && !manual) {
+          const pending = round.status === 'pending'
+          if (expected !== round.generation || pending && (manual || !round.recoverable) || round.status === 'ready' && !manual) {
             return { data: { ...stateFor(key, false), started: false } }
           }
           rounds.set(key, { ...round, generation: manual ? expected + 1 : expected, status: 'pending',
+            recoverable: false,
             excludedFamilies: [...round.excludedFamilies, ...[...round.primary, ...round.discoveries].map(pick => pick.family)] })
           return { data: { ...stateFor(key), started: true, writerToken: 'writer-' + getState(key).generation } }
         }
@@ -65,6 +69,7 @@ function replay({ dishes = fixtureDishes, pause } = {}) {
       functions: { invoke: async (_name, { body: request }) => {
         edge.push(request.familySelection.generation)
         await pause?.(request.familySelection.generation)
+        if (pendingResult === 'pending') return { data: { state: 'pending' } }
         return { data: { state: 'ai', catalogueRevision: 'current', recommendations: documented.map(({ id }) => ({
           dish_id: id, restaurant_id: place, reason: 'Gợi ý trong kiểm thử.',
         })) } }
@@ -126,4 +131,28 @@ test('two independently connected devices converge on one refresh', async () => 
   const staleClick = await model.api()('today', 'POST', refresh)
   assert.deepEqual(model.families(staleClick), model.families(updated))
   assert.deepEqual(model.edge, [0, 1])
+})
+
+test('an interrupted round publishes its previously saved recommendations in the same generation', async () => {
+  const model = replay({ pendingResult: 'ai' })
+  const data = await model.api()('today', 'POST', body)
+  assert.equal(data.generation, 0)
+  assert.equal(data.roundPending, false)
+  assert.equal(data.source, 'ai')
+  assert.equal(data.suggestions[0].id, 'cha')
+  assert.equal(data.suggestions[0].reason, 'Gợi ý trong kiểm thử.')
+  const reload = await model.api()('today', 'POST', body)
+  assert.deepEqual(reload.suggestions, data.suggestions)
+  assert.deepEqual(model.edge, [0])
+})
+
+test('recovery publishes eligible fallback dishes when no provider answer is available', async () => {
+  const model = replay({ pendingResult: 'pending' })
+  const data = await model.api()('today', 'POST', body)
+  assert.equal(data.generation, 0)
+  assert.equal(data.roundPending, false)
+  assert.equal(data.source, 'fallback')
+  assert.equal(data.suggestions.length, 10)
+  assert.ok(data.suggestions.every(dish => !dish.reason))
+  assert.deepEqual(model.edge, [0])
 })

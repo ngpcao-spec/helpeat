@@ -186,12 +186,13 @@ export function createRealApi(config, base, client = createClient(config.url, co
     const preliminary = dailyRefreshContext({ ...catalogue, body, round })
     const [habits, edge] = await Promise.all([
       preliminary.available.length ? Promise.resolve(client.rpc('helpeat_habits')).catch(() => ({})) : {},
-      !recovering && !relocated && preliminary.available.length
+      // A recovered round can read the recorded answer. Its provider claim stays consumed.
+      !relocated && preliminary.available.length
         ? getDailySelection({ ...body, refreshFrom: null, familySelection: { generation: round.generation } }) : null,
     ])
     let context = habits.data ? dailyRefreshContext({ ...catalogue, body, round, habits: habits.data }) : preliminary
     const result = edge?.error ? null : edge?.data
-    if (result?.state === 'pending') return renderRound(round, context, result.metrics)
+    if (result?.state === 'pending' && !recovering) return renderRound(round, context, result.metrics)
     if (result?.catalogueRevision && result.catalogueRevision !== catalogue.revision
       && !catalogue.revision?.startsWith(result.catalogueRevision + ':images:')) {
       const current = await getCatalog()

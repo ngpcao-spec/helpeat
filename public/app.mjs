@@ -1430,12 +1430,13 @@ async function daily(exclude = false) {
 }
 
 function waitForDailyRound(data) {
-  if (!data?.roundPending || document.hidden || route().screen !== 'today') return
+  clearTimeout(dailyRoundTimer)
+  if (!data?.roundPending || document.hidden || route().screen !== 'today' || state.loading === 'today') return
   dailyRoundTimer = setTimeout(async () => {
     if (state.daily !== data || document.hidden || route().screen !== 'today') return
     try {
       const round = await api('daily-refresh-status', 'POST', data.recommendationTarget)
-      if (state.daily !== data || document.hidden || route().screen !== 'today') return
+      if (state.daily !== data || document.hidden || route().screen !== 'today' || state.loading === 'today') return
       if (round.status !== 'pending' || round.recoverable) return daily()
     } catch {
       // Retry the status read while this list is still visible.
@@ -2512,6 +2513,7 @@ async function syncVisibleApp() {
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) flushDiscoveryViews()
+  waitForDailyRound(state.daily)
   watchDailyViews()
   void syncVisibleApp()
 })
