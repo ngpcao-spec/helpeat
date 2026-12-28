@@ -33,11 +33,12 @@ function localized(value) {
   return { vi: text(value?.vi), fr: text(value?.fr) }
 }
 
-function httpsUrl(value, allowLoopback = false) {
+function httpsUrl(value, allowLocalImage = false) {
   try {
     const url = new URL(value)
-    const local = allowLoopback && url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
-    return (url.protocol === 'https:' || local) && !url.username && !url.password ? url.href : ''
+    const loopback = url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+    const bundled = import.meta.url.startsWith('capacitor://localhost/') && url.href.startsWith('capacitor://localhost/assets/')
+    return (url.protocol === 'https:' || allowLocalImage && (loopback || bundled)) && !url.username && !url.password ? url.href : ''
   } catch {
     return ''
   }

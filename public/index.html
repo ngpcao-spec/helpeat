@@ -37,7 +37,7 @@
         try {
           const key = location.pathname.includes('/pilot-v12/') ? 'helpeat-light-v12-language'
             : location.pathname.includes('/helpeat-openfreemap-validation/') ? 'helpeat-map-validation-language'
-            : retryUrl.searchParams.get('mode') === 'demo' ? 'helpeat-demo-language' : 'helpeat-language'
+            : '%MODE%' === 'ios' || retryUrl.searchParams.get('mode') === 'demo' ? 'helpeat-demo-language' : 'helpeat-language'
           french = localStorage.getItem(key) === 'fr'
         } catch {}
         const showRetry = () => {
@@ -53,7 +53,7 @@
           if (retrying) showRetry()
           else location.replace(retryUrl.href)
         }, true)
-        if ('serviceWorker' in navigator) {
+        if ('%MODE%' !== 'ios' && 'serviceWorker' in navigator) {
           const worker = navigator.serviceWorker
           let previouslyControlled = Boolean(worker.controller)
           const update = document.getElementById('app-update')

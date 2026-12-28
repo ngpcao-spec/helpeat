@@ -24,6 +24,34 @@ Ouvrir [la démo sur localhost](http://localhost:4173/helpeat/), au port affich�
 
 Pour relancer les vérifications du serveur, exécuter `npm.cmd test`.
 
+## Démo iOS sur simulateur
+
+L’app Capacitor embarque la démo depuis `dist-ios/`. `npm run ios:sync` compile l’interface avec des chemins relatifs et la copie dans les ressources Xcode. Le journal utilise le stockage local de la WebView à l’adresse `capacitor://localhost`.
+
+Sur Mac, installer Node.js 24, Xcode 26 ou ultérieur et un simulateur iPhone sous iOS 16.4 ou ultérieur. Garder le réseau actif pendant la préparation pour que npm et Swift Package Manager puissent télécharger leurs dépendances. [Prérequis de Capacitor 8](https://capacitorjs.com/docs/v8/getting-started/environment-setup)
+
+Depuis un nouveau clone, préparer le simulateur et installer l’app. À l’invite, coller l’UDID d’un iPhone de la liste.
+
+```sh
+git clone --branch ios/lot-1-demo https://github.com/ngpcao-spec/helpeat.git
+cd helpeat
+npm ci
+npm run ios:sync
+xcrun simctl list devices available
+printf 'UDID du simulateur iPhone > '
+read -r SIM_ID
+xcrun simctl bootstatus "$SIM_ID" -b
+open -a Simulator
+xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+  -destination "platform=iOS Simulator,id=$SIM_ID" -derivedDataPath ios/DerivedData build
+xcrun simctl install "$SIM_ID" ios/DerivedData/Build/Products/Debug-iphonesimulator/App.app
+```
+
+1. Avant la première ouverture, couper le Wi-Fi du Mac et déconnecter toute autre liaison Internet active. Dans le même terminal, exécuter `xcrun simctl launch "$SIM_ID" com.ngpcao.helpeat`. La mention **Bản thử** indique que la démo est ouverte.
+2. Toucher **Tài khoản → Français**, puis **Mes repas → Ajouter par photo → Utiliser la photo d’exemple**. Remplacer le deuxième plat par **Repas hors ligne lot iOS**, toucher **Enregistrer** et vérifier sa présence dans le journal.
+3. Fermer complètement l’app avec `xcrun simctl terminate "$SIM_ID" com.ngpcao.helpeat`, puis la rouvrir avec `xcrun simctl launch "$SIM_ID" com.ngpcao.helpeat`, toujours hors ligne.
+4. Ouvrir **Mes repas**. Le repas doit afficher le nom saisi, à la date et au créneau enregistrés. Le réseau du Mac peut ensuite être réactivé.
+
 ## Publication
 
 Le workflow officiel GitHub Pages installe les dépendances, lance les tests, compile avec Vite, puis publie l’artefact `github-pages`. La branche `main` déclenche le workflow. La publication fixe `VITE_HELPEAT_ENABLE_REAL=true` avec la clé publique du projet. Le Service Worker met en cache la version statique de l’application et ses ressources. Les réponses Supabase restent hors de ce cache.
